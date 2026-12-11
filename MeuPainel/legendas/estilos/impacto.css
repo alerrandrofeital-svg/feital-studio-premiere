@@ -1,0 +1,8 @@
+.bloco {
+  font-family: var(--fonte, "Archivo Black"), sans-serif; font-size: calc(6.4rem * var(--escala, 1)); line-height: 1; color: var(--cor-texto, #fff); letter-spacing: -0.01em;
+  opacity: var(--s);
+  transform: scale(calc(0.55 + var(--e) * 0.55 - (var(--e) * var(--e)) * 0.1)) rotate(calc((1 - var(--e)) * -6deg));
+}
+.w { display: inline-block; -webkit-text-stroke: var(--contorno, 0.55rem) var(--cor-contorno, #111); paint-order: stroke fill; text-shadow: 0 0.6rem 0 rgba(17, 17, 17, var(--sombra, 1)); }
+.w.chave { color: var(--cor, #b89cff); }
+.w.censura { color: #ff7aa8; }

@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Feital Studio</title>
+  <style>
+    :root { --fundo: #232323; --caixa: #2d2d2d; --borda: #3c3c3c; --texto: #d8d8d8; --fraco: #8f8f8f; --destaque: #8C51FF; --c1: 140, 81, 255; --c1l: 184, 156, 255; --f: 22, 18, 36; --tint: #cfc9e6; --ok: #6fd08c; --aviso: #e6b15c; --erro: #ff7a7a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 10px; background: var(--fundo); color: var(--texto); font: 12px/1.4 "Segoe UI", Arial, sans-serif; }
+    h1 { font-size: 13px; margin: 0 0 8px; color: #fff; letter-spacing: 0.02em; }
+    button { width: 100%; text-align: left; padding: 9px 10px; margin: 0 0 6px; border: 1px solid var(--borda); border-radius: 6px; background: var(--caixa); color: #fff; font: inherit; cursor: pointer; }
+    button:hover { border-color: var(--destaque); }
+    button small { display: block; color: var(--fraco); margin-top: 2px; }
+    body.ocupado button { opacity: 0.5; pointer-events: none; }
+    details { margin: 8px 0; border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; background: var(--caixa); }
+    summary { cursor: pointer; color: #fff; }
+    label { display: block; margin: 7px 0 2px; color: var(--fraco); }
+    input, select, textarea { width: 100%; padding: 5px 6px; background: #1b1b1b; color: var(--texto); border: 1px solid var(--borda); border-radius: 4px; font: inherit; }
+    .linha { display: flex; gap: 6px; } .linha input { flex: 1; } .linha button { width: auto; margin: 0; padding: 5px 8px; }
+    .desc { display: block; color: var(--fraco); margin-top: 3px; }
+    .fraco { color: var(--fraco); font-weight: normal; }
+    .resultados { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tam, 150px), 1fr)); grid-auto-rows: max-content; gap: 8px; margin-top: 6px; max-height: 560px; overflow: auto; }
+    .res { position: relative; border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; background: #161616; cursor: pointer; }
+    .res:hover { border-color: var(--destaque); }
+    .res .quadro, .gop .quadro, .trecho .op .quadro { position: relative; height: 0; padding-top: 56.25%; background: #000; overflow: hidden; }
+    .quadro img, .quadro video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+    .quadro .barra { position: absolute; left: 0; bottom: 0; width: 2px; height: 100%; background: rgba(var(--c1l), 0.95); box-shadow: 0 0 6px var(--destaque); z-index: 3; display: none; pointer-events: none; }
+    .quadro:hover .barra { display: block; }
+    .tamLinha { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fraco); } .tamLinha input { flex: 1; padding: 0; }
+    .selo { position: absolute; z-index: 4; font-size: 9px; line-height: 1.3; padding: 0 4px; border-radius: 3px; pointer-events: none; }
+    .selo.ap { left: 3px; bottom: 3px; background: rgba(var(--c1), 0.92); color: #fff; }
+    .selo.us { left: 3px; top: 3px; background: rgba(255, 196, 107, 0.92); color: #000; }
+    .trecho .op .selo { font-size: 8px; padding: 0 3px; }
+    .btnEtq { position: absolute; z-index: 5; right: 3px; bottom: 3px; width: 22px !important; height: 20px; margin: 0 !important; padding: 0 !important; font-size: 11px; line-height: 18px; text-align: center !important; border-radius: 5px !important; background: rgba(0, 0, 0, 0.65) !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; box-shadow: none !important; opacity: 0; }
+    .res:hover .btnEtq, .gop:hover .btnEtq, .btnEtq.tem { opacity: 1; }
+    .etq { position: fixed; z-index: 80; width: 250px; padding: 8px; border-radius: 10px; background: rgba(var(--f), 0.97); border: 1px solid rgba(var(--c1l), 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); font-size: 11px; display: none; }
+    .etq .tit { color: #fff; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .etq .grupo { color: var(--fraco); margin: 6px 0 3px; font-size: 10px; }
+    .etq .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .etq .chipE { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 10px; background: rgba(var(--c1), 0.3); color: #fff; }
+    .etq .chipE.auto { background: rgba(255, 255, 255, 0.1); color: #d8ccff; }
+    .etq .chipE b { cursor: pointer; font-weight: normal; color: #ffb3c7; }
+    .etq input { margin-top: 6px; }
+    .etq .linha button { flex: 1; padding: 4px 6px; font-size: 11px; text-align: center; }
+    .etq .linha button.on { border-color: var(--destaque); background: rgba(var(--c1), 0.35); }
+    button.mini { width: auto; margin: 6px 0 0; padding: 3px 8px; font-size: 10px; color: var(--fraco); background: transparent; border-style: dashed; box-shadow: none; border-radius: 8px; }
+    button.mini:hover { color: #fff; }
+    .res .nome { font-size: 10px; padding: 3px 4px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .res .dur { position: absolute; top: 3px; right: 3px; font-size: 10px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.7); color: #fff; }
+    .res.ok { border-color: var(--ok); }
+    .auto { margin-top: 6px; max-height: 520px; overflow: auto; }
+    .trecho { display: flex; gap: 6px; padding: 6px; margin-bottom: 5px; border: 1px solid var(--borda); border-radius: 6px; background: #161616; }
+    .trecho.off { opacity: 0.45; }
+    .trecho > input[type=checkbox] { width: auto; margin-top: 3px; flex: none; }
+    .trecho .corpo { flex: 1; min-width: 0; }
+    .trecho .fala { font-size: 11px; color: #fff; cursor: pointer; } .trecho .fala b { color: var(--fraco); font-weight: normal; margin-right: 4px; }
+    .trecho .q { margin-top: 4px; font-size: 11px; padding: 3px 5px; }
+    .trecho .ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 5px; margin-top: 5px; }
+    .trecho .op { position: relative; width: auto; border: 2px solid transparent; border-radius: 5px; overflow: hidden; cursor: pointer; background: #000; }
+    .trecho .op .quadro img { object-fit: cover; }
+    .trecho .op.sel { border-color: var(--destaque); }
+    .trecho .op span { position: absolute; bottom: 1px; right: 2px; font-size: 9px; padding: 0 3px; border-radius: 3px; background: rgba(0,0,0,.75); color: #fff; }
+    .trecho .op.mais { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; height: auto; font-size: 11px; color: #fff; background: #262626; border: 1px dashed var(--borda); }
+    .trecho .op.mais:hover { border-color: var(--destaque); }
+    .trecho .q.ideia { border-color: #6b4fd8; color: #cdbbff; }
+    .resumo { padding: 6px 8px; margin-bottom: 6px; border-radius: 6px; background: rgba(140,81,255,.14); color: #fff; font-size: 11px; }
+    .take { align-items: flex-start; font-size: 11px; margin: 3px 0; cursor: pointer; } .take span:hover { color: #fff; text-decoration: underline; }
+    .trecho .vazio { font-size: 11px; color: var(--aviso); }
+    .lista-audio { margin-top: 6px; max-height: 360px; overflow: auto; }
+    .faixa { display: flex; align-items: center; gap: 6px; padding: 5px 6px; margin-bottom: 4px; border: 1px solid var(--borda); border-radius: 6px; background: #161616; }
+    .faixa button { width: 26px; height: 26px; margin: 0; padding: 0; text-align: center; flex: none; }
+    .faixa .txt { flex: 1; min-width: 0; }
+    .faixa .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font-size: 11px; }
+    .faixa .tags { color: var(--fraco); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .faixa.tocando { border-color: var(--destaque); } .faixa.ok { border-color: var(--ok); }
+    .aviso { margin-top: 6px; color: var(--aviso); font-size: 11px; }
+    .aviso:empty { display: none; }
+    .estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+    .estilo .tela { position: relative; aspect-ratio: 9 / 16; border-radius: 6px; overflow: hidden; background: #0b0818; margin-bottom: 5px; }
+    .estilo .tela iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+    .estilo .nm { font-size: 11px; line-height: 1.2; }
+    .cores { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .cores .amostra { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer; flex: none; }
+    .cores .amostra:hover { border-color: #fff; }
+    .cores input[type=color], .faixa2 input[type=color] { width: 30px !important; height: 22px; padding: 0 2px; flex: none; }
+    .faixa2 .cores { flex: 1; gap: 4px; } .faixa2 .cores .amostra { width: 15px; height: 15px; border-width: 1px; }
+    .faixa2 { display: flex; align-items: center; gap: 6px; margin-top: 6px; } .faixa2 span { flex: 0 0 86px; color: var(--fraco); font-size: 11px; } .faixa2 input[type=range] { flex: 1; padding: 0; } .faixa2 b { flex: 0 0 38px; text-align: right; font-weight: normal; font-size: 11px; }
+    .estilo { padding: 8px 6px; border: 1px solid var(--borda); border-radius: 6px; background: #1b1b1b; text-align: center; cursor: pointer; color: #fff; }
+    .estilo:hover { border-color: rgb(var(--c1l)); }
+    .estilo.sel { border-color: var(--destaque); background: rgba(var(--c1), 0.18); }
+    .previa { position: fixed; z-index: 10; display: none; width: 150px; height: 266px; border: 1px solid var(--destaque); border-radius: 8px; overflow: hidden; background: #120d24; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); pointer-events: none; }
+    .previa video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .previa #previaMsg { position: absolute; inset: auto 0 8px 0; text-align: center; color: #d8d8d8; font-size: 11px; }
+    .editor { margin: 6px 0; max-height: 260px; overflow: auto; padding: 6px; background: #161616; border: 1px solid var(--borda); border-radius: 6px; line-height: 2; }
+    .frase { margin-bottom: 4px; }
+    .chip { display: inline-flex; align-items: center; margin: 0 3px 3px 0; border: 1px solid var(--borda); border-radius: 4px; background: #262626; }
+    .chip input { width: auto; border: 0; background: transparent; padding: 1px 4px; color: #fff; }
+    .chip input:focus { outline: 1px solid var(--destaque); }
+    .chip .est { width: auto; margin: 0; padding: 0 4px; border: 0; background: transparent; color: #555; cursor: pointer; }
+    .chip.chave input { color: #b89cff; } .chip.chave .est { color: #b89cff; }
+    .chip.censura input { color: #ff7aa8; }
+    label.check { display: flex; align-items: center; gap: 6px; color: var(--texto); } label.check input { width: auto; }
+    .acoesLog { margin-top: 8px; } .acoesLog button { flex: 1; text-align: center; }
+    #log { margin-top: 8px; height: 220px; overflow: auto; padding: 6px 8px; background: #161616; border: 1px solid var(--borda); border-radius: 6px; font: 11px/1.45 Consolas, monospace; white-space: pre-wrap; }
+    #log .ok { color: var(--ok); } #log .aviso { color: var(--aviso); } #log .erro { color: var(--erro); } #log .titulo { color: #fff; margin-top: 4px; }
+    .abas { position: sticky; top: -10px; z-index: 5; display: flex; gap: 4px; margin: -10px -10px 10px; padding: 8px 10px 0; background: var(--fundo); border-bottom: 1px solid var(--borda); }
+    .abas button { flex: 1; width: auto; margin: 0; padding: 7px 4px 8px; text-align: center; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--fraco); white-space: nowrap; }
+    .abas button:hover { color: #fff; border-color: transparent; border-bottom-color: #5a5a5a; }
+    .abas button.sel { color: #fff; border-bottom-color: var(--destaque); }
+    body.ocupado .abas button { opacity: 1; pointer-events: auto; }
+    .aba { display: none; } .aba.on { display: block; }
+    .temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
+    .tema { width: auto; margin: 0; padding: 6px; text-align: center; font-size: 11px; }
+    .tema .amo { height: 46px; border-radius: 8px; margin-bottom: 5px; border: 1px solid rgba(255, 255, 255, 0.15); }
+    .tema.sel { border-color: #fff !important; box-shadow: 0 0 0 1px #fff, 0 0 12px rgba(var(--c1), 0.6) !important; }
+    /* galeria de b-roll (abre no "mais") */
+    .galeria { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; background: rgba(10, 8, 18, 0.94); padding: 10px; }
+    .galeria .topo { display: flex; gap: 6px; align-items: center; }
+    .galeria .topo input { flex: 1; }
+    .galeria .topo button { width: auto; margin: 0; padding: 5px 10px; }
+    .galeria .fala { margin: 6px 0; font-size: 11px; color: #fff; } .galeria .fala b { color: var(--fraco); font-weight: normal; margin-right: 4px; }
+    .galeria .info { font-size: 11px; color: var(--fraco); margin-bottom: 6px; }
+    .galeria .grade { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tam, 170px), 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; padding-right: 2px; }
+    .gop { position: relative; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #000; cursor: pointer; }
+    .gop .dur { position: absolute; top: 4px; right: 4px; font-size: 10px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.75); color: #fff; z-index: 2; }
+    .gop .usado { position: absolute; top: 4px; left: 4px; font-size: 9px; padding: 0 4px; border-radius: 3px; background: rgba(255,196,107,.9); color: #000; z-index: 2; }
+    .gop .nome { font-size: 10px; padding: 3px 5px; color: var(--tint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #15121f; }
+    .gop:hover { border-color: rgb(var(--c1l)); } .gop.sel { border-color: var(--destaque); }
+    .galeria .rodape { display: flex; gap: 6px; margin-top: 8px; } .galeria .rodape button { margin: 0; text-align: center; }
+  </style>
+  <link rel="stylesheet" href="tema-vidro.css" id="cssVidro" />
+  <script>
+    // tema salvo: aplica antes de desenhar, pra não piscar
+    (function () { let t = "vitral"; try { t = localStorage.getItem("meupainel_tema") || "vitral"; } catch (e) {}
+      document.documentElement.setAttribute("data-tema", t); if (t === "classico") document.getElementById("cssVidro").disabled = true; })();
+  </script>
+</head>
+<body>
+  <nav class="abas">
+    <button data-aba="cor">✂️ Corte</button><button data-aba="leg">💬 Legendas</button><button data-aba="vid">🎬 Vídeos</button><button data-aba="som">🔊 Sons</button><button data-aba="exp">📦 Exportar</button><button data-aba="cfg">⚙️ Ajustes</button>
+  </nav>
+  <section class="aba" id="aba-cor">
+    <details id="caixaPrimeiro" open>
+      <summary>⚡ Primeiro corte (tudo de uma vez)</summary>
+      <small class="desc">Com a narração na V1 (ou A1): corta as pausas, coloca SFX, trilha e legenda e prepara os b-rolls. Cada etapa usa as opções da sua aba. Vários criativos na mesma sequência? Deixe um espaço vazio entre eles: cada um é cortado no seu lugar e ganha a sua música.</small>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="p_corte" checked /> cortar pausas (opções logo abaixo)</label>
+      <label class="check"><input type="checkbox" id="p_sfx" checked /> SFX pela fala (regras.txt)</label>
+      <label class="check"><input type="checkbox" id="p_nivel" checked /> nivelar a voz (padrão de redes sociais, −14 LUFS)</label>
+      <label class="check"><input type="checkbox" id="p_trilha" checked /> trilha com volume constante abaixo da voz</label>
+      <div class="linha" style="margin:4px 0 0 22px">
+        <input id="p_musica" title="O que buscar no índice de áudio" placeholder="trilha calma inspiradora" />
+        <select id="p_vol" title="Volume da música (constante, sem pontos de volume)" style="width:auto"><option value="20">música baixa (20 dB abaixo da voz)</option><option value="16" selected>música média (16 dB abaixo)</option><option value="12">música alta (12 dB abaixo)</option></select>
+        <select id="p_atr" title="Trilha de áudio da música" style="width:auto"><option value="2">A3</option><option value="3">A4</option><option value="4">A5</option><option value="1">A2</option></select>
+      </div>
+      <label class="check"><input type="checkbox" id="p_leg" checked /> legenda animada (estilo da aba Legendas)</label>
+      <label class="check"><input type="checkbox" id="p_broll" checked /> b-roll pela fala (opções da aba Vídeos)</label>
+      <label class="check" style="margin-left:22px"><input type="checkbox" id="p_revisar" checked /> parar pra eu revisar os b-rolls antes de colocar</label>
+      <button id="bPrimeiro" style="margin-top:8px">⚡ Fazer o primeiro corte<small>Pode levar alguns minutos (a legenda é a parte mais demorada)</small></button>
+    </details>
+    <details open>
+      <summary>✂️ Cortar silêncios e takes repetidos</summary>
+      <small class="desc">Use com a narração bruta na V1 (ou A1). Cria uma cópia "(cortada)" da sequência; a original não é mexida. O que estiver em outras trilhas fica onde está.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="k_limiar" title="Pausas maiores que isso são cortadas"><option value="0.3">corta pausas &gt; 0,3 s</option><option value="0.45" selected>corta pausas &gt; 0,45 s</option><option value="0.7">corta pausas &gt; 0,7 s</option><option value="1.0">corta pausas &gt; 1 s</option></select>
+        <select id="k_folga" title="Respiro antes e depois de cada fala"><option value="0.08">respiro curto</option><option value="0.12" selected>respiro normal</option><option value="0.2">respiro longo</option></select>
+      </div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="k_takes" /> tirar takes repetidos (fica o último)</label>
+      <label class="check"><input type="checkbox" id="k_marcas" checked /> tirar as marcações faladas ("hook 1", "hook 2", "corpo")</label>
+      <button id="bCorteAnalisar" style="margin-top:8px">🔍 Analisar<small>Transcreve (ou reaproveita) e mostra o que vai sair</small></button>
+      <div id="k_res" class="auto"></div>
+      <button id="bCortar" style="display:none">✂️ Criar sequência cortada<small>Monta a cópia só com os trechos que ficam</small></button>
+    </details>
+    <details id="caixaAvatar">
+      <summary>🎭 Trechos do avatar (HeyGen)</summary>
+      <small class="desc">Escolhe pelo contexto as frases em que o avatar aparece (quando fala de si, fala com quem assiste ou chama pra ação), pinta esses trechos de rosa na V1/A1 (o resto fica verde) e exporta o áudio de cada um pro HeyGen. Use na sequência já cortada. As marcações faladas "hook 1"/"hook 2" separam as partes.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="v_cob" title="Quanto do tempo de fala pode ser avatar (no máximo)"><option value="0.3">avatar em pouco (até 30%)</option><option value="0.45" selected>avatar médio (até 45%)</option><option value="0.6">avatar em bastante (até 60%)</option></select>
+      </div>
+      <button id="bAvAnalisar" style="margin-top:8px">🔍 Escolher os trechos<small>Lê a fala e marca as frases do avatar; desmarque ou marque o que quiser</small></button>
+      <div id="v_res" class="auto"></div>
+      <div id="v_acoes" style="display:none">
+        <button id="bAvPintar">🎨 Pintar na timeline<small>Rosa = avatar, verde = resto (V1 e A1)</small></button>
+      </div>
+      <small class="desc" style="margin-top:8px">Pra exportar os trechos rosa em .mp3: aba 📦 Exportar → 🎨 Exportar trechos por cor.</small>
+    </details>
+  </section>
+  <section class="aba" id="aba-leg">
+  <details id="caixaLeg" open>
+    <summary>✨ Legenda animada (palavra por palavra)</summary>
+    <label>Estilo <span class="fraco">(passe o mouse pra ver)</span></label>
+    <input type="hidden" id="l_estilo" />
+    <div id="estilos" class="estilos"></div>
+    <small id="l_desc" class="desc"></small>
+    <details id="caixaPerso" style="margin-top:8px">
+      <summary>🎨 Personalizar este estilo</summary>
+      <div class="faixa2"><span>cor de destaque</span><div class="cores" id="p_cores"></div><input type="color" id="lp_cor" /></div>
+      <div class="faixa2"><span>cor do texto</span><div class="cores" id="p_coresT"></div><input type="color" id="lp_corTexto" /></div>
+      <div class="faixa2"><span>tamanho</span><input type="range" id="lp_escala" min="0.6" max="1.6" step="0.05" /><b id="lp_escalaV"></b></div>
+      <div class="faixa2"><span>sombra</span><input type="range" id="lp_sombra" min="0" max="1" step="0.05" /><b id="lp_sombraV"></b></div>
+      <div class="faixa2"><span>contorno</span><input type="range" id="lp_contorno" min="0" max="1" step="0.05" /><input type="color" id="lp_corContorno" style="width:34px;height:24px;padding:0 2px;flex:none" /></div>
+      <div class="faixa2"><span>fonte</span><select id="lp_fonte"></select></div>
+      <div class="faixa2" id="lp_fdLinha"><span>fonte de destaque</span><select id="lp_fonteDestaque"></select></div>
+      <div class="linha" style="margin-top:8px"><button id="lp_padrao">↺ Voltar ao padrão do estilo</button></div>
+      <small class="desc">A prévia do estilo escolhido mostra o ajuste na hora. Cada estilo guarda o seu ajuste.</small>
+    </details>
+    <label for="l_destaques">Palavras em destaque (separadas por vírgula)</label><input id="l_destaques" placeholder="impressora, resina, Feital" />
+    <label for="l_trilha">Trilha de vídeo</label>
+    <select id="l_trilha"><option value="-2">próxima trilha vazia (cria uma se precisar)</option><option value="-1">a do topo (precisa estar vazia)</option><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option><option value="5">V6</option><option value="6">V7</option><option value="7">V8</option></select>
+    <label for="l_leve" style="margin-top:6px">Render</label>
+    <select id="l_leve"><option value="faixa">leve: só a faixa da legenda (~2× mais rápido)</option><option value="faixa23">mais leve: faixa em 2/3 (~4×, texto um pouco menos nítido)</option><option value="completo">completo: tela inteira</option></select>
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="l_cor_on" /> legenda só nos trechos com rótulo:</label>
+    <div class="linha" style="margin:4px 0 0 22px">
+      <select id="l_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+      <select id="l_cor_tri" title="Trilha de onde ler as cores" style="flex:0 0 64px"><option value="a0">A1</option><option value="a1">A2</option><option value="v0">V1</option></select>
+      <button id="bPintarSel" title="Pinta os clipes selecionados na timeline com esta cor, de um jeito que o painel consegue ler" style="flex:none;width:auto;margin:0;padding:5px 8px">🎨 Pintar a seleção</button>
+    </div>
+    <small class="desc" style="margin-left:22px">Pintou o clipe direto na timeline e o painel não achou a cor? Selecione os clipes e use 🎨 Pintar a seleção.</small>
+    <label class="check"><input type="checkbox" id="l_bloop" /> bloop nos palavrões (na trilha dos SFX)</label>
+    <label class="check"><input type="checkbox" id="l_sinc" checked /> conferir a sincronia com o áudio do Premiere (criativo por criativo)</label>
+    <div class="linha" style="margin-top:6px;align-items:center">
+      <span class="fraco" style="flex:none">ajuste fino</span><input id="l_fino" type="number" step="10" value="0" title="Milissegundos: positivo atrasa a legenda, negativo adianta" style="width:80px;flex:none" /><span class="fraco" style="flex:none">ms</span>
+      <button id="bLegResinc" title="Transcreve de novo com o tempo preciso por palavra, confere o Premiere e refaz a legenda">🔄 Ressincronizar</button>
+    </div>
+    <button id="bLegAnim" style="margin-top:8px">✨ Gerar legenda animada<small>Transcreve, renderiza com fundo transparente e coloca na linha do tempo</small></button>
+  </details>
+  <details id="caixaTexto">
+    <summary>📝 Texto da legenda</summary>
+    <small class="desc">Clique numa palavra pra levar a agulha até ela. Corrija direto no campo; apague o texto pra tirar a palavra; ★ liga/desliga o destaque.</small>
+    <div class="linha" style="margin-top:6px"><button id="bEdCarregar">📂 Abrir a última</button><button id="bEdSalvar">💾 Salvar</button></div>
+    <div id="editor" class="editor"><span class="fraco">Gere uma legenda ou abra a última.</span></div>
+    <button id="bLegRefaz">🔁 Refazer legenda com este texto<small>Salva, renderiza de novo e coloca na trilha (apague a antiga antes)</small></button>
+  </details>
+  <button id="bLegenda">💬 Importar legenda .srt<small>Cria uma trilha de legenda</small></button>
+  </section>
+  <section class="aba" id="aba-vid">
+  <details id="caixaAuto" open>
+    <summary>🤖 B-roll automático pela fala</summary>
+    <small class="desc">Lê a fala da V1 (ou A1), divide em trechos e sugere um b-roll pra cada um. Você revisa e coloca tudo de uma vez.</small>
+    <div class="linha" style="margin-top:6px">
+      <select id="r_trilha" title="Trilha de vídeo onde os b-rolls entram"><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option></select>
+      <select id="r_freq" title="Quantos trechos ganham b-roll"><option value="2">1 a cada 2</option><option value="1">todos os trechos</option><option value="3">1 a cada 3</option></select>
+      <select id="r_tam" title="Tamanho de cada trecho"><option value="curto">trechos curtos (2–3,5 s)</option><option value="medio">médios (2–4,5 s)</option><option value="longo">longos (3–6 s)</option></select>
+    </div>
+    <label class="check"><input type="checkbox" id="r_whoosh" checked /> whoosh na entrada de cada b-roll (na trilha dos SFX)</label>
+    <label class="check"><input type="checkbox" id="r_cor_on" /> só pôr b-roll onde o rótulo da fala for:</label>
+    <div class="linha" style="margin:4px 0 0 22px">
+      <select id="r_cor_modo" title="Só nos trechos dessa cor, ou em todos menos ela"><option value="so">só nesta cor</option><option value="fora">fora desta cor</option></select>
+      <select id="r_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40" selected>● Floresta</option><option value="6" style="color:#e06fa8">● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+      <select id="r_cor_tri" title="Trilha de onde ler as cores" style="flex:0 0 64px"><option value="a0">A1</option><option value="a1">A2</option><option value="a2">A3</option><option value="v0">V1</option></select>
+    </div>
+    <label for="r_evitar">Evitar arquivos cujo caminho tenha (separe por vírgula)</label>
+    <input id="r_evitar" />
+    <button id="bAuto" style="margin-top:8px">🤖 Analisar a fala e sugerir b-rolls<small>Transcreve (ou reaproveita a última transcrição) e busca no índice</small></button>
+    <div id="r_lista" class="auto"></div>
+    <div class="linha" id="r_acoes" style="display:none"><button id="bAutoColocar">✅ Colocar os marcados</button><button id="bAutoNada">☐ Desmarcar todos</button></div>
+  </details>
+  <details id="caixaBroll" open>
+    <summary>🎬 B-roll (busca por significado)</summary>
+    <div class="linha" style="margin-top:6px"><input id="b_busca" placeholder="ex.: impressora 3D imprimindo, mãos pintando, homem com dor" /><button id="bBuscar" style="padding:6px 14px">🔍 Buscar</button></div>
+    <div class="linha" style="margin-top:6px">
+      <select id="b_trilha" title="Trilha de vídeo onde o b-roll entra"><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option><option value="0">V1</option></select>
+      <select id="b_tipo" title="Tipo"><option value="video">vídeos</option><option value="">vídeos e imagens</option><option value="imagem">imagens</option></select>
+      <select id="b_dur" title="Duração dos clipes encontrados"><option value="30">até 30 s (b-roll)</option><option value="120">até 2 min</option><option value="0">qualquer</option></select>
+      <input id="b_max" title="Quanto do clipe entra na linha do tempo (s); 0 = inteiro" style="width:52px" />
+    </div>
+    <small class="desc">Clique numa miniatura pra colocar na agulha (só o vídeo, sem o áudio dele). Arraste o mouse da esquerda pra direita em cima dela pra percorrer o vídeo.</small>
+    <div class="tamLinha" style="margin-top:6px">Tamanho das miniaturas <input type="range" id="b_tam" min="110" max="320" step="10" /></div>
+    <div id="b_aviso" class="aviso"></div>
+    <div id="b_res" class="resultados"></div>
+    <button id="bIndice" class="mini" title="Processa só os arquivos novos, alterados ou movidos nas suas pastas de assets. Use quando adicionar vídeos novos.">🔄 atualizar índice de assets</button>
+  </details>
+    <details id="caixaPunch" open>
+      <summary>🔍 Punch-in (zoom)</summary>
+      <small class="desc">Põe o efeito Transformar nos clipes da trilha escolhida (avatar, rosto falando, b-roll…) e anima a escala dele. A Escala do Movimento fica livre pra você ajustar o enquadramento. Não reconhece pessoas: vale pra qualquer clipe daquela trilha.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="z_trilha" title="Trilha de vídeo"><option value="0">V1</option><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option></select>
+        <select id="z_estilo" title="Estilo"><option value="alternado">alternado a cada frase</option><option value="impacto">nas palavras de impacto</option><option value="sutil">zoom lento contínuo</option></select>
+        <select id="z_rampa" title="Como o zoom entra"><option value="0">seco (corte)</option><option value="0.35" selected>gradual rápido</option><option value="0.8">gradual lento</option></select>
+        <select id="z_forca" title="Intensidade"><option value="leve">leve</option><option value="media" selected>média</option><option value="forte">forte</option></select>
+      </div>
+      <label for="z_chaves">Palavras de impacto (além dos números e das palavras em destaque da legenda)</label>
+      <input id="z_chaves" placeholder="próstata, cirurgia, nunca, segredo, grátis" />
+      <div class="linha" style="margin-top:8px"><button id="bPunch">🔍 Aplicar punch-in</button><button id="bPunchTirar">↩️ Tirar</button></div>
+    </details>
+    <details id="caixaTrans" open>
+      <summary>✨ Transições</summary>
+      <small class="desc">Nas entradas e saídas do avatar (pela cor do clipe na timeline). As transições se revezam entre as marcadas, cada uma com o som dela. Use depois do punch-in, porque os dois mexem no efeito Transformar.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="t_cor" title="Cor dos trechos do avatar"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+        <select id="t_tri" title="Trilha onde está a cor" style="flex:0 0 64px"><option value="a0">A1</option><option value="a1">A2</option><option value="v0">V1</option><option value="v1">V2</option><option value="v2">V3</option></select>
+        <select id="t_dur" title="Velocidade" style="flex:0 0 96px"><option value="0.2">rápida</option><option value="0.3" selected>média</option><option value="0.45">lenta</option></select>
+      </div>
+      <div class="cores" style="margin-top:6px;gap:10px">
+        <label class="check"><input type="checkbox" id="t_deslize" checked /> deslize</label>
+        <label class="check"><input type="checkbox" id="t_zoomin" checked /> zoom in</label>
+        <label class="check"><input type="checkbox" id="t_zoomout" checked /> zoom out</label>
+        <label class="check"><input type="checkbox" id="t_luz" checked /> light leak</label>
+        <label class="check"><input type="checkbox" id="t_glitch" checked /> glitch</label>
+      </div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="t_som" checked /> som de transição (Mr. Horse) no corte</label>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="t_click" checked /> 🖱️ clique de mouse entre um b-roll e outro</label>
+      <div class="linha" style="margin-top:4px">
+        <select id="t_click_tri" title="Trilha dos b-rolls" style="flex:0 0 64px"><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option></select>
+        <input id="t_click_arq" title="Som do clique" />
+      </div>
+      <button id="bTrans" style="margin-top:8px">✨ Aplicar transições<small>Entrada e saída do avatar + cliques entre b-rolls</small></button>
+    </details>
+  </section>
+  <section class="aba" id="aba-som">
+  <details id="caixaNivel" open>
+    <summary>🎚️ Volume e biblioteca de SFX</summary>
+    <small class="desc">Tudo com ganho fixo: o painel não põe pontos de volume (nada animado na mixagem).</small>
+    <div class="linha" style="margin-top:6px">
+      <select id="n_alvo" title="Nível da voz"><option value="-14" selected>voz em −14 LUFS (redes sociais)</option><option value="-16">voz em −16 LUFS</option></select>
+      <button id="bNivelarVoz" style="flex:none">🎚️ Nivelar a voz</button>
+    </div>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="s_bib" checked /> trocar os sons padrão (whoosh, pop, ding, tick) por sons da biblioteca</label>
+    <label for="s_pastas">Pastas da biblioteca (uma por linha)</label>
+    <textarea id="s_pastas" rows="2" style="width:100%;resize:vertical;font:inherit;font-size:11px"></textarea>
+    <div class="linha" style="margin-top:6px">
+      <label class="check" style="margin:0;flex:1"><input type="checkbox" id="s_nivel" checked /> nivelar os SFX</label>
+      <select id="s_alvo" title="Altura dos SFX em relação à voz (−14)" style="flex:1"><option value="-16" selected>perto da voz</option><option value="-20">um pouco abaixo</option><option value="-24">bem abaixo</option></select>
+    </div>
+    <small class="desc" id="s_info"></small>
+  </details>
+  <button id="bFala">⚡ SFX automático pela fala<small>Transcreve a V1 (ou A1) e coloca os sons do regras.txt</small></button>
+  <button id="bMarcadores">🔊 SFX nos marcadores<small>Um som em cada marcador (tecla M)</small></button>
+  <details id="caixaAudio" open>
+    <summary>🎵 Música e efeitos sonoros (busca por descrição)</summary>
+    <div class="linha" style="margin-top:6px"><input id="a_busca" placeholder="ex.: trilha calma de piano, whoosh rápido, suspense crescendo" /><button id="bBuscarAudio">🔍</button></div>
+    <div class="linha" style="margin-top:6px">
+      <select id="a_tipo"><option value="musica">músicas</option><option value="efeito">efeitos sonoros</option><option value="ambiente">ambientes</option><option value="voz">vozes/narrações</option><option value="">tudo</option></select>
+      <select id="a_trilha" title="Trilha de áudio onde entra"><option value="3">A4</option><option value="4">A5</option><option value="2">A3</option><option value="1">A2</option><option value="5">A6</option></select>
+    </div>
+    <small class="desc">▶ ouve um trecho; ➕ coloca na agulha, na trilha escolhida.</small>
+    <div id="a_info" class="aviso"></div>
+    <div id="a_res" class="lista-audio"></div>
+  </details>
+  </section>
+  <section class="aba" id="aba-exp">
+    <details id="caixaCor" open>
+      <summary>🎨 Exportar trechos por cor (.mp3)</summary>
+      <small class="desc">Pega os clipes de uma cor de rótulo na trilha escolhida. Pedaços da mesma cor colados um no outro viram um bloco; cada bloco (ou cada criativo inteiro) vira um .mp3. Criativos = grupos de clipes separados por espaço vazio.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="v_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+        <select id="v_trilha" title="Trilha" style="flex:0 0 70px"><option value="a0">A1</option><option value="a1">A2</option><option value="a2">A3</option><option value="a3">A4</option><option value="v0">V1</option><option value="v1">V2</option><option value="v2">V3</option></select>
+        <button id="bCores" title="Ver as cores usadas nessa trilha">🔍</button>
+      </div>
+      <div id="v_coresUsadas" class="aviso" style="color:var(--fraco)"></div>
+      <label for="v_etiqueta">Texto no nome do arquivo</label>
+      <input id="v_etiqueta" placeholder="avatar" />
+      <label for="v_primeiro" style="margin-top:6px">Nome dos arquivos: primeiro criativo da sequência e complemento (opcional)</label>
+      <div class="linha"><input id="v_primeiro" placeholder="C175" style="flex:0 0 80px" /><input id="v_sufixo" placeholder="_NOV_D_G4 (opcional)" /></div>
+      <small class="desc" id="v_exemplo"></small>
+      <label for="v_pasta" style="margin-top:6px">Salvar em <span class="fraco">(vazio = pasta "Trechos por cor" ao lado do projeto)</span></label>
+      <div class="linha"><input id="v_pasta" placeholder="escolha a pasta dos áudios" /><button id="v_pastaBtn" title="Escolher a pasta">📁</button><button id="v_abrir" title="Abrir a pasta">↗</button></div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="v_junto" /> um .mp3 por criativo (junta todos os blocos dessa cor do criativo)</label>
+      <div class="linha" style="margin:4px 0 0 22px"><select id="v_pausa" title="Pausa entre um bloco e outro dentro do .mp3"><option value="0">sem pausa entre os blocos</option><option value="0.5" selected>pausa de 0,5 s entre os blocos</option><option value="1">pausa de 1 s entre os blocos</option></select></div>
+      <button id="bAvExportar" style="margin-top:6px">💾 Exportar os trechos dessa cor (.mp3)<small>Cada bloco (ou cada criativo) vira um .mp3 com o nome do criativo</small></button>
+    </details>
+    <details open>
+      <summary>📦 Montar as versões e exportar</summary>
+      <small class="desc">Na sequência com todos os criativos: cada pedaço (H1, H2, corpo…) separado por um espaço vazio. O painel junta cada hook com o corpo do mesmo criativo, cria uma sequência por versão (bin "Versões (Feital Studio)") e manda pro Media Encoder.</small>
+      <div class="linha" style="margin-top:6px">
+        <input id="e_primeiro" title="Primeiro criativo da sequência" placeholder="C175" style="flex:0 0 70px" />
+        <input id="e_sufixo" title="Resto do nome (vem depois do número)" placeholder="_NOV_D_G4" />
+      </div>
+      <input id="e_extra" title="Termo extra no fim do nome (opcional)" placeholder="termo extra no fim (opcional)" style="margin-top:6px" />
+      <small class="desc">Cada bloco da timeline vira um arquivo. Marque 🔗 nas variações de hook: o bloco vira C175_2 (do criativo de cima) em vez de C176. Os nomes podem ser editados na lista.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="e_sep" title="Como separar os pedaços"><option value="espacos">separar pelos espaços vazios</option><option value="marcadores">separar pelos marcadores</option></select>
+      </div>
+      <button id="bExpAnalisar" style="margin-top:8px">🔍 Ler a sequência<small>Acha os pedaços e monta a lista de versões</small></button>
+      <div id="e_lista" class="auto"></div>
+      <div id="e_acoes" style="display:none">
+        <label for="e_pasta">Pasta de saída</label>
+        <div class="linha"><input id="e_pasta" /><button id="e_pastaBtn">📁</button></div>
+        <label for="e_qual">Qualidade</label>
+        <select id="e_qual" title="Os mesmos nomes que aparecem no Premiere e no Media Encoder">
+          <option value="00 - Match Source - Medium bitrate.epr">Corresponder à origem - Taxa de bits média</option>
+          <option value="00 - Match Source - High bitrate.epr">Corresponder à origem - Taxa de bits alta</option>
+          <option value="01 - Match Source - Medium bitrate.epr">Match Source - Adaptive Medium Bitrate (mais pesado)</option>
+          <option value="01 - Match Source - High bitrate.epr">Match Source - Adaptive High Bitrate (mais pesado)</option>
+          <option value="02 - Match Source - Low bitrate.epr">Match Source - Adaptive Low Bitrate</option>
+          <option value="custom">minha predefinição (.epr)…</option></select>
+        <div class="linha" id="e_presetLinha" style="display:none;margin-top:4px"><input id="e_preset" placeholder="arquivo .epr" /><button id="e_presetBtn">📄</button></div>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="e_iniciar" /> já começar a renderizar no Media Encoder (desmarcado: só deixa na fila)</label>
+        <label class="check"><input type="checkbox" id="e_direto" checked /> se o Media Encoder recusar, exportar direto pelo Premiere</label>
+        <button id="bExpMontar" style="margin-top:8px">🧩 Só montar as sequências<small>Pra conferir antes de exportar</small></button>
+        <button id="bExpExportar">📦 Montar e exportar no Media Encoder<small>Cria as sequências, põe na fila e começa a exportar</small></button>
+      </div>
+    </details>
+  </section>
+  <section class="aba" id="aba-cfg">
+  <button id="bTeste">🔧 Testar conexão<small>Confere Node, FFmpeg, whisper e a sequência</small></button>
+    <button id="bEsquecer">🗑️ Transcrever de novo<small>Apaga as transcrições guardadas (use se trocou o áudio mas manteve os mesmos clipes)</small></button>
+  <details open id="caixaTema">
+    <summary>🎨 Tema</summary>
+    <small class="desc">Muda só as cores do painel. Fica salvo.</small>
+    <div class="temas" id="temas"></div>
+  </details>
+  <details open>
+    <summary>Configurações</summary>
+    <label for="c_pastaSfx">Pasta dos SFX (com o regras.txt)</label>
+    <div class="linha"><input id="c_pastaSfx" /><button id="escolherPasta">…</button></div>
+    <label for="c_trilha">Trilha dos SFX</label>
+    <select id="c_trilha"><option value="0">A1</option><option value="1">A2</option><option value="2">A3</option><option value="3">A4</option><option value="4">A5</option><option value="5">A6</option></select>
+    <label for="c_intervalo">Intervalo mínimo entre SFX (s)</label><input id="c_intervalo" />
+    <label for="c_idioma">Idioma do whisper</label><input id="c_idioma" />
+    <label for="c_ffmpeg">FFmpeg</label><input id="c_ffmpeg" />
+    <label for="c_whisper">whisper-cli.exe</label><input id="c_whisper" />
+    <label for="c_modelo">Modelo do whisper</label><input id="c_modelo" />
+    <label for="c_correcoes">Lista de correções do whisper (.txt)</label><input id="c_correcoes" />
+    <label for="c_hyperframes">HyperFrames (plugin-cli.mjs)</label><input id="c_hyperframes" />
+    <label for="c_node">Node</label><input id="c_node" />
+    <label for="c_python">Python do índice de assets</label><input id="c_python" />
+    <label for="c_indice">Pasta do índice de assets</label><input id="c_indice" />
+    <label for="c_ideias">Dicionário de ideias do b-roll automático (.txt)</label><input id="c_ideias" />
+  </details>
+  </section>
+  <audio id="ouvir" preload="none"></audio>
+  <div id="previa" class="previa"><video id="previaVideo" muted loop playsinline></video><div id="previaMsg"></div></div>
+
+  <div id="etq" class="etq"></div>
+  <div id="galeria" class="galeria">
+    <div class="topo"><input id="g_q" title="Busca. Edite e aperte Enter." /><button id="g_buscar">🔍</button><button id="g_fechar" title="Fechar (Esc)">✕</button></div>
+    <div class="fala" id="g_fala"></div>
+    <div class="info" id="g_info"></div>
+    <div class="tamLinha" style="margin-bottom:6px">Tamanho <input type="range" id="g_tam" min="120" max="360" step="10" /></div>
+    <div class="grade" id="g_grade"></div>
+    <div class="rodape"><button id="g_mais">➕ Carregar mais opções</button></div>
+  </div>
+  <div class="linha acoesLog"><button id="bCopiar">📋 Copiar log</button><button id="bLimpar">🧹 Limpar</button></div>
+  <div id="log"></div>
+  <script>
+    (function () {
+      const abas = document.querySelectorAll(".abas button");
+      function abre(id) { abas.forEach((b) => b.classList.toggle("sel", b.dataset.aba === id)); document.querySelectorAll(".aba").forEach((s) => s.classList.toggle("on", s.id === "aba-" + id)); try { localStorage.setItem("meupainel_aba", id); } catch (e) {} }
+      abas.forEach((b) => b.addEventListener("click", () => abre(b.dataset.aba)));
+      let ini = "leg"; try { ini = localStorage.getItem("meupainel_aba") || "leg"; } catch (e) {}
+      abre(ini); window.mpAbrirAba = abre;
+    })();
+    (function () {
+      // amostra: fundo + duas manchas + a gota do botão
+      const TEMAS = [
+        ["vitral", "Vitral", "#0c0a16", "140,81,255", "81,111,255", "#7b3ff2,#3d55e0"],
+        ["aero", "Aero", "linear-gradient(180deg,#3aa6ec,#0c58ad 60%,#052a5c)", "255,255,255", "0,230,210", "#7fe3ff,#0a6fd2"],
+        ["aqua", "Aqua", "#05101a", "38,160,255", "0,205,185", "#2aa4f5,#0aa596"],
+        ["sol", "Pôr do sol", "#16090c", "255,110,70", "245,60,130", "#ff823f,#c93d8e"],
+        ["esmeralda", "Esmeralda", "#05120f", "40,200,130", "20,150,175", "#27b877,#127596"],
+        ["grafite", "Grafite", "#111113", "255,255,255", "120,125,140", "#5c606c,#3d4049"],
+        ["classico", "Clássico", "#232323", "45,45,45", "35,35,35", "#2d2d2d,#2d2d2d"],
+      ];
+      const caixa = document.getElementById("temas");
+      function usa(id) {
+        document.documentElement.setAttribute("data-tema", id);
+        document.getElementById("cssVidro").disabled = id === "classico";
+        try { localStorage.setItem("meupainel_tema", id); } catch (e) {}
+        caixa.querySelectorAll(".tema").forEach((b) => b.classList.toggle("sel", b.dataset.t === id));
+      }
+      TEMAS.forEach(([id, nome, fundo, a, b, gota]) => {
+        const bt = document.createElement("button"); bt.className = "tema"; bt.dataset.t = id; bt.title = "Usar o tema " + nome;
+        const am = document.createElement("div"); am.className = "amo";
+        am.style.background = "linear-gradient(135deg," + gota + ") 50% 78% / 60% 14px no-repeat, radial-gradient(60px 40px at 0% 0%, rgba(" + a + ",.6), transparent), radial-gradient(60px 40px at 100% 100%, rgba(" + b + ",.5), transparent), " + fundo;
+        bt.appendChild(am); bt.appendChild(document.createTextNode(nome));
+        bt.addEventListener("click", () => usa(id)); caixa.appendChild(bt);
+      });
+      usa(document.documentElement.getAttribute("data-tema") || "vitral");
+    })();
+  </script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# gerados pelo montar.sh / Inno Setup (o .exe vai na Release do GitHub)
+instalador/pacote/
+instalador/saida/
+# cópias e testes locais
+_backup-temas/
+previa-tema/
+*.tmp.*
+# liga a porta de depuração do painel (só na máquina de desenvolvimento)
+MeuPainel/.debug

@@ -1,0 +1,344 @@
+/* Tema "vitral + Frutiger Aero" do MeuPainel.
+   Base: vidro fosco escuro com manchas de cor atrás. Ações principais: botão de gota brilhante (reflexo em cima).
+   Feito pro CEP do Premiere (Chromium 88): sem accent-color nem :has. Os temas (aba Ajustes → 🎨 Tema) só trocam as variáveis do :root; o "Clássico" desliga este arquivo. */
+
+:root {
+  /* tema padrão "Vitral" (roxo + azul). Os outros temas ficam no fim do arquivo e só trocam estas variáveis. */
+  --c1: 140, 81, 255;   /* cor principal */
+  --c2: 81, 111, 255;   /* segunda cor */
+  --c3: 214, 92, 255;   /* mancha 3 do fundo */
+  --c4: 79, 216, 255;   /* mancha 4 do fundo */
+  --c1l: 184, 156, 255; /* principal clarinha (bordas no hover) */
+  --c1d: 40, 20, 120;   /* principal escura (sombra dentro da gota) */
+  --f: 12, 10, 22;      /* fundo em r,g,b (pros vidros) */
+  --fundo: #0c0a16;
+  --fundo2: #1a1528;
+  --tint: #c8b1ff;      /* texto de destaque claro */
+  --g1: #7b3ff2; --g2: #6236e6; --g3: #3d55e0; --g4: #1f6fcf; /* gota dos botões principais */
+  --vidro: rgba(255, 255, 255, 0.055);
+  --vidro-forte: rgba(255, 255, 255, 0.09);
+  --linha: rgba(255, 255, 255, 0.11);
+  --linha-luz: rgba(255, 255, 255, 0.22);
+  --texto: #e9e6f5;
+  --fraco: #9a94b4;
+  --roxo: rgb(var(--c1));
+  --azul: rgb(var(--c2));
+  --destaque: rgb(var(--c1));
+  --ok: #5fe3a1;
+  --aviso: #ffc46b;
+  --erro: #ff7b8f;
+  --raio: 14px;
+}
+
+/* ---------- fundo: manchas de cor desfocadas atrás do vidro ---------- */
+html { background: var(--fundo); }
+body {
+  background:
+    radial-gradient(420px 320px at 0% 0%, rgba(var(--c1), 0.38), transparent 70%),
+    radial-gradient(380px 300px at 100% 28%, rgba(var(--c2), 0.30), transparent 70%),
+    radial-gradient(360px 280px at 10% 75%, rgba(var(--c3), 0.20), transparent 70%),
+    radial-gradient(320px 260px at 95% 100%, rgba(var(--c4), 0.16), transparent 70%),
+    var(--fundo);
+  background-attachment: fixed;
+  color: var(--texto);
+  font: 12px/1.45 "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+  padding: 12px;
+}
+h1 { color: #fff; }
+
+/* ---------- abas: barra de vidro com a aba ativa em gota ---------- */
+.abas {
+  top: -12px; margin: -12px -12px 12px; padding: 10px 10px;
+  background: rgba(var(--f), 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid var(--linha);
+  gap: 4px;
+}
+.abas button {
+  padding: 6px 4px; border: 1px solid transparent; border-radius: 999px;
+  color: var(--fraco); font-size: 11.5px; transition: color .15s, background .15s;
+}
+.abas button:hover { color: #fff; background: var(--vidro); border-color: var(--linha); }
+.abas button.sel {
+  color: #fff; border-color: rgba(255, 255, 255, 0.28);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(135deg, var(--roxo), var(--azul));
+  box-shadow: 0 4px 14px rgba(var(--c1), 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- caixas de vidro ---------- */
+details {
+  margin: 10px 0; padding: 10px 12px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.03));
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--linha); border-top-color: var(--linha-luz);
+  border-radius: var(--raio);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+summary { color: #fff; font-weight: 600; letter-spacing: 0.01em; outline: none; }
+summary::marker, summary::-webkit-details-marker { color: var(--roxo); }
+details[open] > summary { margin-bottom: 4px; }
+label { color: var(--fraco); }
+.desc, .fraco { color: var(--fraco); }
+
+/* ---------- botões: vidro (secundários) ---------- */
+button {
+  position: relative; overflow: hidden;
+  border: 1px solid var(--linha); border-top-color: var(--linha-luz); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035));
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  transition: border-color .15s, box-shadow .15s, transform .06s, background .15s;
+}
+button:hover { border-color: rgba(var(--c1l), 0.6); background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05)); }
+button:active { transform: translateY(1px); }
+button small { color: var(--fraco); }
+
+/* ---------- botões principais: gota brilhante (Frutiger Aero) ---------- */
+#bTrans, #bBuscar, #g_buscar, #bPrimeiro, #bLegAnim, #bAuto, #bAutoColocar, #bExpExportar, #bFala, #bCortar, #bLegRefaz, #bPunch {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--g1) 0%, var(--g2) 50%, var(--g3) 100%);
+  box-shadow:
+    0 6px 18px rgba(var(--c1), 0.45),
+    0 0 0 1px rgba(var(--c1d), 0.35),
+    inset 0 -6px 12px rgba(var(--c1d), 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  text-shadow: 0 1px 2px rgba(var(--c1d), 0.55);
+  font-weight: 600;
+}
+/* o reflexo branco na metade de cima, que dá a cara de gota */
+#bPrimeiro::before, #bLegAnim::before, #bAuto::before, #bAutoColocar::before, #bExpExportar::before, #bFala::before, #bCortar::before, #bLegRefaz::before, #bPunch::before {
+  content: ""; position: absolute; left: 6px; right: 6px; top: 2px; height: 46%;
+  border-radius: 11px 11px 40% 40% / 11px 11px 14px 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08));
+  pointer-events: none;
+}
+#bPrimeiro small, #bLegAnim small, #bAuto small, #bAutoColocar small, #bExpExportar small, #bFala small, #bCortar small, #bLegRefaz small { color: rgba(255, 255, 255, 0.92); font-weight: 400; position: relative; }
+#bPrimeiro:hover, #bLegAnim:hover, #bAuto:hover, #bAutoColocar:hover, #bExpExportar:hover, #bFala:hover, #bCortar:hover, #bLegRefaz:hover, #bPunch:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: linear-gradient(135deg, var(--g1) 0%, var(--g2) 50%, var(--g3) 100%); filter: brightness(1.1);
+  box-shadow: 0 8px 24px rgba(var(--c1), 0.6), 0 0 0 1px rgba(var(--c1d), 0.35), inset 0 -6px 12px rgba(var(--c1d), 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+/* a ação mais importante de cada aba ganha um toque aqua no brilho */
+#bPrimeiro, #bExpExportar { background: linear-gradient(135deg, var(--g1) 0%, var(--g2) 40%, var(--g3) 75%, var(--g4) 100%); }
+
+/* ---------- campos ---------- */
+input, select, textarea {
+  background: rgba(var(--f), 0.55);
+  border: 1px solid var(--linha); border-radius: 9px;
+  color: var(--texto); padding: 6px 8px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(var(--c1), 0.9); box-shadow: 0 0 0 3px rgba(var(--c1), 0.25), inset 0 1px 3px rgba(0, 0, 0, 0.35); }
+input::placeholder { color: var(--fraco); }
+select option { background: var(--fundo2); color: var(--texto); }
+
+/* caixinhas de marcar: bolinha de vidro que vira gota roxa */
+input[type=checkbox] {
+  -webkit-appearance: none; appearance: none;
+  width: 16px !important; height: 16px; flex: none; padding: 0; margin: 0;
+  border-radius: 5px; border: 1px solid var(--linha-luz);
+  background: rgba(255, 255, 255, 0.06); cursor: pointer; position: relative;
+}
+input[type=checkbox]:checked {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%), linear-gradient(135deg, var(--roxo), var(--azul));
+  box-shadow: 0 0 8px rgba(var(--c1), 0.6);
+}
+input[type=checkbox]:checked::after {
+  content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+label.check { color: var(--texto); }
+
+/* ---------- listas e cartões ---------- */
+.trecho, .faixa {
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--linha); border-radius: 12px;
+}
+.trecho .op { border-radius: 8px; }
+.trecho .op.sel { border-color: var(--roxo); box-shadow: 0 0 10px rgba(var(--c1), 0.6); }
+.trecho .q.ideia { border-color: rgba(var(--c1l), 0.7); color: var(--tint); }
+.res { border-radius: 10px; border-color: var(--linha); background: rgba(0, 0, 0, 0.35); }
+.res:hover { border-color: var(--roxo); box-shadow: 0 0 12px rgba(var(--c1), 0.45); }
+.estilo { border-radius: 10px; background: rgba(255, 255, 255, 0.05); border-color: var(--linha); }
+.estilo.sel { border-color: var(--roxo); background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 55%), rgba(var(--c1), 0.28); box-shadow: 0 0 12px rgba(var(--c1), 0.4); }
+.resumo {
+  border-radius: 10px; border: 1px solid rgba(var(--c1), 0.35);
+  background: linear-gradient(135deg, rgba(var(--c1), 0.22), rgba(var(--c2), 0.14));
+}
+.editor { background: rgba(0, 0, 0, 0.3); border-color: var(--linha); border-radius: 12px; }
+.chip { background: rgba(255, 255, 255, 0.06); border-color: var(--linha); border-radius: 6px; }
+.chip.chave input, .chip.chave .est { color: var(--tint); }
+
+/* ---------- log ---------- */
+.acoesLog button { padding: 6px 8px; }
+#log {
+  background: rgba(var(--f), 0.6);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--linha); border-radius: 12px;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.4);
+  color: var(--tint);
+}
+#log .titulo { color: var(--tint); }
+
+/* ---------- barra de rolagem fininha ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(var(--c1), 0.55); background-clip: padding-box; }
+
+/* galeria de b-roll */
+.galeria { background: rgba(var(--f), 0.86); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+.gop { border-radius: 12px; border-color: rgba(255, 255, 255, 0.08); }
+.gop .nome { background: rgba(255, 255, 255, 0.05); }
+.gop.sel { border-color: var(--roxo); box-shadow: 0 0 14px rgba(var(--c1), 0.55); }
+
+/* painel ocupado: os botões ficam esmaecidos, como antes */
+body.ocupado button { opacity: 0.45; }
+body.ocupado .abas button { opacity: 1; }
+
+/* ================= TEMAS =================
+   Cada tema só troca as cores; o vidro, as gotas e o resto continuam iguais.
+   Escolha na aba ⚙️ Ajustes → 🎨 Tema (fica salvo). */
+
+/* Aqua: azul-céu + turquesa, o Frutiger Aero mais clássico */
+:root[data-tema="aqua"] {
+  --c1: 38, 160, 255; --c2: 0, 205, 185; --c3: 110, 225, 140; --c4: 120, 140, 255;
+  --c1l: 140, 205, 255; --c1d: 0, 50, 110; --f: 5, 16, 26;
+  --fundo: #05101a; --fundo2: #0f2233; --tint: #a6dcff;
+  --g1: #2aa4f5; --g2: #1283dc; --g3: #0aa596; --g4: #12c08a;
+  --texto: #e4f1fa; --fraco: #8fa9bd;
+}
+/* Pôr do sol: coral + rosa, com dourado no fundo */
+:root[data-tema="sol"] {
+  --c1: 255, 110, 70; --c2: 245, 60, 130; --c3: 255, 185, 80; --c4: 170, 80, 255;
+  --c1l: 255, 185, 155; --c1d: 110, 25, 40; --f: 22, 9, 12;
+  --fundo: #16090c; --fundo2: #2a1418; --tint: #ffc4aa;
+  --g1: #ff823f; --g2: #f0505a; --g3: #c93d8e; --g4: #8f3fd0;
+  --texto: #fbe9e4; --fraco: #b89a96;
+}
+/* Esmeralda: verde + petróleo */
+:root[data-tema="esmeralda"] {
+  --c1: 40, 200, 130; --c2: 20, 150, 175; --c3: 160, 230, 90; --c4: 70, 130, 255;
+  --c1l: 140, 235, 190; --c1d: 5, 70, 55; --f: 5, 18, 15;
+  --fundo: #05120f; --fundo2: #10261f; --tint: #a6f0cd;
+  --g1: #27b877; --g2: #149680; --g3: #127596; --g4: #1b5fb8;
+  --texto: #e3f6ee; --fraco: #8fb0a3;
+}
+/* Grafite: sóbrio, quase sem cor, pra ficar parecido com o Premiere */
+:root[data-tema="grafite"] {
+  --c1: 175, 180, 195; --c2: 120, 125, 140; --c3: 90, 92, 104; --c4: 70, 72, 84;
+  --c1l: 215, 218, 228; --c1d: 20, 21, 26; --f: 16, 16, 19;
+  --fundo: #111113; --fundo2: #1e1e22; --tint: #e2e3ea;
+  --g1: #5c606c; --g2: #4a4d57; --g3: #3d4049; --g4: #34363e;
+  --texto: #e6e6ea; --fraco: #9a9ba3;
+}
+:root[data-tema="grafite"] body {
+  background: radial-gradient(500px 360px at 0% 0%, rgba(255, 255, 255, 0.06), transparent 70%), var(--fundo);
+}
+
+/* ================= AERO =================
+   Inspirado no Frutiger Aero (Windows Vista/7, WMP, MSN): céu azul que vira água, bolhas,
+   vidro azul com reflexo branco forte em cima, botões aqua brilhantes e "sim" em verde-folha.
+   O vidro é azul mais fundo pra o texto branco continuar legível em cima do céu claro. */
+:root[data-tema="aero"] {
+  --c1: 30, 170, 255; --c2: 120, 210, 60; --c3: 255, 255, 255; --c4: 0, 220, 230;
+  --c1l: 150, 220, 255; --c1d: 0, 45, 115; --f: 4, 30, 70;
+  --fundo: #0a4a9a; --fundo2: #0d3a78; --tint: #bfe8ff;
+  --g1: #2fb4f2; --g2: #128fe0; --g3: #0a62c2; --g4: #084ea3;
+  --texto: #ffffff; --fraco: #c4e2fb;
+  --linha: rgba(170, 225, 255, 0.28); --linha-luz: rgba(255, 255, 255, 0.6);
+  --raio: 12px;
+}
+/* céu → água, com o brilho do sol, raios de luz e bolhas */
+:root[data-tema="aero"] body {
+  background:
+    radial-gradient(circle at 88% 14%, transparent 0 15px, rgba(255, 255, 255, 0.45) 16px 17px, rgba(255, 255, 255, 0.08) 18px 22px, transparent 23px),
+    radial-gradient(circle at 80% 22%, transparent 0 6px, rgba(255, 255, 255, 0.5) 7px 8px, transparent 9px),
+    radial-gradient(circle at 12% 58%, transparent 0 20px, rgba(255, 255, 255, 0.35) 21px 22px, rgba(255, 255, 255, 0.06) 23px 28px, transparent 29px),
+    radial-gradient(circle at 20% 66%, transparent 0 7px, rgba(255, 255, 255, 0.45) 8px 9px, transparent 10px),
+    radial-gradient(circle at 92% 82%, transparent 0 13px, rgba(255, 255, 255, 0.35) 14px 15px, transparent 16px),
+    radial-gradient(520px 300px at 8% -6%, rgba(255, 255, 255, 0.55), transparent 65%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.05) 0 40px, transparent 40px 110px),
+    radial-gradient(420px 260px at 100% 100%, rgba(0, 230, 210, 0.28), transparent 70%),
+    radial-gradient(380px 240px at 0% 100%, rgba(120, 210, 60, 0.16), transparent 70%),
+    linear-gradient(180deg, #3aa6ec 0%, #1d7fd6 22%, #0c58ad 52%, #073a7c 78%, #052a5c 100%);
+  background-attachment: fixed;
+  text-shadow: 0 1px 1px rgba(0, 25, 70, 0.35);
+}
+/* barra das abas: vidro de barra de tarefas */
+:root[data-tema="aero"] .abas {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(5, 35, 85, 0.55) 51%, rgba(5, 40, 95, 0.7) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 30, 80, 0.4);
+}
+:root[data-tema="aero"] .abas button { color: #dff1ff; }
+:root[data-tema="aero"] .abas button.sel {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.2) 48%, rgba(255, 255, 255, 0) 52%), linear-gradient(180deg, #5fd6ff, #0a7ee0);
+  box-shadow: 0 0 14px rgba(120, 220, 255, 0.8), inset 0 1px 0 #fff;
+}
+/* caixas: vidro azul com reflexo branco forte em cima */
+:root[data-tema="aero"] details {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.07) 34px, rgba(255, 255, 255, 0) 35px),
+    linear-gradient(180deg, rgba(10, 60, 130, 0.5), rgba(4, 30, 75, 0.62));
+  border: 1px solid rgba(190, 235, 255, 0.45); border-top-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 10px 28px rgba(0, 25, 70, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 18px rgba(120, 210, 255, 0.12);
+}
+:root[data-tema="aero"] summary::marker, :root[data-tema="aero"] summary::-webkit-details-marker { color: #9bf0ff; }
+/* botões comuns: cápsula de vidro */
+:root[data-tema="aero"] button {
+  border-color: rgba(190, 235, 255, 0.45); border-top-color: rgba(255, 255, 255, 0.8);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.1) 48%, rgba(255, 255, 255, 0.02) 52%, rgba(120, 200, 255, 0.12) 100%), rgba(10, 60, 130, 0.35);
+  box-shadow: 0 3px 10px rgba(0, 25, 70, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+:root[data-tema="aero"] button:hover { border-color: #9bf0ff; box-shadow: 0 0 14px rgba(120, 220, 255, 0.6), inset 0 1px 0 #fff; }
+/* botões principais: gota aqua */
+:root[data-tema="aero"] #bTrans, :root[data-tema="aero"] #bBuscar, :root[data-tema="aero"] #g_buscar, :root[data-tema="aero"] #bPrimeiro, :root[data-tema="aero"] #bLegAnim,
+:root[data-tema="aero"] #bAuto, :root[data-tema="aero"] #bAutoColocar, :root[data-tema="aero"] #bExpExportar, :root[data-tema="aero"] #bFala, :root[data-tema="aero"] #bCortar,
+:root[data-tema="aero"] #bLegRefaz, :root[data-tema="aero"] #bPunch {
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 6px 18px rgba(0, 120, 230, 0.5), 0 0 0 1px rgba(0, 40, 100, 0.4), inset 0 -8px 14px rgba(0, 50, 140, 0.35), inset 0 1px 0 #fff;
+  text-shadow: 0 1px 2px rgba(0, 40, 110, 0.7);
+}
+/* campos: água funda */
+:root[data-tema="aero"] input, :root[data-tema="aero"] select, :root[data-tema="aero"] textarea {
+  background: rgba(2, 22, 55, 0.55); border-color: rgba(150, 215, 255, 0.4); text-shadow: none;
+}
+:root[data-tema="aero"] input:focus, :root[data-tema="aero"] select:focus, :root[data-tema="aero"] textarea:focus {
+  border-color: #7fe3ff; box-shadow: 0 0 0 3px rgba(120, 220, 255, 0.3);
+}
+/* caixinha marcada: gota verde-folha */
+:root[data-tema="aero"] input[type=checkbox] { border-color: rgba(255, 255, 255, 0.6); background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.08)); }
+:root[data-tema="aero"] input[type=checkbox]:checked {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, #a6e85a, #3da72a);
+  box-shadow: 0 0 8px rgba(140, 230, 80, 0.7);
+}
+/* cartões, listas, galeria e log */
+:root[data-tema="aero"] .trecho, :root[data-tema="aero"] .faixa, :root[data-tema="aero"] .editor, :root[data-tema="aero"] .res {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 40%), rgba(4, 30, 72, 0.5);
+  border-color: rgba(170, 225, 255, 0.3);
+}
+:root[data-tema="aero"] .resumo { background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.05) 50%), rgba(0, 120, 220, 0.35); border-color: rgba(255, 255, 255, 0.5); }
+:root[data-tema="aero"] .galeria { background: linear-gradient(180deg, rgba(20, 110, 200, 0.9), rgba(4, 30, 72, 0.95)); }
+:root[data-tema="aero"] #log { background: rgba(2, 20, 52, 0.62); border-color: rgba(170, 225, 255, 0.3); color: #d8f0ff; text-shadow: none; }
+:root[data-tema="aero"] ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #bff0ff, #3fb2f5); background-clip: padding-box; }
+/* reflexo da gota mais suave no Aero, pro texto branco não sumir */
+:root[data-tema="aero"] button::before { opacity: 0.6; height: 42%; }
+:root[data-tema="aero"] #bTrans, :root[data-tema="aero"] #bBuscar, :root[data-tema="aero"] #bPrimeiro, :root[data-tema="aero"] #bLegAnim, :root[data-tema="aero"] #bAuto,
+:root[data-tema="aero"] #bAutoColocar, :root[data-tema="aero"] #bExpExportar, :root[data-tema="aero"] #bFala, :root[data-tema="aero"] #bCortar, :root[data-tema="aero"] #bLegRefaz, :root[data-tema="aero"] #bPunch {
+  text-shadow: 0 1px 2px rgba(0, 30, 90, 0.9), 0 0 6px rgba(0, 40, 110, 0.5);
+}
+/* abas do Aero: só a ativa vira cápsula; as outras ficam limpas na barra */
+:root[data-tema="aero"] .abas button:not(.sel) { background: transparent; border-color: transparent; box-shadow: none; }
+:root[data-tema="aero"] .abas button:not(.sel):hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.35); }
+:root[data-tema="aero"] .abas button.sel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 46%, rgba(255, 255, 255, 0) 50%), linear-gradient(180deg, #1c9be8, #0657b8);
+  text-shadow: 0 1px 2px rgba(0, 30, 90, 0.9);
+}

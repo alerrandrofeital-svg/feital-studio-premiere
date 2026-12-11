@@ -1,0 +1,19 @@
+{
+ "nome": "Feital (caixinha)",
+ "descricao": "Caixa escura arredondada, palavras-chave na cor de destaque; as palavras acendem quando são faladas.",
+ "modo": "frase",
+ "maxPalavras": 4,
+ "maxCaracteres": 24,
+ "posY": 0.7,
+ "maiusculas": false,
+ "padrao": {
+  "cor": "#b89cff",
+  "corTexto": "#ffffff",
+  "escala": 1,
+  "sombra": 0.3,
+  "contorno": 0,
+  "corContorno": "#000000",
+  "fonte": "Nunito"
+ },
+ "faixa": 0.24
+}

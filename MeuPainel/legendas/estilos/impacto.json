@@ -1,0 +1,17 @@
+{
+ "nome": "Impacto (uma palavra)",
+ "descricao": "Uma palavra por vez, enorme, maiúscula, contorno grosso e pulo na entrada.",
+ "modo": "palavra",
+ "posY": 0.6,
+ "maiusculas": true,
+ "padrao": {
+  "cor": "#b89cff",
+  "corTexto": "#ffffff",
+  "escala": 1,
+  "sombra": 1,
+  "contorno": 0.55,
+  "corContorno": "#111111",
+  "fonte": "Archivo Black"
+ },
+ "faixa": 0.3
+}

@@ -1,0 +1,22 @@
+{
+ "nome": "Editorial (empilhado)",
+ "descricao": "Palavras empilhadas aparecendo conforme a fala; as importantes grandes, em itálico serifado e na cor de destaque.",
+ "modo": "frase",
+ "maxPalavras": 4,
+ "maxCaracteres": 30,
+ "posY": 0.62,
+ "maiusculas": false,
+ "destaqueAuto": true,
+ "minDestaque": 6,
+ "padrao": {
+  "cor": "#F07A3A",
+  "corTexto": "#ffffff",
+  "escala": 1,
+  "sombra": 0.6,
+  "contorno": 0,
+  "corContorno": "#000000",
+  "fonte": "Inter",
+  "fonteDestaque": "Playfair Display"
+ },
+ "faixa": 0.56
+}

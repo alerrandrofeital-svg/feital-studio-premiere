@@ -1,0 +1,19 @@
+{
+ "nome": "Minimalista",
+ "descricao": "Poucas palavras, pequenas e limpas, com sombra suave; a palavra-chave na cor de destaque.",
+ "modo": "frase",
+ "maxPalavras": 3,
+ "maxCaracteres": 18,
+ "posY": 0.7,
+ "maiusculas": false,
+ "padrao": {
+  "cor": "#C6FF3D",
+  "corTexto": "#ffffff",
+  "escala": 1,
+  "sombra": 0.8,
+  "contorno": 0,
+  "corContorno": "#000000",
+  "fonte": "Inter"
+ },
+ "faixa": 0.18
+}

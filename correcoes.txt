@@ -1,0 +1,7 @@
+# O whisper erra nomes: "o que ele escreveu = o certo". Sem diferença de acento/maiúscula.
+feita ao estudio = Feital Studio
+feitar o estudio = Feital Studio
+feital estudio = Feital Studio
+hack hack = RepRap
+hack hap = RepRap
+rep rap = RepRap

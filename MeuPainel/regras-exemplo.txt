@@ -1,0 +1,9 @@
+# regras.txt — coloque um arquivo com este nome DENTRO da pasta dos SFX.
+# Formato: palavra ou frase = arquivo de som (na mesma pasta, ou caminho completo)
+# Não diferencia acentos nem maiúsculas. Frases mais longas têm prioridade.
+
+impressora = pop.wav
+sapinho = bloop-divertido.wav
+caiu a ficha = ding.wav
+de repente = whoosh-entra.wav
+pronto = ding.wav

@@ -1,0 +1,9 @@
+.bloco {
+  font-family: var(--fonte, "Poppins"), sans-serif; font-weight: 800; font-size: calc(3.6rem * var(--escala, 1)); line-height: 1.2; color: var(--cor-texto, #fff);
+  text-shadow: 0 0.3rem 1rem rgba(0, 0, 0, calc(0.75 * var(--sombra, 0.5))), 0 0 0.25rem rgba(0, 0, 0, calc(0.9 * var(--sombra, 0.5)));
+  opacity: calc(var(--e) * var(--s)); transform: translateY(calc((1 - var(--e)) * 0.8rem));
+}
+.w { display: inline-block; margin: 0 0.1em; padding: 0 0.18em; border-radius: 0.5rem; -webkit-text-stroke: var(--contorno, 0rem) var(--cor-contorno, #000); paint-order: stroke fill; }
+.w.ativa { background: var(--cor, #8C51FF); text-shadow: none; transform: scale(calc(1.08 - var(--p) * 0.04)); }
+.w.chave:not(.ativa) { color: var(--cor, #b89cff); }
+.w.censura { color: #ff7aa8; }

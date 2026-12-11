@@ -1,0 +1,16 @@
+.bloco {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; max-width: 80rem;
+  opacity: calc(var(--e) * var(--s)); transform: translateY(calc((1 - var(--e)) * 1rem));
+}
+.w {
+  order: 1; display: inline-block; margin: 0 0.14em; font-family: var(--fonte, "Montserrat"), sans-serif; font-weight: 800;
+  font-size: calc(3.6rem * var(--escala, 1)); line-height: 1.05; color: var(--cor-texto, #fff); text-shadow: 0 0.3rem 1rem rgba(0, 0, 0, calc(0.75 * var(--sombra, 0.5))), 0 0 0.25rem rgba(0, 0, 0, calc(0.9 * var(--sombra, 0.5))); -webkit-text-stroke: var(--contorno, 0rem) var(--cor-contorno, #000); paint-order: stroke fill;
+  transform: rotate(-4deg); opacity: 0.35;
+}
+.w.dita { opacity: 1; }
+.w.principal {
+  order: 2; flex-basis: 100%; text-align: center; font-family: var(--fonte-destaque, "Anton"), sans-serif; font-weight: 400;
+  font-size: calc(12rem * var(--escala, 1)); line-height: 0.86; color: var(--cor, #FF6A21);
+  transform: rotate(0deg) scale(calc(0.8 + var(--p) * 0.2)); opacity: calc(0.25 + var(--p) * 0.75);
+}
+.w.censura { color: #ff7aa8; }

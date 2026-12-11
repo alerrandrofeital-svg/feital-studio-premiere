@@ -1,0 +1,38 @@
+# Dicionário de ideias do b-roll automático (MeuPainel)
+# Quando a frase falada tem uma destas palavras, a busca usa a imagem da direita no lugar da frase.
+# Formato:  gatilho, gatilho, gatilho = o que buscar, outra busca @ PASTA PREFERIDA
+#   - várias buscas separadas por vírgula: o painel alterna entre elas (pra não repetir o mesmo tipo de vídeo)
+#   - "@ PASTA": os vídeos cujo caminho tem esse nome sobem na lista (não esconde os outros). Opcional.
+# Vale o gatilho mais específico (o mais longo). Linhas com # são comentário. Sem acento também funciona.
+
+# --- próstata / urinário ---
+jato fraco, jato sai fraco, fraquinho, não saiu tudo, esvaziar, bexiga = homem no mictório preocupado, homem saindo do banheiro @ PRÓSTATA E DORES AFIM
+levanta de madrugada, levantar de madrugada, acordando de madrugada, três quatro vezes, fazer xixi, ir ao banheiro = homem levantando de madrugada para ir ao banheiro, relógio de madrugada @ PRÓSTATA E DORES AFIM
+próstata, próstata inchada, próstata inflamada, próstata aumentada = próstata inchada animação 3D @ PRÓSTATA E DORES AFIM
+cirurgia, operação, pós-operatório = sala de cirurgia, médico preocupado com paciente @ ÁREA MÉDICA
+fralda = homem idoso preocupado sentado na cama @ IDOSO
+
+# --- sintomas / dor ---
+dor nas costas, coluna, lombar = homem idoso com dor nas costas @ DORES OU SINTOMAS
+dor no joelho, joelho, articulação, articulações, artrite, artrose = idoso com dor no joelho @ ARTICULAÇÕES E DORES NO CORPO
+inchaço, inchado, inflamação, inflamada = articulação inflamada vermelha animação @ ARTICULAÇÕES E DORES NO CORPO
+cansaço, cansado, exausto, moído = idoso cansado sentado no sofá @ DORES OU SINTOMAS
+
+# --- médico / tratamento ---
+médico, urologista, consulta, consultório = médico conversando com paciente idoso @ ÁREA MÉDICA
+remédio, remédios, comprimido, comprimidos, tratamento = idoso tomando remédio comprimido @ ÁREA MÉDICA
+
+# --- melhora / bem-estar (idoso bem-disposto) ---
+me senti melhor, se sentiu melhor, sentindo melhor, ficou melhor, melhorou, melhora, alivio, aliviou, disposto, disposição, energia, mais leve, nova pessoa, outro homem, outra mulher = idoso feliz se exercitando, idoso correndo, idoso dançando @ IDOSO
+voltou a dormir, dormindo melhor, dormir bem, noite inteira, dormir tranquilo, mais tranquilo = idoso dormindo tranquilo sorrindo @ IDOSO
+acorda descansado, acordando disposto, acordei bem = idoso acordando feliz se espreguiçando @ IDOSO
+voltou a andar, caminhar, caminhada, subir escada = idoso caminhando feliz no parque @ IDOSO
+brincar com os netos, netos = avô brincando com os netos @ IDOSO
+
+# --- desânimo / frustração ---
+desanimador, frustrante, chato, não muda nada, nada adianta, sem resultado = idoso triste pensativo na janela @ IDOSO
+
+# --- receita / produto natural ---
+receita, receita caseira, receita antiga, receita de família = mãos preparando chá caseiro na cozinha @ INGREDIENTES
+chá de cravo, cravo = cravo caindo na água quente, xícara de chá de cravo @ Cravo
+custa pouco, barato, vinte reais, menos de = ingredientes naturais na mesa da cozinha @ INGREDIENTES

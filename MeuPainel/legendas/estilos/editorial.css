@@ -1,0 +1,14 @@
+/* palavras empilhadas: uma por linha, aparecem quando são faladas */
+.bloco { display: flex; flex-direction: column; align-items: center; opacity: var(--s); }
+.w {
+  display: block; font-family: var(--fonte, "Inter"), sans-serif; font-weight: 700; font-size: calc(5.6rem * var(--escala, 1)); line-height: 0.98;
+  color: var(--cor-texto, #fff); letter-spacing: -0.03em; text-shadow: 0 0.3rem 1rem rgba(0, 0, 0, calc(0.75 * var(--sombra, 0.5))), 0 0 0.25rem rgba(0, 0, 0, calc(0.9 * var(--sombra, 0.5))); -webkit-text-stroke: var(--contorno, 0rem) var(--cor-contorno, #000); paint-order: stroke fill;
+  opacity: 0; transform: translateY(0.8rem);
+}
+.w.dita { opacity: calc(0.15 + var(--p) * 0.85); transform: translateY(calc((1 - var(--p)) * 0.8rem)); filter: blur(calc((1 - var(--p)) * 0.35rem)); }
+.w.destaque {
+  font-family: var(--fonte-destaque, "Playfair Display"), serif; font-style: italic; font-weight: 500; font-size: calc(9.5rem * var(--escala, 1));
+  line-height: 0.95; letter-spacing: -0.01em; color: var(--cor, #F07A3A); margin: -0.2rem 0;
+}
+.w.ultima:not(.destaque) { font-size: calc(7.5rem * var(--escala, 1)); font-weight: 800; }
+.w.censura { color: #ff7aa8; }

@@ -1,0 +1,19 @@
+{
+ "nome": "Karaokê (marca-texto)",
+ "descricao": "Sem caixa; a palavra falada ganha um marca-texto na cor de destaque.",
+ "modo": "frase",
+ "maxPalavras": 3,
+ "maxCaracteres": 20,
+ "posY": 0.72,
+ "maiusculas": true,
+ "padrao": {
+  "cor": "#8C51FF",
+  "corTexto": "#ffffff",
+  "escala": 1,
+  "sombra": 0.7,
+  "contorno": 0,
+  "corContorno": "#000000",
+  "fonte": "Poppins"
+ },
+ "faixa": 0.22
+}

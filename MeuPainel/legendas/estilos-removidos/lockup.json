@@ -1,0 +1,21 @@
+{
+ "nome": "Lockup (palavra gigante)",
+ "descricao": "A palavra mais importante gigante na cor de destaque; as outras pequenas por cima, levemente inclinadas.",
+ "modo": "frase",
+ "maxPalavras": 3,
+ "maxCaracteres": 24,
+ "posY": 0.64,
+ "maiusculas": true,
+ "principal": true,
+ "padrao": {
+  "cor": "#FF6A21",
+  "corTexto": "#ffffff",
+  "escala": 1,
+  "sombra": 0.7,
+  "contorno": 0,
+  "corContorno": "#000000",
+  "fonte": "Montserrat",
+  "fonteDestaque": "Anton"
+ },
+ "faixa": 0.36
+}

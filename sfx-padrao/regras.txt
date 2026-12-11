@@ -1,0 +1,56 @@
+# Palavra ou frase = som (nesta pasta). Sem diferença de acento ou maiúscula.
+# Frases mais longas têm prioridade. Edite à vontade.
+# @numero = qualquer número falado (20, vinte, mil, reais, metade...)
+
+# --- valores e números (ding) ---
+@numero = ding.wav
+de graça = ding.wav
+grátis = ding.wav
+desconto = ding.wav
+
+# --- virada / contraste (whoosh) ---
+mas = whoosh-sai.wav
+porém = whoosh-sai.wav
+só que = whoosh-sai.wav
+até que = whoosh-entra.wav
+foi aí que = whoosh-entra.wav
+de repente = whoosh-entra.wav
+descobri = whoosh-entra.wav
+descobriu = whoosh-entra.wav
+o segredo = whoosh-entra.wav
+segredo = whoosh-entra.wav
+
+# --- destaque (pop) ---
+olha isso = pop.wav
+olha só = pop.wav
+presta atenção = pop.wav
+atenção = pop.wav
+próstata = pop.wav
+cravo = pop.wav
+receita = pop.wav
+chá = pop.wav
+nunca = pop.wav
+ninguém = pop.wav
+médico = pop.wav
+médicos = pop.wav
+urologista = pop.wav
+
+# --- resultado (ding) ---
+funcionou = ding.wav
+resolveu = ding.wav
+melhorou = ding.wav
+alívio = ding.wav
+pronto = ding.wav
+perfeito = ding.wav
+
+# --- listas e passos (tick) ---
+primeiro = tick.wav
+segundo = tick.wav
+terceiro = tick.wav
+passo = tick.wav
+
+# --- do vídeo da Elegoo ---
+impressora = whoosh-entra.wav
+resina = pop.wav
+filamento = tick.wav
+camada = tick.wav
