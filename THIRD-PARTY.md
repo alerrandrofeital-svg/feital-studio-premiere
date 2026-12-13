@@ -12,6 +12,23 @@ O código deste repositório (painel, scripts e sons em `sfx-padrao/`) é do aut
 | **Chrome Headless Shell** | navegador usado pelo HyperFrames para renderizar | BSD-3-Clause (Chromium) + licenças de terceiros do Chromium | https://www.chromium.org/ |
 | Fontes do Google Fonts (cache do HyperFrames) | fontes das legendas | SIL Open Font License / Apache-2.0 | https://fonts.google.com/ |
 
+**Pacote opcional `Setup Feital Studio IA`** (busca de b-roll e música):
+
+| Programa | Para que serve | Licença | Código-fonte |
+|---|---|---|---|
+| **Python** 3.12 (embeddable) | roda a busca por IA | PSF License | https://www.python.org/ |
+| **PyTorch** (CPU), **transformers**, **sentence-transformers**, **tokenizers**, **safetensors**, **huggingface-hub** | IA de imagem, texto e áudio | BSD-3-Clause / Apache-2.0 | https://pytorch.org/ · https://github.com/huggingface |
+| **numpy**, **scipy**, **scikit-learn**, **pillow**, **librosa**, **soundfile**, **sentencepiece** e dependências | cálculo, imagens e áudio | BSD / ISC / MIT / HPND / Apache-2.0 (licença de cada um em `bin/py/Lib/site-packages/*.dist-info`) | https://pypi.org/ |
+
+Modelos baixados do Hugging Face na primeira vez que o índice é atualizado (não vêm no instalador):
+
+| Modelo | Licença |
+|---|---|
+| `google/siglip2-base-patch16-256` | Apache-2.0 |
+| `sentence-transformers/clip-ViT-B-32` e `clip-ViT-B-32-multilingual-v1` | MIT / Apache-2.0 |
+| `laion/clap-htsat-unfused` | Apache-2.0 |
+| `Helsinki-NLP/opus-mt-ROMANCE-en` (tradução das buscas de áudio) | CC-BY-4.0 (Helsinki-NLP, Universidade de Helsinque) |
+
 Sobre o FFmpeg (GPL): o binário vai sem modificação; o código-fonte correspondente está nos links acima. Quem preferir pode trocar o `ffmpeg.exe`/`ffprobe.exe` da pasta `bin/` do painel por outra build.
 
 Nenhum desses projetos é afiliado ao Feital Studio nem o endossa. "Adobe" e "Premiere Pro" são marcas da Adobe.

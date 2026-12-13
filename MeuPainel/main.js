@@ -51,14 +51,57 @@
     process.env.HYPERFRAMES_FFMPEG_PATH = PADRAO.ffmpeg;
     process.env.HYPERFRAMES_FFPROBE_PATH = path.join(BIN, "ffprobe.exe");
     process.env.HYPERFRAMES_NO_TELEMETRY = "1"; // não manda dados de uso do HyperFrames
-
+    // Busca por IA (pacote opcional "Feital Studio IA"): Python em bin/py, scripts em bin/indice.
+    // Índice, miniaturas, aprendizado e modelos ficam na pasta do usuário, longe da pasta do painel (sobrevivem a reinstalar).
+    const DADOS_IA = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "indice");
+    process.env.INDICE_DADOS = path.join(DADOS_IA, "dados");
+    process.env.INDICE_CONFIG = path.join(DADOS_IA, "config.json");
+    process.env.HF_HOME = path.join(DADOS_IA, "modelos");
+    process.env.HF_HUB_DISABLE_TELEMETRY = "1";
+    if (fs.existsSync(D("bin", "py", "python.exe"))) Object.assign(PADRAO, { python: D("bin", "py", "python.exe"), indice: D("bin", "indice") });
   }
+  const IA_AUSENTE = "A busca por IA precisa do pacote opcional \"Feital Studio IA\". Instale o Setup Feital Studio IA e reabra o painel.";
+  // onde fica a lista de pastas que o índice varre (instalação: pasta do usuário; no PC do editor: config.json do índice)
+  const arqConfigIndice = (c) => process.env.INDICE_CONFIG || path.join(c.indice, "config.json");
   const CAMPOS = Object.keys(PADRAO);
   const cfg = () => { const c = {}; for (const k of CAMPOS) c[k] = $("c_" + k).value.trim(); c.intervalo = parseFloat(c.intervalo) || 0.8; c.trilha = parseInt(c.trilha, 10) || 0; return c; };
   function carregar() { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel") || "{}"); } catch (e) {} for (const k of CAMPOS) $("c_" + k).value = s[k] != null && s[k] !== "" ? s[k] : PADRAO[k]; }
   function salvar() { const s = {}; for (const k of CAMPOS) s[k] = $("c_" + k).value; try { localStorage.setItem("meupainel", JSON.stringify(s)); } catch (e) {} }
   carregar();
   for (const k of CAMPOS) $("c_" + k).addEventListener("change", salvar);
+  // 📁 pastas que o índice varre (config.json do índice). Áudio só aparece na instalação (no PC do editor ele varre os discos à parte).
+  function lerCfgIndice() { const c = cfg(); try { return JSON.parse(fs.readFileSync(arqConfigIndice(c), "utf8")); } catch (e) { return {}; } }
+  function gravarCfgIndice(ci) { const arq = arqConfigIndice(cfg()); fs.mkdirSync(path.dirname(arq), { recursive: true }); fs.writeFileSync(arq, JSON.stringify(ci, null, 2), "utf8"); }
+  function desenhaPastas() {
+    const c = cfg(), ci = lerCfgIndice(), msg = $("pastasMsg");
+    const semIA = !c.python || !c.indice;
+    $("addPastaVid").disabled = $("addPastaAud").disabled = semIA;
+    msg.textContent = semIA ? IA_AUSENTE : "";
+    $("blocoPastasAud").style.display = PORTATIL || Array.isArray(ci.pastasAudio) ? "" : "none";
+    for (const [id, chave] of [["pastasVid", "pastas"], ["pastasAud", "pastasAudio"]]) {
+      const box = $(id); box.innerHTML = ""; const lista = ci[chave] || [];
+      if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nenhuma pasta ainda."; box.appendChild(v); }
+      lista.forEach((p, i) => {
+        const d = document.createElement("div"); d.className = "pasta" + (fs.existsSync(p) ? "" : " falta"); d.title = fs.existsSync(p) ? p : "Pasta não encontrada: " + p;
+        const s = document.createElement("span"); s.textContent = p; d.appendChild(s);
+        const x = document.createElement("button"); x.className = "mini"; x.textContent = "✕"; x.title = "Tirar esta pasta da busca (os arquivos não são apagados)";
+        x.addEventListener("click", () => { const n = lerCfgIndice(); n[chave] = (n[chave] || []).filter((_, k) => k !== i); gravarCfgIndice(n); desenhaPastas(); });
+        d.appendChild(x); box.appendChild(d);
+      });
+    }
+  }
+  for (const [btn, chave, titulo] of [["addPastaVid", "pastas", "Pasta de vídeos e imagens"], ["addPastaAud", "pastasAudio", "Pasta de músicas e efeitos"]]) {
+    $(btn).addEventListener("click", () => {
+      const r = window.cep && window.cep.fs.showOpenDialog(false, true, titulo, null); const p = r && r.data && r.data[0];
+      if (!p) return;
+      const n = lerCfgIndice(); n[chave] = n[chave] || [];
+      if (n[chave].some((x) => path.resolve(x).toLowerCase() === path.resolve(p).toLowerCase())) return;
+      n[chave].push(path.resolve(p)); if (chave === "pastas" && n.processos == null) Object.assign(n, { processos: 4, lote: 400 });
+      gravarCfgIndice(n); desenhaPastas(); log("Pasta adicionada: " + p + ". Clique em 🔄 atualizar índice na aba Vídeos.", "ok");
+    });
+  }
+  setTimeout(() => { try { desenhaPastas(); } catch (e) {} }, 0);
+
   $("escolherPasta").addEventListener("click", () => {
     const r = window.cep && window.cep.fs.showOpenDialog(false, true, "Pasta dos SFX", $("c_pastaSfx").value || null);
     if (r && r.data && r.data[0]) { $("c_pastaSfx").value = r.data[0]; salvar(); }
@@ -456,7 +499,7 @@
   function servidor() {
     if (srv) return srvPronto;
     const c = cfg();
-    if (!c.python) return Promise.reject(new Error("A busca de b-roll por IA não vem nesta instalação do painel."));
+    if (!c.python) return Promise.reject(new Error(IA_AUSENTE));
     if (!fs.existsSync(c.python)) return Promise.reject(new Error("Não achei o Python do índice em: " + c.python));
     srv = cpr.spawn(c.python, ["-u", path.join(c.indice, "servidor.py")], { cwd: c.indice, windowsHide: true, env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8" }) });
     srvPronto = new Promise((ok, falha) => srvFila.set(0, { ok, falha }));
@@ -469,8 +512,12 @@
         j.ok ? f.ok(j) : f.falha(new Error(j.erro || "erro na busca"));
       }
     });
-    srv.stderr.on("data", () => {});
-    srv.on("exit", () => { srv = null; for (const f of srvFila.values()) f.falha(new Error("o servidor de busca fechou")); srvFila.clear(); });
+    let srvErr = "";
+    srv.stderr.on("data", (d) => { srvErr = (srvErr + d.toString("utf8")).slice(-2000); });
+    srv.on("exit", () => {
+      srv = null; const ult = srvErr.trim().split(/\r?\n/).filter((l) => l.trim()).pop() || "";
+      for (const f of srvFila.values()) f.falha(new Error("o servidor de busca fechou" + (ult ? ": " + ult.slice(0, 300) : ""))); srvFila.clear();
+    });
     return srvPronto;
   }
   async function pedir(cmd) { await servidor(); const id = ++srvSeq; return new Promise((ok, falha) => { srvFila.set(id, { ok, falha }); srv.stdin.write(JSON.stringify(Object.assign({ id }, cmd)) + "\n"); }); }
@@ -629,20 +676,27 @@
 
   $("bIndice").addEventListener("click", () => tarefa("Atualizar índice de assets", async () => {
     const c = cfg();
-    if (!c.python) throw new Error("A busca de b-roll por IA não vem nesta instalação do painel.");
+    if (!c.python) throw new Error(IA_AUSENTE);
     if (!fs.existsSync(c.python)) throw new Error("Não achei o Python do índice em: " + c.python);
-    for (const script of ["indexar.py", "indexar_siglip.py", "varrer_projetos.py"]) {
+    let ci = {}; try { ci = JSON.parse(fs.readFileSync(arqConfigIndice(c), "utf8")); } catch (e) {}
+    if (!(ci.pastas || []).length) throw new Error("Nenhuma pasta de vídeos escolhida. Vá em ⚙️ Ajustes > Pastas do b-roll e adicione as suas pastas de assets.");
+    if (process.env.HF_HOME && !fs.existsSync(process.env.HF_HOME)) log("Primeira vez: o painel vai baixar a IA de busca (uns 3 GB). Depois disso funciona sem internet.", "aviso");
+    const roteiro = [["indexar.py"], ["indexar_siglip.py"], ["varrer_projetos.py"]];
+    if (Array.isArray(ci.pastasAudio)) roteiro.push(["indexar_audio.py", "--varrer"]);   // só quando a pessoa escolheu pastas de áudio (no PC do editor o áudio é indexado à parte)
+    for (const [script, ...args] of roteiro) {
     if (!fs.existsSync(path.join(c.indice, script))) continue;
+    if (script === "indexar_audio.py") log("  Áudio: músicas e efeitos das pastas escolhidas…");
     if (script === "indexar_siglip.py") log("  IA de imagem nova (SigLIP 2): vetores dos arquivos novos…");
     if (script === "varrer_projetos.py") log("  Histórico: lendo os projetos do Premiere novos ou alterados…");
     await new Promise((ok, falha) => {
-      const p = cpr.spawn(c.python, ["-u", path.join(c.indice, script)], { cwd: c.indice, windowsHide: true, env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8", TQDM_DISABLE: "1", HF_HUB_DISABLE_PROGRESS_BARS: "1", TRANSFORMERS_VERBOSITY: "error" }) });
-      let b = "";
+      const p = cpr.spawn(c.python, ["-u", path.join(c.indice, script), ...args], { cwd: c.indice, windowsHide: true, env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8", TQDM_DISABLE: "1", HF_HUB_DISABLE_PROGRESS_BARS: "1", TRANSFORMERS_VERBOSITY: "error" }) });
+      let b = "", err = "";
       p.stdout.on("data", (d) => { b += d.toString("utf8"); let i; while ((i = b.indexOf("\n")) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); if (l) log("  " + l); } });
-      p.stderr.on("data", () => {});
-      p.on("exit", (code) => (code === 0 ? ok() : falha(new Error("o indexador terminou com erro (código " + code + ")"))));
+      p.stderr.on("data", (d) => { err = (err + d.toString("utf8")).slice(-2000); });
+      p.on("exit", (code) => { const ult = err.trim().split(/\r?\n/).filter((l) => l.trim()).pop() || ""; code === 0 ? ok() : falha(new Error(script + " terminou com erro (código " + code + ")" + (ult ? ": " + ult.slice(0, 300) : ""))); });
     });
     }
+    try { srv && srv.kill(); } catch (e) {}   // o servidor recarrega com os vetores novos (a IA de imagem só liga se eles existirem)
     log("Índice atualizado.", "ok"); $("b_aviso").textContent = "";
   }));
 

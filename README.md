@@ -10,17 +10,18 @@ Tudo roda **no seu computador**. A transcrição é local (whisper.cpp), as lege
 
 ## Instalação rápida
 
-1. Abra a página **[Releases](../../releases)** e baixe o `Setup.Feital.Studio.x.y.z.exe` mais recente.
+1. Abra a página **[Releases](../../releases)** e baixe o `Setup.Feital.Studio.x.y.z.exe` mais recente. Para a busca de b-roll e de música por IA, baixe também o `Setup.Feital.Studio.IA.x.y.z.exe` (opcional).
 2. **Feche o Premiere** e rode o instalador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**: o instalador não tem assinatura digital.
 3. Abra o Premiere e vá em **Janela → Extensões → Feital Studio**.
 4. Na aba **⚙️ Ajustes**, clique em **Testar conexão**.
+5. *(Com o pacote de IA)* Em **⚙️ Ajustes → 📁 Pastas do b-roll**, adicione as suas pastas de vídeos, imagens, músicas e efeitos. Depois clique em **🔄 atualizar índice de assets** na aba Vídeos. Na primeira vez o painel baixa os modelos de IA (cerca de 3 GB); depois funciona sem internet.
 
 O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com o navegador e as fontes, e um pacote de sons próprios. **Não precisa de internet nem de administrador.** Ele instala só para o usuário atual e libera painéis sem assinatura (`PlayerDebugMode`) no registro.
 
 **Requisitos:**
 - Windows 10 ou 11, 64 bits;
 - Premiere Pro 2025 (CEP 12). Versões de 2022 em diante devem funcionar, mas não foram testadas;
-- cerca de 1,5 GB livres.
+- cerca de 1,5 GB livres (mais ~1 GB do pacote de IA e ~3 GB dos modelos, se instalar a busca por IA).
 
 ---
 
@@ -54,7 +55,7 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 ### 🎬 Vídeos
 - **🤖 B-roll automático pela fala:** divide a narração em trechos e sugere um b-roll para cada um. Você revisa as opções em miniatura e coloca todos de uma vez.
   - Um dicionário de ideias (`ideias-broll.txt`) traduz falas em buscas visuais ("levanta de madrugada" → "homem levantando à noite") e pode dar preferência a uma pasta.
-- **🎬 Busca de b-roll por significado:** é opcional e **não vem no instalador**. Usa SigLIP/CLIP sobre um índice das suas pastas de vídeo.
+- **🎬 Busca de b-roll por significado:** vem no pacote opcional **Feital Studio IA**. Usa SigLIP 2 e CLIP multilíngue sobre um índice das pastas que você escolher, e roda na placa de vídeo ou só no processador.
   - A galeria tem miniaturas grandes e prévia arrastando o mouse.
   - **A busca aprende com as suas escolhas:** os vídeos que você escolheu para buscas parecidas sobem, com o selo ✨.
   - Também tem etiquetas 🏷, ⭐ favorito, 🚫 não mostrar, o selo "já usado neste bloco" e o histórico de uso dos seus projetos antigos.
@@ -75,6 +76,7 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 
 ### ⚙️ Ajustes
 - **Temas:** Vitral, Aero, Aqua, Pôr do sol, Esmeralda, Grafite e Clássico, todos em vidro fosco no estilo glassmorphism / Frutiger Aero.
+- **📁 Pastas do b-roll:** as pastas que a busca por IA varre (vídeos/imagens e músicas/efeitos).
 - **Configurações:** caminhos dos programas, pasta dos SFX, idioma do whisper etc.
 
 ---
@@ -89,11 +91,13 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 | `MeuPainel/legendas/` | motor e estilos das legendas animadas (HTML/CSS renderizado pelo HyperFrames) |
 | `MeuPainel/tema-vidro.css` | os temas |
 | `sfx-padrao/` | sons próprios gerados por síntese + `regras.txt` |
-| `instalador/` | `montar.sh` (junta painel, programas e dados) + `feital-studio.iss` (Inno Setup) |
+| `indice/` | busca por IA em Python: indexa as pastas (miniaturas com FFmpeg, vetores SigLIP 2/CLIP, áudio com CLAP) e responde às buscas do painel por um servidor local (JSON por stdin/stdout) |
+| `instalador/` | `montar.sh` (junta painel, programas e dados) + `feital-studio.iss`; `montar-ia.sh` (Python embeddable + torch CPU) + `feital-studio-ia.iss` |
 
 Alguns detalhes:
 - **Cores da timeline:** o script do Premiere não lê o rótulo de cor dos clipes, então o painel salva o projeto e lê o `.prproj`, que é um XML compactado.
 - **Modo portátil:** quando existe a pasta `bin/` com o `ffmpeg.exe` dentro do painel instalado, o painel usa os programas que vieram junto e ajusta o PATH. A telemetria do HyperFrames fica desligada.
+- **Dados da IA na instalação:** índice, miniaturas, aprendizado e modelos ficam em `%APPDATA%\MeuPainel\indice` (variáveis `INDICE_DADOS`, `INDICE_CONFIG` e `HF_HOME`), fora da pasta do painel, então sobrevivem a uma reinstalação.
 
 ---
 
@@ -111,13 +115,14 @@ powershell -ExecutionPolicy Bypass -File MeuPainel\instalar.ps1
 1. Mude `#define Versao` em `instalador/feital-studio.iss`.
 2. `bash instalador/montar.sh`, que precisa de FFmpeg, Node, whisper.cpp e HyperFrames instalados.
 3. `ISCC.exe instalador/feital-studio.iss`. O arquivo sai em `instalador/saida/`.
-4. Publique o `.exe` numa Release nova.
+4. Pacote de IA: `bash instalador/montar-ia.sh` e `ISCC.exe instalador/feital-studio-ia.iss`.
+5. Publique os `.exe` numa Release nova.
 
 ---
 
 ## Limitações conhecidas
 - Só Windows. Feito e testado no Premiere Pro 2025.
-- A busca de b-roll por IA, o servidor do índice de assets, não faz parte deste repositório nem do instalador.
+- A primeira indexação só no processador é lenta em bibliotecas grandes (milhares de vídeos podem levar horas). O pacote de IA usa o torch para CPU para caber no instalador.
 - Interface só em português.
 - Instalador sem assinatura digital: o SmartScreen do Windows avisa na primeira vez.
 
@@ -127,4 +132,4 @@ O instalador inclui programas de outros projetos, cada um com a sua licença. Ve
 ---
 
 ### English summary
-**Feital Studio** is a free CEP panel for **Adobe Premiere Pro 2025 (Windows)** that automates short-form editing. It cuts silences, transcribes locally with whisper.cpp, and renders animated word-by-word captions (HyperFrames). It also places SFX from the spoken words, suggests b-roll, adds punch-in zooms and context transitions, and batch-exports hook + body versions through Media Encoder. The installer in **Releases** bundles everything and works offline. UI in Brazilian Portuguese.
+**Feital Studio** is a free CEP panel for **Adobe Premiere Pro 2025 (Windows)** that automates short-form editing. It cuts silences, transcribes locally with whisper.cpp, and renders animated word-by-word captions (HyperFrames). It also places SFX from the spoken words, suggests b-roll with a local SigLIP/CLIP search over your own folders (optional AI pack), adds punch-in zooms and context transitions, and batch-exports hook + body versions through Media Encoder. The installer in **Releases** bundles everything and works offline. UI in Brazilian Portuguese.

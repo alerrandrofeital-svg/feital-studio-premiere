@@ -7,3 +7,7 @@ previa-tema/
 *.tmp.*
 # liga a porta de depuração do painel (só na máquina de desenvolvimento)
 MeuPainel/.debug
+instalador/pacote-ia/
+__pycache__/
+instalador/iscc.log
+_backup-indice/

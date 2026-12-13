@@ -112,6 +112,12 @@
     .temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
     .tema { width: auto; margin: 0; padding: 6px; text-align: center; font-size: 11px; }
     .tema .amo { height: 46px; border-radius: 8px; margin-bottom: 5px; border: 1px solid rgba(255, 255, 255, 0.15); }
+    .pastas { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+    .pastas .pasta { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 11px; word-break: break-all; }
+    .pastas .pasta span { flex: 1; }
+    .pastas .pasta.falta span { opacity: 0.55; text-decoration: line-through; }
+    .pastas .pasta button { padding: 2px 8px; min-width: 0; }
+    .pastas .vazio { font-size: 11px; opacity: 0.7; padding: 2px 2px; }
     .tema.sel { border-color: #fff !important; box-shadow: 0 0 0 1px #fff, 0 0 12px rgba(var(--c1), 0.6) !important; }
     /* galeria de b-roll (abre no "mais") */
     .galeria { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; background: rgba(10, 8, 18, 0.94); padding: 10px; }
@@ -398,6 +404,19 @@
     <summary>🎨 Tema</summary>
     <small class="desc">Muda só as cores do painel. Fica salvo.</small>
     <div class="temas" id="temas"></div>
+  </details>
+  <details open id="caixaPastas">
+    <summary>📁 Pastas do b-roll</summary>
+    <small class="desc">Onde a busca por IA procura os seus vídeos, imagens e áudios. Depois de mudar, clique em 🔄 atualizar índice (aba Vídeos).</small>
+    <label>Vídeos e imagens</label>
+    <div id="pastasVid" class="pastas"></div>
+    <button id="addPastaVid" class="mini">➕ adicionar pasta</button>
+    <div id="blocoPastasAud">
+      <label style="margin-top:8px">Músicas e efeitos sonoros</label>
+      <div id="pastasAud" class="pastas"></div>
+      <button id="addPastaAud" class="mini">➕ adicionar pasta</button>
+    </div>
+    <small class="desc" id="pastasMsg"></small>
   </details>
   <details open>
     <summary>Configurações</summary>
