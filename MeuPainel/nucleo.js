@@ -269,10 +269,11 @@ function htmlPrevia(estilo, perso = {}, palavras = []) {
     ' if (d.toca === true && !toca) { toca = true; t0 = performance.now(); laco(); } if (d.toca === false) { toca = false; vai(parado); } else if (!toca) vai(parado); });' +
     ' vai(parado); })();</script></body></html>';
 }
-async function renderizarLegenda({ palavras, estilo, largura, altura, fps, dur, pasta, cfg, log, previa = false, progresso = null, perso = null, leve = "completo", limites = null }) {
+async function renderizarLegenda({ palavras, estilo, largura, altura, fps, dur, pasta, cfg, log, previa = false, progresso = null, perso = null, leve = "completo", limites = null, escurecer = false, ajusteEstilo = null, rotulo = null }) {
   const dirMotor = path.join(__dirname, "legendas");
   const job = path.join(pasta, previa ? "render-previa-" + estilo : "render"); fs.mkdirSync(job, { recursive: true });
-  const E = JSON.parse(fs.readFileSync(path.join(dirMotor, "estilos", estilo + ".json"), "utf8"));
+  const E = Object.assign(JSON.parse(fs.readFileSync(path.join(dirMotor, "estilos", estilo + ".json"), "utf8")), ajusteEstilo || {});
+  if (escurecer) leve = "completo";   // o escurecido cobre a tela toda
   const css = fs.readFileSync(path.join(dirMotor, "estilos", estilo + ".css"), "utf8") + "\n" + cssPerso(perso || {}, E.padrao || {});
   const W0 = Math.round(largura), H0 = Math.round(altura);
   // modo leve: renderiza só a faixa da tela onde a legenda aparece (e, no "faixa23", em 2/3 da resolução)
@@ -308,12 +309,12 @@ html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: ${fund
 #leg { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: ${Math.round(W * 0.86)}px; text-align: center; }
 ${css}
 </style></head><body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="${D}" data-width="${W}" data-height="${H}"><div id="leg" data-layout-allow-overflow></div></div>
+<div id="root" data-composition-id="main" data-start="0" data-duration="${D}" data-width="${W}" data-height="${H}">${escurecer ? '<div id="dim" style="position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 95% 70% at 50% ' + Math.round((E.posY != null ? E.posY : 0.6) * 100) + '%, rgba(0,0,0,.9), rgba(0,0,0,.78))"></div>' : ""}<div id="leg" data-layout-allow-overflow></div></div>
 <script src="dados.js"></script><script src="motor.js"></script>
-<script>window.__timelines = window.__timelines || {}; const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: ${D} }, 0); window.__timelines["main"] = tl;</script>
+<script>window.__timelines = window.__timelines || {}; const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: ${D} }, 0);${escurecer ? trechos.map((t) => `tl.fromTo("#dim", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out", immediateRender: false }, ${t.off.toFixed(3)}); tl.to("#dim", { opacity: 0, duration: 0.25, ease: "power2.in" }, ${Math.max(t.off + 0.25, t.off + t.dur - 0.25).toFixed(3)});`).join(" ") : ""} window.__timelines["main"] = tl;</script>
 </body></html>`);
   const id = Date.now().toString(36);
-  const bruto = path.join(pasta, previa ? estilo + ".mp4" : "legenda-" + estilo + "-" + id + "-tudo.mov");
+  const nomeL = rotulo || estilo, bruto = path.join(pasta, previa ? estilo + ".mp4" : "legenda-" + nomeL + "-" + id + "-tudo.mov");
   log && log(`  renderizando ${W}×${H}${modo !== "completo" ? " (só a faixa da legenda" + (fR < 1 ? ", em 2/3" : "") + ")" : ""} a ${taxa} fps: ${D.toFixed(1)} s de fala${previa ? "" : ` (de ${dur.toFixed(1)} s da sequência, em ${trechos.length} trecho(s))`}…`);
   const args = [cfg.hyperframes, "render", job, "--format", previa ? "mp4" : "mov", "--fps", taxa, "-o", bruto, "--quiet", "--browser-gpu", "--experimental-fast-capture=true"];
   if (progresso) {
@@ -326,7 +327,7 @@ ${css}
   // corta o .mov em um pedaço por trecho (ProRes: corte sem recodificar, quadro a quadro)
   const pecas = [];
   for (const [i, t] of trechos.entries()) {
-    const arq = path.join(pasta, `legenda-${estilo}-${id}-${String(i + 1).padStart(3, "0")}.mov`);
+    const arq = path.join(pasta, `legenda-${nomeL}-${id}-${String(i + 1).padStart(3, "0")}.mov`);
     await rodar(cfg.ffmpeg || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", t.off.toFixed(4), "-i", bruto, "-t", t.dur.toFixed(4), "-c", "copy", arq]);
     pecas.push({ arquivo: arq, t: t.ini, ajuste });
   }
@@ -908,6 +909,183 @@ function somCurto(arq, cfg = {}, antes = 0.25, depois = 0.45) {
   return fs.existsSync(saida) ? saida : arq;
 }
 
+// 🔤 texto queimado no b-roll (letreiro, legenda, título) pelo OCR do próprio Windows: 3 quadros por vídeo, com cache
+const execA = (bin, args, op = {}) => new Promise((ok) => cp.execFile(bin, args, Object.assign({ windowsHide: true, maxBuffer: 64 << 20, timeout: 120000 }, op), (e, so) => ok(String(so || ""))));
+function letrasDoOcr(txt) {   // conta as "palavras de verdade" (3+ letras) lidas
+  const ws = String(txt || "").split(/[^A-Za-zÀ-ÿ]+/).filter((w) => w.length >= 3);
+  return { n: ws.length, letras: ws.reduce((a, w) => a + w.length, 0), maior: ws.reduce((a, w) => Math.max(a, w.length), 0) };
+}
+// fundo verde (chroma key): fração de pixels bem verdes num quadro de 24×24 do meio do clipe
+const execBuf = (bin, args) => new Promise((ok) => cp.execFile(bin, args, { windowsHide: true, encoding: "buffer", maxBuffer: 1 << 20, timeout: 60000 }, (e, so) => ok(so || Buffer.alloc(0))));
+async function verdeDoArquivo(a, ff, fp) {
+  let ss = 0; if (!/\.(png|jpe?g|webp|bmp)$/i.test(a)) ss = (parseFloat(await execA(fp, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", a])) || 0) / 2;
+  const b = await execBuf(ff, ["-v", "error", "-ss", String(ss), "-i", a, "-frames:v", "1", "-vf", "scale=24:24", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
+  let n = 0, v = 0; for (let i = 0; i + 2 < b.length; i += 3) { n++; const r = b[i], g = b[i + 1], bl = b[i + 2]; if (g > 110 && g > r * 1.45 && g > bl * 1.45) v++; }
+  return n ? +(v / n).toFixed(3) : 0;
+}
+async function textoNoVideo(arquivos, cfg = {}) {
+  const dir = path.join(os.homedir(), "AppData", "Roaming", "MeuPainel", "ocr"), arqCache = path.join(dir, "cache.json");
+  fs.mkdirSync(dir, { recursive: true });
+  let cache = {}; try { cache = JSON.parse(fs.readFileSync(arqCache, "utf8")); } catch (e) {}
+  const chave = (a) => { try { const st = fs.statSync(a); return a.toLowerCase() + "|" + st.size + "|" + Math.round(st.mtimeMs); } catch (e) { return null; } };
+  const falta = [...new Set(arquivos.filter(Boolean))].filter((a) => { const k = chave(a); return k && (!cache[k] || cache[k].v !== 2); });
+  if (falta.length) {
+    const quadros = {}, verdes = {}, ff = cfg.ffmpeg || "ffmpeg", fp = cfg.ffprobe || "ffprobe";
+    await Promise.all(falta.map(async (a, i) => {
+      quadros[a] = []; verdes[a] = await verdeDoArquivo(a, ff, fp);
+      if (/\.(png|jpe?g|webp|bmp)$/i.test(a)) { quadros[a].push(path.normalize(a)); return; }
+      const dur = parseFloat(await execA(fp, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", a])) || 0;
+      for (const [j, f] of [0.1, 0.3, 0.5, 0.7, 0.9].entries()) {
+        const q = path.join(dir, "q" + i + "-" + j + ".png");
+        try { fs.unlinkSync(q); } catch (e) {}
+        await execA(ff, ["-v", "error", "-y", "-ss", String(Math.max(0, dur * f)), "-i", a, "-frames:v", "1", "-vf", "scale='min(1600,iw)':-2", q]);
+        if (fs.existsSync(q)) quadros[a].push(q);
+      }
+    }));
+    const todas = Object.values(quadros).flat(), lista = path.join(dir, "lista.txt");
+    fs.writeFileSync(lista, todas.join("\r\n"), "utf8");
+    let lido = {}; try { lido = JSON.parse(await execA("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "ocr.ps1"), lista])); } catch (e) {}
+    for (const a of falta) {
+      const txts = quadros[a].map((q) => lido[q] || ""), ms = txts.map(letrasDoOcr);
+      // tem texto: 2+ palavras (ou uma de 6+ letras) num quadro, e em mais de um quadro quando é pouca coisa
+      const fortes = ms.filter((m) => m.n >= 2 || m.letras >= 6).length, muito = ms.some((m) => m.n >= 4 || m.maior >= 6);
+      const k = chave(a); if (k) cache[k] = { tem: muito || fortes >= 2 || (quadros[a].length === 1 && fortes >= 1), verde: verdes[a] || 0, v: 2, txt: txts.filter(Boolean).join(" / ").slice(0, 120) };
+    }
+    for (const q of Object.values(quadros).flat()) if (q.startsWith(dir)) try { fs.unlinkSync(q); } catch (e) {}
+    fs.writeFileSync(arqCache, JSON.stringify(cache));
+  }
+  const out = {}; for (const a of arquivos) { const k = chave(a); out[a] = (k && cache[k]) || { tem: false, txt: "" }; }
+  return out;
+}
+// b-roll gruda no corte do avatar: se o avatar (V1) apareceria menos de `raio` s antes/depois do b-roll, estica o b-roll até o corte
+function grudaNosCortes(lista, cortes, raio = 0.5) {
+  const cs = [...new Set(cortes.map((c) => +c.toFixed(3)))].sort((a, b) => a - b), out = lista.map((x) => ({ ...x })).sort((a, b) => a.t - b.t);
+  out.forEach((x, k) => {
+    const ant = out[k - 1], prox = out[k + 1], fim = x.t + x.dur;
+    const c0 = cs.filter((c) => c < x.t - 0.001 && x.t - c < raio && (!ant || ant.t + ant.dur <= c + 0.001)).pop();
+    if (c0 != null) { x.dur += x.t - c0; x.t = c0; x.grudou = true; }
+    const c1 = cs.find((c) => c > fim + 0.001 && c - fim < raio && (!prox || prox.t >= c - 0.001));
+    if (c1 != null) { x.dur = c1 - x.t; x.grudou = true; }
+    x.dur = +x.dur.toFixed(3); x.t = +x.t.toFixed(3);
+  });
+  return out;
+}
+// ✨ destaques automáticos: uma palavra forte por frase (número, ou a palavra de conteúdo mais longa) vira "chave" (colorida)
+const VAZ_D = new Set("a o as os um uma uns umas de do da dos das e em no na nos nas que se por pra pro pras pros para com sem eu tu ele ela eles elas nos voce voces me te lhe meu minha seu sua seus suas isso isto esse essa este esta aquele aquela aquilo muito muita mais menos ja nao sim tambem quando como onde porque entao mas ou foi era ser ter tem tinha estar esta estao sao vai vou faz fazer pode podem aqui ali agora depois antes sobre entre ainda sempre nunca cada todo toda todos todas outro outra coisa coisas gente".split(" "));
+function marcarDestaques(palavras, { maxPalavras = 7 } = {}) {
+  const lp = (s) => normalizar(s).replace(/[^a-z0-9]/g, ""), out = palavras.map((p) => ({ ...p })), grupos = []; let g = [];
+  out.forEach((p, i) => { g.push(p); const prox = out[i + 1]; if (!prox || /[.!?,;:…]$/.test(p.txt) || prox.t - p.f > 0.35 || g.length >= maxPalavras) { grupos.push(g); g = []; } });
+  const nota = (p) => { const n = lp(p.txt); if (/\d/.test(n)) return 100; if (VAZ_D.has(n) || n.length < 5) return -1; return n.length; };
+  for (const gr of grupos) {
+    if (gr.some((p) => p.chave || p.censura)) continue;
+    const best = gr.reduce((m, p) => (nota(p) > nota(m) ? p : m), gr[0]);
+    if (nota(best) > 0) best.chave = true;
+  }
+  return out;
+}
+// trechos de destaque: frases curtas e fortes (número, pergunta, exclamação) dentro das cenas de b-roll, uma a cada `cada` s no máximo
+function trechosDestaque(palavras, cenas, { cada = 7, min = 0.9, max = 3.6 } = {}) {
+  const br = cenas.filter((c) => c.tipo === "broll"), fr = []; let g = [];
+  // frase inteira (até ponto ou pausa); se passar de 7 palavras, quebra na vírgula/pausa interna; pedaço sem onde quebrar fica de fora
+  const inteiras = []; palavras.forEach((p, i) => { g.push(p); const prox = palavras[i + 1]; if (!prox || /[.!?…]$/.test(p.txt) || prox.t - p.f > 0.35) { inteiras.push({ g, prox }); g = []; } });
+  for (const { g: fg, prox: fp } of inteiras) {
+    if (fg.length <= 7) { fr.push({ g: fg, prox: fp }); continue; }
+    let pd = [];
+    fg.forEach((p, k) => { pd.push(p); const nx = fg[k + 1]; if (!nx || /[,;:]$/.test(p.txt) || nx.t - p.f > 0.2) { if (pd.length <= 7) fr.push({ g: pd, prox: nx || fp }); pd = []; } });
+  }
+  const cand = [];
+  for (const { g, prox } of fr) {
+    const ini = g[0].t, fim = g[g.length - 1].f, cena = br.find((c) => ini >= c.ini + 0.1 && fim <= c.fim - 0.05);
+    if (!cena || fim - ini < min || fim - ini > max || g.length < 2) continue;
+    const txt = g.map((p) => p.txt).join(" ");
+    const nota = (/\d/.test(txt) ? 3 : 0) + (/[!?]$/.test(txt) ? 2 : 0) + (g.some((p) => p.chave) ? 1 : 0) + (g.length <= 5 ? 1 : 0);
+    cand.push({ ini: +Math.max(cena.ini, ini - 0.12).toFixed(3), fim: +Math.min(cena.fim, prox ? prox.t - 0.03 : fim + 0.5, fim + 0.45).toFixed(3), nota, txt });
+  }
+  const ok = [];
+  for (const c of [...cand].sort((a, b) => b.nota - a.nota || a.ini - b.ini)) if (c.nota >= 1 && ok.every((o) => Math.abs(o.ini - c.ini) >= cada)) ok.push(c);
+  return ok.sort((a, b) => a.ini - b.ini);
+}
+
+// 🔊 Kit de sons das transições: separa a biblioteca inteira por tipo de som (pelo nome do arquivo e da pasta)
+const KIT_CAT = [
+  ["reverso", /revers/], ["glitch", /glitch|oscillating|teleport|sci.?fi trans/], ["flash", /shutter|camera tirando/],
+  ["riser", /riser|rising/], ["zoom", /\bzoom\b|rewind|rebobin|slowdown|slow motion|decelerat/],
+  ["impacto", /impact|cinematic hit|boom|blast|blockbuster|bass drop|\bhit\b/],
+  ["whoosh", /swoosh|whoosh|woosh|swish|transition|\bslide\b/],
+  ["pop", /\bpop\b|bubble/], ["ding", /\bding\b|beep|clink|chime|clang|\bbell\b/], ["tick", /\btick|click|\btap\b|knock/],
+];
+function kitSfx(pastas) {
+  const lista = bibliotecaSfx(pastas.filter(Boolean)), tem = new Set(lista.map((x) => x.caminho.toLowerCase())), kit = {}, vistos = new Set();
+  for (const x of lista) {
+    if (/__macosx|[\\/]\._/i.test(x.caminho)) continue;
+    if (/\.mp3$/i.test(x.caminho) && tem.has(x.caminho.toLowerCase().replace(/\.mp3$/, ".wav"))) continue;   // tem o .wav igual
+    if (/loop|ambien|heartbeat|batida de cora|chuva|rain|fire|fogo|typing|digitando|clock|relogio/i.test(normalizar(x.caminho))) continue;
+    const alvo = normalizar(path.basename(path.dirname(x.caminho)) + " " + x.nome);
+    if (/\bgun\b|shot|tiro/.test(alvo)) continue;
+    const cat = KIT_CAT.find(([, re]) => re.test(alvo)), base = normalizar(path.parse(x.caminho).name);
+    if (!cat || vistos.has(base)) continue;   // o mesmo som em duas pastas conta uma vez
+    vistos.add(base); (kit[cat[0]] = kit[cat[0]] || []).push(x.caminho);
+  }
+  // whoosh tocado de trás pra frente vira "sucção" pro zoom in (marcado com ↺, gerado na hora)
+  if (kit.whoosh) kit.reverso = [...(kit.reverso || []), ...kit.whoosh.filter((a, i) => i % 3 === 0).map((a) => "↺" + a)];
+  return kit;
+}
+// camadas de som por transição: [categorias (a 1ª que existir), ganho em dB, só no modo "cheio"]
+const SOM_TRANS = {
+  deslize: [["whoosh", 0]],
+  zoomin: [["reverso|whoosh", 0], ["impacto", -9, true]],
+  zoomout: [["zoom|whoosh", 0], ["tick", -10, true]],
+  glitch: [["glitch|whoosh", 0], ["impacto", -12, true]],
+  luz: [["whoosh", -3], ["riser|reverso", -12, true]],
+  flash: [["flash|impacto", -2], ["impacto", -10, true]],   // obturador de câmera (+ impacto bem baixo)
+};
+// sorteia sem repetir os últimos sons da categoria (mem guarda o histórico entre chamadas)
+function sorteiaSom(kit, cats, mem) {
+  for (const c of cats.split("|")) {
+    const l = kit[c]; if (!l || !l.length) continue;
+    const rec = mem[c] || (mem[c] = []), livres = l.filter((a) => !rec.includes(a)), pool = livres.length ? livres : l;
+    const a = pool[Math.floor(Math.random() * pool.length)];
+    rec.push(a); while (rec.length > Math.min(5, l.length - 1)) rec.shift();
+    return a;
+  }
+  return null;
+}
+function sonsDaTransicao(tipo, kit, { nivel = "cheio", mem = {} } = {}) {
+  const out = [];
+  for (const [cats, ganho, soCheio] of SOM_TRANS[tipo] || SOM_TRANS.deslize) {
+    if (soCheio && nivel !== "cheio") continue;
+    let a = sorteiaSom(kit, cats, mem);
+    if (a && a[0] === "↺") a = reversoSom(a.slice(1));
+    if (a && !out.some((o) => o.arquivo === a)) out.push({ arquivo: a, ganho, cat: cats });
+  }
+  return out;
+}
+function reversoSom(arq, cfg = {}) {
+  const dir = path.join(os.homedir(), "AppData", "Roaming", "MeuPainel", "sfx-var"); fs.mkdirSync(dir, { recursive: true });
+  const saida = path.join(dir, path.parse(arq).name.replace(/[^\w\- ]+/g, "_").slice(0, 40) + "-rev.wav");
+  if (!fs.existsSync(saida)) cp.spawnSync(cfg.ffmpeg || "ffmpeg", ["-y", "-v", "error", "-i", arq, "-af", "areverse,afade=t=in:d=0.05", saida], { windowsHide: true });
+  return fs.existsSync(saida) ? saida : arq;
+}
+// variação de tom (sem soar igual duas vezes): fator 0.9 = mais grave e mais longo
+function variacaoSom(arq, fator, cfg = {}) {
+  if (!fator || Math.abs(fator - 1) < 0.01) return arq;
+  const dir = path.join(os.homedir(), "AppData", "Roaming", "MeuPainel", "sfx-var"); fs.mkdirSync(dir, { recursive: true });
+  const saida = path.join(dir, path.parse(arq).name.replace(/[^\w\- ]+/g, "_").slice(0, 40) + "-" + Math.round(fator * 100) + ".wav");
+  if (!fs.existsSync(saida)) cp.spawnSync(cfg.ffmpeg || "ffmpeg", ["-y", "-v", "error", "-i", arq, "-af", `aresample=48000,asetrate=${Math.round(48000 * fator)},aresample=48000`, saida], { windowsHide: true });
+  return fs.existsSync(saida) ? saida : arq;
+}
+// Flash branco transparente (0,5 s; pico em 0,07 s). Gera uma vez e guarda.
+function flashTransicao(cfg = {}) {
+  const dir = path.join(os.homedir(), "AppData", "Roaming", "MeuPainel", "luzes"); fs.mkdirSync(dir, { recursive: true });
+  const saida = path.join(dir, "feital-flash.mov");
+  if (fs.existsSync(saida)) return saida;
+  const A = "if(lt(T,0.07),T/0.07,pow(max(0,1-(T-0.07)/0.4),2))";
+  const r = cp.spawnSync(cfg.ffmpeg || "ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=108x192:r=30:d=0.5,format=rgba",
+    "-vf", `geq=r='255':g='250':b='240':a='255*${A}',scale=1080:1920`, "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", saida], { windowsHide: true });
+  if (r.status !== 0 || !fs.existsSync(saida)) throw new Error("não consegui gerar o flash: " + String(r.stderr || "").slice(-300));
+  return saida;
+}
+
 // Light leaks próprios (brilho laranja/dourado transparente, 1,2 s, pico em 0,4 s). Gera uma vez e guarda.
 function luzesTransicao(cfg = {}) {
   const dir = path.join(os.homedir(), "AppData", "Roaming", "MeuPainel", "luzes");
@@ -961,4 +1139,339 @@ function coresDaTimeline(arqProj, seqId, seqNome, tipo, idx) {
   return out;
 }
 
-module.exports = { somCurto, picoDoSom, luzesTransicao, coresDaTimeline, cssPerso, htmlPrevia, envelope, deslocamento, sincronizarPalavras, nivelarPara, medirLoudness, comGanho, sfxNivelado, bibliotecaSfx, sfxDaBiblioteca, categoriaDoSom, limitarTrechos, blocosRosa, rodarAoVivo, acompanhaRender, marcasDeSecao, trechosAvatar, segmentosAvatar, blocosDeClipes, posicionarPedacos, chavesDucking, eventosPunchin, audioDosPedacos, trilhaComDucking, transcreverBlocos, detectarSilencios, subtrair, frasesDe, repeteTake, planoDeCorte, lerIdeias, ideiaPara, normalizar, transcreverClipe, lerRegras, casarRegras, somDoMarcador, rodar, lerLista, prepararPalavras, gerarSrt, listarEstilos, renderizarLegenda, trechosDeFala, trechosBroll, consultaDe };
+// ===== 🔎 Revisor: olha a timeline inteira (mapa do mp_mapaTimeline + fala) e sugere pós-produção =====
+// Regras do editor: corte a cada ~3–4,5 s (mais rápido no gancho), nenhum corte < 0,5 s piscando, nenhum buraco de 1–2 quadros,
+// transição com whoosh na troca avatar ↔ b-roll, selo (fundo escurecido + pop/ding) em números e palavras fortes.
+const REV_TRANS = ["flash"];   // flash de câmera é o padrão (os outros ficam pra escolher na aba Transições)
+const REV_TRANS_NOME = { deslize: "deslize com desfoque", zoomin: "zoom in", zoomout: "zoom out", luz: "light leak", glitch: "glitch", flash: "flash" };
+// qual transição combina com cada troca (ordem de preferência)
+const REV_TRANS_CTX = { entraBroll: ["zoomin", "deslize", "luz", "flash", "glitch", "zoomout"], voltaAvatar: ["zoomout", "flash", "luz", "deslize", "glitch", "zoomin"], brollBroll: ["deslize", "glitch", "flash", "luz", "zoomin", "zoomout"] };
+const REV_FX_TRANS = /AE\.ADBE Offset|AE\.ADBE Geometry|AE\.ADBE Motion Blur|Glitch/i;
+const REV_SOM_TRANS = /whoosh|swoosh|woosh|transi|swish|riser|hit|impact|slide|shutter|boom|glitch|blast|drop|zoom|creak|slowdown|teleport|-rev\b/i;
+// largura/altura de exibição do vídeo (considera rotação de celular); cache por arquivo
+const _dims = new Map();
+function dimensoesVideo(arq, cfg = {}) {
+  if (_dims.has(arq)) return _dims.get(arq);
+  let d = null;
+  try {
+    const probe = cfg.ffprobe || (cfg.ffmpeg && /ffmpeg(\.exe)?$/i.test(cfg.ffmpeg) ? cfg.ffmpeg.replace(/ffmpeg(\.exe)?$/i, (m) => m.replace("ffmpeg", "ffprobe")) : "ffprobe");
+    const out = require("child_process").execFileSync(probe, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:stream_side_data=rotation", "-of", "json", arq], { encoding: "utf8", windowsHide: true, timeout: 15000 });
+    const st = (JSON.parse(out).streams || [])[0];
+    if (st && st.width) {
+      const rot = Math.abs(((st.side_data_list || []).find((x) => x.rotation != null) || {}).rotation || 0) % 180 === 90;
+      d = rot ? { w: st.height, h: st.width } : { w: st.width, h: st.height };
+    }
+  } catch (e) {}
+  _dims.set(arq, d);
+  return d;
+}
+// Cenas da timeline: o que está na tela em cada instante. "avatar" = a V1 aparecendo (quem fala); "broll" = algo por cima dela
+// (ou a V1 vazia). Cenas curtas (< minimo) são engolidas pela vizinha, pra legenda não trocar de estilo num piscar.
+function cenasDaTimeline(mapa, { minimo = 0.6 } = {}) {
+  const vis = (mapa.video || []).filter((c) => !c.extra && c.midia && c.fim - c.ini > 0.0005);
+  const fim = Math.max(mapa.duracao || 0, ...vis.map((c) => c.fim), 0);
+  if (!fim) return [];
+  const bordas = [...new Set([0, fim, ...vis.flatMap((c) => [+c.ini.toFixed(4), +c.fim.toFixed(4)])])].filter((t) => t >= 0 && t <= fim).sort((a, b) => a - b);
+  let cenas = [];
+  for (let i = 0; i + 1 < bordas.length; i++) {
+    const a = bordas[i], b = bordas[i + 1], m = (a + b) / 2;
+    const top = vis.filter((c) => c.ini <= m && c.fim > m).sort((x, y) => y.tr - x.tr)[0];
+    const tipo = top && top.tr === 0 ? "avatar" : "broll";
+    const u = cenas[cenas.length - 1];
+    if (u && u.tipo === tipo) u.fim = b; else cenas.push({ ini: a, fim: b, tipo });
+  }
+  // engole as curtas
+  let mudou = true;
+  while (mudou && cenas.length > 1) {
+    mudou = false;
+    const k = cenas.findIndex((c) => c.fim - c.ini < minimo);
+    if (k < 0) break;
+    const viz = k === 0 ? 1 : k === cenas.length - 1 ? k - 1 : (cenas[k - 1].fim - cenas[k - 1].ini >= cenas[k + 1].fim - cenas[k + 1].ini ? k - 1 : k + 1);
+    cenas[viz] = { ini: Math.min(cenas[viz].ini, cenas[k].ini), fim: Math.max(cenas[viz].fim, cenas[k].fim), tipo: cenas[viz].tipo };
+    cenas.splice(k, 1); mudou = true;
+    for (let i = cenas.length - 1; i > 0; i--) if (cenas[i].tipo === cenas[i - 1].tipo) { cenas[i - 1].fim = cenas[i].fim; cenas.splice(i, 1); }
+  }
+  return cenas.map((c) => ({ ini: +c.ini.toFixed(3), fim: +c.fim.toFixed(3), tipo: c.tipo }));
+}
+
+// 🎥 câmera no rosto: do rastro do rosto (rosto.py) para quadros-chave do efeito Transformar de um clipe.
+// O Transformar age no quadro original (antes do Movimento), então o Movimento fica livre pra você reenquadrar à mão.
+// rosto = {W, H, amostras:[[t, cx, cy, larg, alt]]}; clipe = {ini, fim, entrada, vel, mov:{s, x, y}} (Movimento: escala %, posição normalizada)
+// seq = {W, H, fps}; modo: "segue" (aproxima devagar e respira), "punch" (alterna aberto/fechado pela ordem), "centro" (só acompanha)
+// Saída: chaves [{t (tempo da mídia), x, y (Posição do Transformar, normalizada no quadro original), s (Escala do Transformar %)}]
+function caminhoCamera(rosto, clipe, seq, { modo = "segue", forca = "medio", ordem = 0, alvoX = 0.5, alvoY = 0.38 } = {}) {
+  const am = (rosto && rosto.amostras) || [], W = rosto && rosto.W, H = rosto && rosto.H;
+  if (!am.length || !W || !H) return null;
+  const vel = clipe.vel || 1, t0 = clipe.entrada, t1 = clipe.entrada + (clipe.fim - clipe.ini) * vel;
+  const passo = 1 / 10, folga = 1.5;
+  const pts = am.filter((a) => a[1] != null && a[0] >= t0 - folga && a[0] <= t1 + folga);
+  if (pts.length < 3 || pts.filter((a) => a[0] >= t0 && a[0] <= t1).length < Math.max(2, (t1 - t0) * 2)) return null;
+  const amostra = (t, k) => {
+    if (t <= pts[0][0]) return pts[0][k];
+    if (t >= pts[pts.length - 1][0]) return pts[pts.length - 1][k];
+    let i = 1; while (pts[i][0] < t) i++;
+    const a = pts[i - 1], b = pts[i], u = (t - a[0]) / (b[0] - a[0] || 1);
+    return a[k] + (b[k] - a[k]) * u;
+  };
+  const ts = []; for (let t = t0 - folga; t <= t1 + folga + 1e-9; t += passo) ts.push(t);
+  // suaviza (gaussiana): a câmera "segue" com atraso de operador, sem tremer junto com a cabeça
+  const suave = (arr, sigma) => {
+    const r = Math.ceil(sigma * 3 / passo), w = []; for (let k = -r; k <= r; k++) w.push(Math.exp(-0.5 * Math.pow(k * passo / sigma, 2)));
+    return arr.map((_, i) => { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const j = Math.min(arr.length - 1, Math.max(0, i + k)); s += arr[j] * w[k + r]; n += w[k + r]; } return s / n; });
+  };
+  const fx = suave(ts.map((t) => amostra(t, 1)), 0.6), fy = suave(ts.map((t) => amostra(t, 2)), 0.6), fw = suave(ts.map((t) => amostra(t, 3)), 1.2);
+  // Movimento do clipe: quanto do quadro original aparece na tela
+  const mov = clipe.mov || {}, m = mov.s || Math.max(seq.W / W, seq.H / H) * 100, Mx = mov.x ?? 0.5, My = mov.y ?? 0.5;
+  const dw = W * m / 100, dh = H * m / 100;                       // tamanho do quadro original na tela (px da sequência)
+  const visX = [Math.max(0, 0.5 - Mx * seq.W / dw), Math.min(1, 0.5 + (1 - Mx) * seq.W / dw)];   // trecho do original que a tela mostra
+  const visY = [Math.max(0, 0.5 - My * seq.H / dh), Math.min(1, 0.5 + (1 - My) * seq.H / dh)];
+  const F = { suave: 0, medio: 1, forte: 2 }[forca] ?? 1;
+  const meio = fw.slice(Math.round(folga / passo), fw.length - Math.round(folga / passo));
+  const largRosto = meio.reduce((a, b) => a + b, 0) / Math.max(1, meio.length);
+  const rostoNaTela = largRosto * dw / seq.W;                      // largura do rosto (fração da tela) sem a câmera
+  const dur = t1 - t0;
+  const zoomEm = (t) => {
+    if (modo === "punch") {
+      if (ordem % 2 === 0) return [1.0, 1.04, 1.06][F];
+      const alvo = [0.36, 0.44, 0.52][F];
+      return Math.min(2.6, Math.max([1.25, 1.35, 1.5][F], alvo / Math.max(0.05, rostoNaTela)));   // avatar já em close: o fechado ainda dá o "tranco"
+    }
+    if (modo === "centro") return [1.06, 1.1, 1.14][F];
+    // segue: aproxima devagar (referência: +12 % em ~4 s). Clipe longo "respira": aproxima 4 s, afasta 4 s
+    const z0 = [1.04, 1.06, 1.08][F], A = [0.07, 0.12, 0.18][F], P = 8;
+    return z0 + A * (1 - Math.cos(2 * Math.PI * Math.max(0, t - t0) / P)) / 2 * (dur > 0 ? 1 : 0);
+  };
+  const ch = [];
+  ts.forEach((t, i) => {
+    if (t < t0 - 1e-6 || t > t1 + 1e-6) return;
+    const z = zoomEm(t);
+    // ponto do original que tem que ficar no alvo da tela → posição do Transformar (âncora no centro do original)
+    const ax = 0.5 + (alvoX - Mx) * seq.W / dw, ay = 0.5 + (alvoY - My) * seq.H / dh;
+    let x = ax - (fx[i] - 0.5) * z, y = ay - (fy[i] - 0.5) * z;
+    // o quadro ampliado tem que cobrir todo o trecho que a tela mostra (nunca aparece borda)
+    x = Math.min(visX[0] + z / 2, Math.max(visX[1] - z / 2, x)); y = Math.min(visY[0] + z / 2, Math.max(visY[1] - z / 2, y));
+    ch.push({ t: +t.toFixed(4), x: +x.toFixed(5), y: +y.toFixed(5), s: +(z * 100).toFixed(2) });
+  });
+  const q = vel / (seq.fps || 30);
+  if (ch.length && ch[0].t > t0 + 1e-3) ch.unshift({ ...ch[0], t: +t0.toFixed(4) });
+  if (ch.length && ch[ch.length - 1].t < t1 - q - 1e-3) ch.push({ ...ch[ch.length - 1], t: +(t1 - q).toFixed(4) });
+  // enxuga: tira chaves que caem na reta entre as vizinhas (Douglas-Peucker em x, y, escala)
+  const tol = 0.0015, dist = (p, a, b) => {
+    const u = (p.t - a.t) / (b.t - a.t || 1), lx = a.x + (b.x - a.x) * u, ly = a.y + (b.y - a.y) * u, ls = a.s + (b.s - a.s) * u;
+    return Math.max(Math.abs(p.x - lx), Math.abs(p.y - ly), Math.abs(p.s - ls) / 100);
+  };
+  const dp = (a, b) => {
+    let k = -1, mx = 0; for (let i = a + 1; i < b; i++) { const d = dist(ch[i], ch[a], ch[b]); if (d > mx) { mx = d; k = i; } }
+    return mx > tol && k > 0 ? [...dp(a, k).slice(0, -1), ...dp(k, b)] : [a, b];
+  };
+  const keep = ch.length > 2 ? dp(0, ch.length - 1) : ch.map((_, i) => i);
+  return { chaves: keep.map((i) => ch[i]), rostoNaTela: +rostoNaTela.toFixed(3) };
+}
+
+// escala (%) do Movimento pra o vídeo cobrir o quadro inteiro, sem tarja
+function escalaCobre(dims, W, H) { return dims ? +(Math.max(W / dims.w, H / dims.h) * 100 + 0.5).toFixed(1) : null; }
+
+function revisarTimeline(mapa, palavras = [], { maxPlano = 4.5, gancho = 5, maxGancho = 3, chaves = [], tipos = {}, dims = {}, textos = {}, textoForte = 0.022, verdes = {}, verdeForte = 0.03, trans = null, transCada = 6 } = {}) {
+  const fps = mapa.fps || 30, q = 1 / fps, sug = [];
+  const vis = (mapa.video || []).filter((c) => !c.extra && c.midia && c.fim - c.ini > 0.0005);
+  const legendas = (mapa.video || []).filter((c) => c.extra && /legenda/i.test(c.nome + " " + c.midia));
+  const luzes = (mapa.video || []).filter((c) => c.extra && !/legenda|selo-/i.test(c.nome + " " + c.midia));
+  if (!vis.length) return { sug, resumo: { planos: 0 }, segs: [] };
+  // 1) o que aparece em cada instante: o clipe mais de cima
+  const bordas = [...new Set(vis.flatMap((c) => [+c.ini.toFixed(4), +c.fim.toFixed(4)]))].sort((a, b) => a - b);
+  const segs = [];
+  for (let k = 0; k + 1 < bordas.length; k++) {
+    const a = bordas[k], b = bordas[k + 1]; if (b - a < 0.0005) continue;
+    const m = (a + b) / 2; let top = null;
+    for (const c of vis) if (c.ini <= m && c.fim > m && (!top || c.tr > top.tr)) top = c;
+    const u = segs[segs.length - 1], chave = top ? top.tr + ":" + top.i : "";
+    if (u && u.chave === chave && Math.abs(u.fim - a) < 0.001) u.fim = b; else segs.push({ ini: a, fim: b, clipe: top, chave });
+  }
+  // 2) criativos = pedaços separados por espaço vazio de 1 s ou mais
+  const blocos = [], fala = (mapa.audio || []).filter((c) => c.tr === 0).sort((a, b) => a.ini - b.ini);
+  const fonteBlocos = fala.length ? fala.map((c) => ({ ini: c.ini, fim: c.fim })) : segs.filter((x) => x.clipe);
+  for (const sg of fonteBlocos) {
+    const u = blocos[blocos.length - 1];
+    if (u && sg.ini - u.fim < 1.0) u.fim = Math.max(u.fim, sg.fim); else blocos.push({ ini: sg.ini, fim: sg.fim });
+  }
+  // avatar = clipe de vídeo que começa junto de um trecho "avatar ..." da A1 (ou, sem isso, o que está na V1)
+  const temAvatarNaFala = fala.some((c) => /^avatar/i.test(c.nome));
+  const ehAvatar = (c) => (temAvatarNaFala ? fala.some((f) => /^avatar/i.test(f.nome) && Math.abs(f.ini - c.ini) < 0.15 && Math.abs(f.fim - c.fim) < 0.15) : c.tr === 0);
+  const blocoDe = (t) => blocos.find((b) => t >= b.ini - 0.01 && t <= b.fim + 0.01);
+  const naBorda = (t) => blocos.some((b) => Math.abs(t - b.ini) < 0.05 || Math.abs(t - b.fim) < 0.05);
+  const add = (x) => sug.push(Object.assign({ marcado: true, dur: 0 }, x, { t: +x.t.toFixed(3) }));
+  const falaEm = (a, b) => palavras.filter((p) => p.t >= a && p.t < b).map((p) => p.bruto || p.palavra).join(" ");
+  const inicioFrasePerto = (t, raio) => { let m = null; palavras.forEach((p, k) => { const ini = k === 0 || p.t - palavras[k - 1].f > 0.25; if (ini && Math.abs(p.t - t) <= raio && (!m || Math.abs(p.t - t) < Math.abs(m - t))) m = p.t; }); return m; };
+  const desc = (c) => (c ? "V" + (c.tr + 1) + " · " + (c.nome || "clipe") : "nada");
+  // 3) buracos e cortes piscando
+  if (tipos.problemas !== false) {
+    segs.forEach((sg, k) => {
+      const d = sg.fim - sg.ini;
+      if (!sg.clipe && blocoDe(sg.ini + d / 2)) {
+        if (d < 1.0) add({ tipo: "buraco", t: sg.ini, dur: d, titulo: "Buraco preto de " + Math.max(1, Math.round(d * fps)) + " quadro(s)", detalhe: "Entre " + desc(segs[k - 1] && segs[k - 1].clipe) + " e " + desc(segs[k + 1] && segs[k + 1].clipe) + ". Estique um dos clipes pra fechar." });
+        else add({ tipo: "buraco", tela: true, t: sg.ini, dur: d, titulo: "Tela preta por " + d.toFixed(1) + " s", detalhe: "Tem fala mas nenhum vídeo aqui: falta b-roll ou avatar." + (palavras.length ? " Fala: \"" + falaEm(sg.ini, Math.min(sg.fim, sg.ini + 3)).slice(0, 70) + "\"" : "") });
+      }
+      else if (sg.clipe && d < 0.5 && !naBorda(sg.ini) && !naBorda(sg.fim)) {
+        const qd = Math.max(1, Math.round(d * fps));
+        add({ tipo: "piscando", t: sg.ini, dur: d, titulo: qd <= 3 ? "Pisca " + qd + " quadro(s) de " + (sg.clipe.nome || "clipe") : "Corte piscando (" + d.toFixed(2) + " s)",
+          detalhe: qd <= 3 ? desc(sg.clipe) + " aparece entre dois clipes (vão de " + qd + " quadro(s)). Feche o vão." : desc(sg.clipe) + " aparece por menos de meio segundo. Estique ou tire." });
+      }
+    });
+  }
+  // 4) planos longos demais
+  if (tipos.ritmo !== false) {
+    for (const sg of segs) {
+      if (!sg.clipe) continue;
+      const b = blocoDe(sg.ini), noGancho = b && sg.ini - b.ini < gancho, lim = noGancho ? maxGancho : maxPlano, d = sg.fim - sg.ini;
+      if (d <= lim + 0.3) continue;
+      const n = Math.ceil(d / lim) - 1, avatar = ehAvatar(sg.clipe);
+      for (let k = 1; k <= n; k++) {
+        let t = sg.ini + (d * k) / (n + 1);
+        const f = inicioFrasePerto(t, 0.9); if (f != null && f > sg.ini + 0.6 && f < sg.fim - 0.6) t = f;
+        const jaZoom = sg.clipe.escAnim || sg.clipe.fx.some((m) => /Geometry/i.test(m));
+        add({ tipo: "ritmo", t, dur: 0, ate: +sg.fim.toFixed(3), seg: +sg.ini.toFixed(3), avatar, titulo: "Plano parado " + d.toFixed(1) + " s" + (noGancho ? " no gancho" : ""),
+          detalhe: (avatar ? (jaZoom ? "Cubra com b-roll ou cartão" : "Punch-in (110–115%) ou cubra com b-roll") : "Troque de b-roll ou dê um zoom") + " aqui." + (palavras.length ? " Fala: \"" + falaEm(t - 0.3, t + 2.2).slice(0, 70) + "\"" : "") });
+      }
+    }
+  }
+  // 5) transições na troca de trilha (avatar ↔ b-roll) que ainda não têm efeito nem som
+  if (tipos.transicoes !== false) {
+    let n = 0, ultimo = -1e9, ultTipo = "";
+    for (let k = 1; k < segs.length; k++) {
+      const A = segs[k - 1], B = segs[k], t = B.ini;
+      if (!A.clipe || !B.clipe || naBorda(t) || t - ultimo < 1.5 || A.fim - A.ini < 0.5 || B.fim - B.ini < 0.5) continue;
+      // troca avatar ↔ b-roll (ou de trilha) sempre; entre dois b-rolls, só quando começa frase nova e a última transição ficou pra trás (~6 s)
+      // corte seco entre dois pedaços do avatar: não é troca de cena (fica com o punch-in da câmera), sem flash
+      if (A.clipe.tr === B.clipe.tr && ehAvatar(A.clipe) && ehAvatar(B.clipe)) continue;
+      const troca = A.clipe.tr !== B.clipe.tr || ehAvatar(A.clipe) !== ehAvatar(B.clipe);
+      // entre b-rolls: a cada transCada s quando começa frase; ou, sem pausa de frase, depois de 1,6× isso
+      // som tocando no corte = o corte já foi tratado (mesmo que o efeito seja só um zoom no Transformar)
+      const temSom = (mapa.audio || []).some((c) => c.ini <= t + 0.2 && (c.fim != null ? c.fim >= t - 0.05 : c.ini >= t - 0.8) && REV_SOM_TRANS.test(c.nome + " " + c.midia));
+      if (temSom) { ultimo = t; continue; }   // transição que já existe conta no espaçamento (antes da regra de distância)
+      if (!troca && (t - ultimo < transCada || (inicioFrasePerto(t, 0.35) == null && t - ultimo < transCada * 1.6))) continue;
+      // efeito de transição de verdade (o Transformar sozinho pode ser só câmera/punch-in, não conta)
+      const borda = (c, lado) => (c[lado] || (c.fxIni ? [] : c.fx)).some((m) => REV_FX_TRANS.test(m) && !/Geometry/i.test(m));   // só efeito com chave neste corte
+      const temFx = borda(A.clipe, "fxFim") || borda(B.clipe, "fxIni") || luzes.some((c) => c.ini <= t + 0.2 && c.fim >= t - 0.2);
+      ultimo = t;
+      if (temFx) { add({ tipo: "som", t, titulo: "Transição sem whoosh", detalhe: "Já tem efeito no corte, falta o som no pico." }); continue; }
+      // escolhe pelo tipo de troca, entre os permitidos, sem repetir a anterior (alterna entre as 2 melhores)
+      const lt = trans && trans.length ? trans : REV_TRANS;
+      const ctx = ehAvatar(A.clipe) && !ehAvatar(B.clipe) ? "entraBroll" : ehAvatar(B.clipe) && !ehAvatar(A.clipe) ? "voltaAvatar" : "brollBroll";
+      let cand = REV_TRANS_CTX[ctx].filter((x) => lt.includes(x) && x !== ultTipo); if (!cand.length) cand = lt.slice();
+      const tipo = cand[n++ % Math.min(2, cand.length)]; ultTipo = tipo;
+      add({ tipo: "transicao", trans: tipo, t, titulo: "Transição: " + REV_TRANS_NOME[tipo] + (temSom ? "" : " + whoosh"), detalhe: (ehAvatar(B.clipe) ? "Volta pro avatar" : ehAvatar(A.clipe) ? "Sai do avatar pro b-roll" : "Troca de b-roll em frase nova") + " (" + desc(A.clipe) + " → " + desc(B.clipe) + ")." });
+    }
+  }
+  // 6) selos: números e palavras-chave faladas
+  if (tipos.selos !== false && palavras.length) {
+    const ch = new Set(chaves.map((c) => normalizar(c)).filter(Boolean));
+    const unid = /^(reais|real|mil|milhao|milhoes|porcento|por|cento|dias|anos|quilos|kg|minutos|horas|semanas|meses|vezes|%)$/;
+    let ultimo = -1e9;
+    for (let k = 0; k < palavras.length; k++) {
+      const p = palavras[k], num = ehNumero(p.palavra) && !/^(real|reais)$/.test(p.palavra), chave = ch.has(p.palavra);
+      if (!num && !chave) continue;
+      if (p.t - ultimo < 3.0) continue;
+      let fimK = k; if (num) while (fimK + 1 < palavras.length && (ehNumero(palavras[fimK + 1].palavra) || unid.test(palavras[fimK + 1].palavra) || palavras[fimK + 1].palavra === "e") && palavras[fimK + 1].t - palavras[fimK].f < 0.4) fimK++;
+      while (fimK > k && /^(e|por)$/.test(palavras[fimK].palavra)) fimK--;
+      const texto = palavras.slice(k, fimK + 1).map((x) => x.bruto || x.palavra).join(" ").replace(/[.,!?;:]+$/, "");
+      if (num && /^(um|uma|dois|duas)$/i.test(texto)) continue;   // "um" solto não é número de verdade
+      const t = p.t, d = Math.max(1.2, palavras[fimK].f - t + 0.8);
+      const temGrafico = (mapa.video || []).some((c) => c.tr > 0 && (!c.midia || /^selo-|legenda-destaque/i.test(c.nome)) && c.ini <= t + 0.3 && c.fim > t);   // destaque em editorial já é o "selo" daquele trecho
+      if (temGrafico) continue;
+      ultimo = t;
+      add({ tipo: "selo", t, dur: d, texto, num, titulo: "Selo: \"" + texto.toUpperCase() + "\"", detalhe: (num ? "Número falado" : "Palavra-chave") + ". Selo grande com o fundo escurecido (~50%) e " + (num ? "ding" : "pop") + "." });
+    }
+  }
+  // 7) enquadramento: vídeo que não preenche o quadro (tarja) ou com zoom exagerado (corta demais)
+  if (tipos.problemas !== false && mapa.largura && mapa.altura) {
+    const vistos = new Set();
+    for (const c of vis) {
+      const dm = dims[c.midia]; if (!dm || c.escAnim || /\.(png|jpe?g|webp|gif|psd)$/i.test(c.midia)) continue;
+      const W = mapa.largura, H = mapa.altura, ideal = escalaCobre(dm, W, H), mostra = { w: (dm.w * c.escala) / 100, h: (dm.h * c.escala) / 100 };
+      const pequeno = mostra.w < W - 4 || mostra.h < H - 4, grande = c.escala > ideal * 1.6;
+      if (!pequeno && !grande) continue;
+      const chave = c.tr + ":" + c.i; if (vistos.has(chave)) continue; vistos.add(chave);
+      add({ tipo: "enquadre", arq: c.midia, t: Math.max(c.ini, 0), dur: c.fim - c.ini, tr: c.tr, ini: c.ini, escala: ideal,
+        titulo: pequeno ? "Não preenche a tela (" + Math.round(c.escala) + "%)" : "Zoom exagerado (" + Math.round(c.escala) + "%)",
+        detalhe: desc(c) + " tem " + dm.w + "×" + dm.h + (pequeno ? " e deixa tarja preta" : " e mostra só o miolo") + ". Escala ideal pra preencher sem tarja: " + ideal + "%." });
+    }
+  }
+  // 8) b-roll com texto queimado na tela (legenda de TikTok, título): briga com a legenda e os selos
+  if (tipos.problemas !== false) {
+    const vistos = new Set();
+    for (const c of vis) {
+      const nt = textos[c.midia], nv = verdes[c.midia], verde = nv != null && nv >= verdeForte;
+      if (ehAvatar(c) || !(verde || (nt != null && nt >= textoForte))) continue;
+      const chave = c.tr + ":" + c.i; if (vistos.has(chave)) continue; vistos.add(chave);
+      if (verde) add({ tipo: "texto", arq: c.midia, t: c.ini, dur: c.fim - c.ini, tr: c.tr, ini: c.ini, fim: c.fim, titulo: "B-roll com fundo verde", detalhe: desc(c) + " é chroma key / fundo liso (nota " + nv.toFixed(3) + "), não um b-roll pronto. Aplicar troca por outro." });
+      else add({ tipo: "texto", arq: c.midia, t: c.ini, dur: c.fim - c.ini, tr: c.tr, ini: c.ini, fim: c.fim, titulo: "B-roll com texto na tela", detalhe: desc(c) + " tem texto escrito na imagem (nota " + nt.toFixed(3) + ") e briga com a legenda e os selos. Aplicar troca por outro b-roll sem texto." });
+    }
+  }
+  // 9) sem legenda
+  if (tipos.problemas !== false && palavras.length > 20 && !legendas.length && !(mapa.video || []).some((c) => c.tr > 0 && !c.midia)) {
+    add({ tipo: "legenda", t: blocos[0] ? blocos[0].ini : 0, titulo: "Sem legenda", detalhe: "Não achei legenda na timeline. Gere na aba 💬 Legendas." });
+  }
+  sug.sort((a, b) => a.t - b.t);
+  const planos = segs.filter((x) => x.clipe), durVis = planos.reduce((a, x) => a + x.fim - x.ini, 0);
+  return { sug, segs, blocos, resumo: { planos: planos.length, media: planos.length ? durVis / planos.length : 0, criativos: blocos.length, duracao: durVis } };
+}
+
+// Selos do Revisor: renderiza todos de uma vez no HyperFrames (fundo escurecido + palavra grande + complemento) e corta um .mov por selo
+function partesDoSelo(texto) {
+  const w = String(texto).trim().split(/\s+/).filter(Boolean);
+  let n = 1; if (/^r\$$/i.test(w[0]) && w.length > 1) n = 2;
+  return { topo: w.slice(0, n).join(" ").toUpperCase(), base: w.slice(n).join(" ").toLowerCase() };
+}
+async function renderizarSelos({ selos, largura, altura, fps, pasta, cfg, log, topo = 66 }) {
+  const job = path.join(pasta, "render-selos"); fs.mkdirSync(job, { recursive: true });
+  const W = 2 * Math.round(largura / 2), H = 2 * Math.round(altura / 2);
+  const taxa = Math.abs(fps - 29.97) < 0.02 ? "30000/1001" : Math.abs(fps - 23.976) < 0.02 ? "24000/1001" : Math.abs(fps - 59.94) < 0.02 ? "60000/1001" : String(Math.round(fps));
+  let off = 0; const itens = selos.map((x) => { const d = Math.min(2.6, Math.max(1.3, x.dur || 1.6)); const it = { ...partesDoSelo(x.texto), off, d, t: x.t }; off += d; return it; });
+  const D = +off.toFixed(4);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const tam = (txt) => Math.round(Math.min(W * 0.26, (W * 0.86) / Math.max(1, txt.length * 0.66)));
+  const html = itens.map((it, i) => `<div class="s" id="s${i}"><div class="esc"></div><div class="card"><div class="topo" style="font-size:${tam(it.topo)}px">${esc(it.topo)}</div>${it.base ? `<div class="base" style="font-size:${Math.round(W * 0.1)}px">${esc(it.base)}</div>` : ""}</div></div>`).join("\n");
+  const anim = itens.map((it, i) => `
+tl.set("#s${i}", { opacity: 1 }, ${it.off});
+tl.fromTo("#s${i} .esc", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power1.out" }, ${it.off});
+tl.fromTo("#s${i} .topo", { scale: 0.35, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.38, ease: "back.out(2.4)" }, ${it.off + 0.04});
+tl.fromTo("#s${i} .base", { y: ${Math.round(H * 0.02)}, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power2.out" }, ${it.off + 0.16});
+tl.to("#s${i} .card", { scale: 0.85, opacity: 0, duration: 0.2, ease: "power2.in" }, ${(it.off + it.d - 0.22).toFixed(3)});
+tl.to("#s${i} .esc", { opacity: 0, duration: 0.2 }, ${(it.off + it.d - 0.2).toFixed(3)});
+tl.set("#s${i}", { opacity: 0 }, ${(it.off + it.d - 0.001).toFixed(3)});`).join("");
+  fs.writeFileSync(path.join(job, "hyperframes.json"), JSON.stringify({ paths: { blocks: "compositions", components: "compositions/components", assets: "assets" } }, null, 1));
+  fs.writeFileSync(path.join(job, "meta.json"), JSON.stringify({ id: "selos", name: "selos" }));
+  fs.writeFileSync(path.join(job, "index.html"), `<!doctype html>
+<html lang="pt-BR"><head><meta charset="UTF-8" /><meta name="viewport" content="width=${W}, height=${H}" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: transparent; }
+#root { position: relative; width: 100%; height: 100%; }
+.s { position: absolute; inset: 0; opacity: 0; }
+.esc { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 60% at 50% ${topo}%, rgba(0,0,0,.42), rgba(0,0,0,.62)); }
+.card { position: absolute; left: 0; right: 0; top: ${topo}%; transform: translateY(-50%); text-align: center; }
+.topo { font-family: "Archivo Black", sans-serif; color: #fff; line-height: .95; letter-spacing: -.01em; text-shadow: 0 .05em 0 rgba(0,0,0,.55), 0 0 .3em rgba(0,0,0,.45); }
+.base { font-family: "Playfair Display", serif; font-style: italic; font-weight: 700; color: #B89CFF; margin-top: .15em; text-decoration: underline; text-decoration-thickness: .07em; text-underline-offset: .12em; text-shadow: 0 .05em .2em rgba(0,0,0,.6); }
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="${D}" data-width="${W}" data-height="${H}">
+${html}
+</div>
+<script>window.__timelines = window.__timelines || {}; const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: ${D} }, 0);${anim}
+window.__timelines["main"] = tl;</script>
+</body></html>`);
+  const id = Date.now().toString(36), bruto = path.join(pasta, "selos-" + id + "-tudo.mov");
+  log && log(`  renderizando ${itens.length} selo(s), ${W}×${H}, ${D.toFixed(1)} s…`);
+  await rodar(cfg.node || "node", [cfg.hyperframes, "render", job, "--format", "mov", "--fps", taxa, "-o", bruto, "--quiet", "--browser-gpu", "--experimental-fast-capture=true"]);
+  if (!fs.existsSync(bruto)) throw new Error("O render dos selos terminou mas o arquivo não apareceu em " + bruto);
+  const pecas = [];
+  for (const [i, it] of itens.entries()) {
+    const arq = path.join(pasta, `selo-${id}-${String(i + 1).padStart(2, "0")}.mov`);
+    await rodar(cfg.ffmpeg || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", it.off.toFixed(4), "-i", bruto, "-t", it.d.toFixed(4), "-c", "copy", arq]);
+    pecas.push({ arquivo: arq, t: it.t });
+  }
+  try { fs.unlinkSync(bruto); } catch (e) {}
+  return pecas;
+}
+
+module.exports = { textoNoVideo, grudaNosCortes, marcarDestaques, trechosDestaque, kitSfx, sonsDaTransicao, variacaoSom, flashTransicao, cenasDaTimeline, caminhoCamera, dimensoesVideo, escalaCobre, renderizarSelos, partesDoSelo, revisarTimeline, somCurto, picoDoSom, luzesTransicao, coresDaTimeline, cssPerso, htmlPrevia, envelope, deslocamento, sincronizarPalavras, nivelarPara, medirLoudness, comGanho, sfxNivelado, bibliotecaSfx, sfxDaBiblioteca, categoriaDoSom, limitarTrechos, blocosRosa, rodarAoVivo, acompanhaRender, marcasDeSecao, trechosAvatar, segmentosAvatar, blocosDeClipes, posicionarPedacos, chavesDucking, eventosPunchin, audioDosPedacos, trilhaComDucking, transcreverBlocos, detectarSilencios, subtrair, frasesDe, repeteTake, planoDeCorte, lerIdeias, ideiaPara, normalizar, transcreverClipe, lerRegras, casarRegras, somDoMarcador, rodar, lerLista, prepararPalavras, gerarSrt, listarEstilos, renderizarLegenda, trechosDeFala, trechosBroll, consultaDe };

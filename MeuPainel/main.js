@@ -34,6 +34,7 @@
     python: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/indice-assets/.venv/Scripts/python.exe",
     indice: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/indice-assets",
     ideias: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/ideias-broll.txt",
+    estilos: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/estilos",
   };
   // Versão instalada pelo Setup (outro PC): os programas e os dados vêm dentro da pasta do painel.
   const BIN = DIR ? path.join(DIR, "bin") : "";
@@ -78,6 +79,7 @@
     $("addPastaVid").disabled = $("addPastaAud").disabled = semIA;
     msg.textContent = semIA ? IA_AUSENTE : "";
     $("blocoPastasAud").style.display = PORTATIL || Array.isArray(ci.pastasAudio) ? "" : "none";
+    if (document.activeElement !== $("pastasIgnorar")) $("pastasIgnorar").value = (ci.ignorar || ["referencias", "refs"]).join("\n");
     for (const [id, chave] of [["pastasVid", "pastas"], ["pastasAud", "pastasAudio"]]) {
       const box = $(id); box.innerHTML = ""; const lista = ci[chave] || [];
       if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nenhuma pasta ainda."; box.appendChild(v); }
@@ -90,6 +92,7 @@
       });
     }
   }
+  $("pastasIgnorar").addEventListener("change", () => { const n = lerCfgIndice(); n.ignorar = $("pastasIgnorar").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); gravarCfgIndice(n); log("Busca de b-roll vai ignorar: " + (n.ignorar.join(", ") || "nada") + ".", "ok"); });
   for (const [btn, chave, titulo] of [["addPastaVid", "pastas", "Pasta de vídeos e imagens"], ["addPastaAud", "pastasAudio", "Pasta de músicas e efeitos"]]) {
     $(btn).addEventListener("click", () => {
       const r = window.cep && window.cep.fs.showOpenDialog(false, true, titulo, null); const p = r && r.data && r.data[0];
@@ -225,9 +228,11 @@
   }));
 
   // ---------- ✨ legenda animada ----------
-  const LEG_CAMPOS = ["l_estilo", "l_destaques", "l_trilha", "l_bloop", "l_cor_on", "l_cor", "l_cor_tri", "l_leve"];
+  const LEG_CAMPOS = ["l_estilo", "l_estiloAv", "l_cena", "l_dest", "l_auto", "l_destaques", "l_trilha", "l_bloop", "l_cor_on", "l_cor", "l_cor_tri", "l_leve"];
   let estilos = [];
   try { estilos = nucleo.listarEstilos(); } catch (e) { log("Não consegui ler os estilos: " + e.message, "erro"); }
+  for (const e of estilos) { const o = document.createElement("option"); o.value = e.id; o.textContent = e.nome; $("l_estiloAv").appendChild(o); }
+  $("l_estiloAv").value = estilos.find((e) => e.id === "minimal") ? "minimal" : (estilos[0] || {}).id;
   (function () { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_leg") || "{}"); } catch (e) {}
     for (const k of LEG_CAMPOS) if (s[k] != null) { if ($(k).type === "checkbox") $(k).checked = s[k]; else $(k).value = s[k]; } })();
   if (!estilos.find((e) => e.id === $("l_estilo").value) && estilos[0]) $("l_estilo").value = estilos[0].id;
@@ -385,8 +390,9 @@
 
   async function renderEColoca(job, info, c) {
     const L = job.leg;
-    if ($("l_cor_on").checked) { L.cor = parseInt($("l_cor").value, 10); L.corTri = $("l_cor_tri").value; }
-    const tv = await jsxJson(`mp_checaTrilha(${parseInt(L.trilha, 10)})`); log(`Trilha de destino: V${tv.trilha}${tv.criada ? " (criei uma trilha nova)" : " (vazia)"}`);
+    if ($("l_cor_on").checked && !job.limites) { L.cor = parseInt($("l_cor").value, 10); L.corTri = $("l_cor_tri").value; }
+    const tv = job.trilhaFixa ? { trilha: job.trilhaFixa } : await jsxJson(`mp_checaTrilha(${parseInt(L.trilha, 10)})`);
+    if (!job.trilhaFixa) log(`Trilha de destino: V${tv.trilha}${tv.criada ? " (criei uma trilha nova)" : " (vazia)"}`);
     if (L.cor != null) {
       // legenda só onde o rótulo da fala é a cor escolhida
       const rc = await clipesDaCor(L.cor, L.corTri[0], parseInt(L.corTri.slice(1), 10) || 0);
@@ -403,12 +409,14 @@
     }
     const t0 = Date.now();
     let linhaRender = null;
-    const pecas = await nucleo.renderizarLegenda({ palavras: job.palavras, estilo: L.estilo, perso: persoDe(L.estilo), leve: $("l_leve").value || "faixa", limites: job.limites || null, largura: info.largura, altura: info.altura, fps: info.fps, dur: info.duracao, pasta: job.pasta, cfg: c, log,
+    const ehEdit = L.estilo === "editorial";   // editorial é pouco nítido: sempre com o vídeo escurecido atrás
+    const pecas = await nucleo.renderizarLegenda({ palavras: job.palavras, estilo: L.estilo, perso: Object.assign({}, persoDe(L.estilo), job.perso || {}), leve: $("l_leve").value || "faixa", limites: job.limites || null, escurecer: ehEdit, ajusteEstilo: job.ajusteEstilo || null, rotulo: job.rotulo || null, largura: info.largura, altura: info.altura, fps: info.fps, dur: info.duracao, pasta: job.pasta, cfg: c, log,
       progresso: (txt, nova) => { if (nova || !linhaRender) { linhaRender = log(txt); if (nova) linhaRender = null; } else { linhaRender.textContent = txt; logEl.scrollTop = logEl.scrollHeight; } } });
     log(`  render pronto em ${Math.round((Date.now() - t0) / 1000)} s: ${pecas.length} pedaço(s)`, "ok");
-    const r = await jsxJson(`mp_colocarVideos(${str(JSON.stringify(pecas))}, ${tv.trilha - 1})`);
+    const r = await jsxJson(`mp_colocarVideos(${str(JSON.stringify(pecas))}, ${tv.trilha - 1}${job.trilhaFixa ? ', "Legendas", true' : ''})`);
     log(`Legenda colocada na V${r.trilha} (${r.colocados} pedaço(s))`, "ok");
     for (const e of r.erros || []) log("  " + e, "aviso");
+    job.trilhaUsada = r.trilha || tv.trilha;
     if (L.bloop) {
       const bloop = path.join(c.pastaSfx, "bloop-divertido.wav");
       const lista = job.palavras.filter((p) => p.censura).map((p) => ({ arquivo: bloop, t: p.t }));
@@ -464,8 +472,36 @@
     try { localStorage.setItem("meupainel_ultima", JSON.stringify({ pasta, leg, transc })); } catch (e) {}
     abreEditor(pasta, palavras, transc);
     log("Arquivos em: " + pasta);
-    await renderEColoca({ pasta, palavras: deslocaFino(palavras), leg }, info, c);
+    await renderPorCena({ pasta, palavras: deslocaFino(palavras), leg }, info, c);
   };
+  // legenda que muda com a cena: estilo simples onde o avatar (V1) aparece, o estilo escolhido onde tem b-roll
+  async function renderPorCena(job, info, c) {
+    if (!$("l_cena").checked || $("l_cor_on").checked) return renderEColoca(job, info, c);
+    let cenas = [];
+    try { cenas = nucleo.cenasDaTimeline(await jsxJson("mp_mapaTimeline()")); } catch (e) { log("Não consegui ler as cenas (" + e.message + "); legenda num estilo só.", "aviso"); }
+    const av = cenas.filter((x) => x.tipo === "avatar"), br = cenas.filter((x) => x.tipo === "broll");
+    const estAv = $("l_estiloAv").value, estBr = job.leg.estilo;
+    if (!av.length || !br.length || estAv === estBr) {
+      const so = !br.length && av.length ? estAv : estBr;
+      log(!cenas.length ? "Legenda num estilo só." : !br.length ? "Só avatar na tela: legenda simples (" + so + ")." : !av.length ? "Só b-roll na tela: legenda " + so + "." : "Legenda num estilo só.");
+      return renderEColoca({ ...job, palavras: $("l_auto").checked ? nucleo.marcarDestaques(job.palavras) : job.palavras, leg: { ...job.leg, estilo: so } }, info, c);
+    }
+    // cada palavra fica com a cena em que ela começa a ser dita
+    const dentro = (p, lst) => lst.some((x) => p.t >= x.ini - 0.02 && p.t < x.fim);
+    let todas = job.palavras;
+    if ($("l_auto").checked) todas = nucleo.marcarDestaques(todas);
+    // trechos de destaque (editorial grande, centralizado, fundo escurecido) dentro do b-roll
+    const ds = $("l_dest").checked && estBr !== "editorial" ? nucleo.trechosDestaque(todas, cenas, { cada: 7 }) : [];
+    const pAv = todas.filter((p) => dentro(p, av)), pDs = todas.filter((p) => !dentro(p, av) && dentro(p, ds)), pBr = todas.filter((p) => !dentro(p, av) && !dentro(p, ds));
+    const dur = (l) => l.reduce((s, x) => s + x.fim - x.ini, 0).toFixed(1);
+    log("Cenas: " + av.length + " de avatar (" + dur(av) + " s, legenda " + estAv + ") e " + br.length + " de b-roll (" + dur(br) + " s, legenda " + estBr + ")" + (ds.length ? "; " + ds.length + " destaque(s) em editorial: " + ds.map((x) => "\"" + x.txt + "\"").join(", ") : "") + ".");
+    const limBr = nucleo.subtrair(br.map((x) => [x.ini, x.fim]), ds.map((x) => [x.ini, x.fim])).filter(([a, b]) => b - a > 0.05);
+    let trilha = null;
+    const vai = async (j) => { if (!j.palavras.length) return; const x = { ...j, trilhaFixa: trilha }; await renderEColoca(x, info, c); trilha = trilha || x.trilhaUsada; };
+    await vai({ ...job, leg: { ...job.leg, estilo: estBr }, palavras: pBr, limites: limBr });
+    await vai({ ...job, leg: { ...job.leg, estilo: estAv, bloop: false }, palavras: pAv, limites: av.map((x) => [x.ini, x.fim]) });
+    if (pDs.length) await vai({ ...job, leg: { ...job.leg, estilo: "editorial", bloop: false }, palavras: pDs, limites: ds.map((x) => [x.ini, x.fim]), ajusteEstilo: { posY: 0.5 }, perso: { escala: 1.12 }, rotulo: "destaque" });
+  }
   $("bLegAnim").addEventListener("click", () => tarefa("Legenda animada", fazLegenda));
   // 🔄 ressincronizar: joga fora a transcrição guardada, transcreve de novo (DTW), mede o Premiere e refaz a legenda
   $("bLegResinc").addEventListener("click", () => tarefa("Ressincronizar legenda", async () => {
@@ -483,7 +519,7 @@
     const leg = { estilo: $("l_estilo").value, trilha: $("l_trilha").value, bloop: false };
     log(`${palavras.length} palavras (estilo: ${leg.estilo})`);
     const info = await jsxJson("mp_info()");
-    await renderEColoca({ pasta: ed.pasta, palavras: deslocaFino(palavras), leg }, info, c);
+    await renderPorCena({ pasta: ed.pasta, palavras: deslocaFino(palavras), leg }, info, c);
   }));
 
   // ---------- 🎬 b-roll pelo índice de assets ----------
@@ -541,7 +577,8 @@
   // selos na miniatura: ✨ já escolhido pra algo parecido · já usado neste bloco
   function selos(q, r, compacto) {
     if (r.escolhidoPara) { const a = document.createElement("span"); a.className = "selo ap"; a.textContent = compacto ? "✨" : "✨ " + r.escolhidoPara; q.appendChild(a); }
-    if (usadosSeq.has(norm(r.caminho))) { const u = document.createElement("span"); u.className = "selo us"; u.textContent = compacto ? "usado" : "já usado neste bloco"; q.appendChild(u); }
+    if (usadosSeq.has(norm(r.caminho))) { const u = document.createElement("span"); u.className = "selo us"; u.textContent = compacto ? "usado" : "já usado nesta sequência"; q.appendChild(u); }
+    else if (typeof jaNoBloco === "function" && jaNoBloco(r.caminho)) { const u = document.createElement("span"); u.className = "selo us"; const sq = doBloco.get(norm(r.caminho)) || []; u.textContent = compacto ? "variação" : "já está em " + sq.join(", "); u.title = "Já usado em: " + sq.join(", "); q.appendChild(u); }
     const dicas = [];
     if (r.escolhidoPara) dicas.push("✨ Você já escolheu este pra \"" + r.escolhidoPara + "\"");
     if (r.usos) dicas.push("Usado em " + r.usos + " projeto(s)" + (r.ultimoUso ? ", o último foi " + (r.ultimoUso.projeto || "?") + " (" + quando(r.ultimoUso.quando) + ")" : ""));
@@ -665,7 +702,7 @@
   const buscar = () => tarefa("Buscar b-roll", async () => {
     const q = $("b_busca").value.trim(); if (!q) { log("Digite o que você procura.", "aviso"); return; }
     const ini = Date.now(); if (!srv) log("Carregando a IA de busca (só na primeira vez, uns segundos)…"); else if (srvFila.has(0)) log("A IA de busca ainda está terminando de carregar…");
-    const r = await pedir({ cmd: "buscar", q, n: 24, tipo: $("b_tipo").value || null, maxdur: parseFloat($("b_dur").value) || 0 });
+    const r = await pedir({ cmd: "buscar", q, n: 24, tipo: $("b_tipo").value || null, maxdur: parseFloat($("b_dur").value) || 0, semTexto: $("r_semtexto").checked, soHomensIdosos: $("mx_homens").checked, semProduto: $("r_semproduto").checked });
     ultimaBusca = q; await atualizaUsadosSeq();
     desenhaResultados(r.resultados);
     const ap = r.resultados.filter((x) => x.escolhidoPara).length; if (ap) log("  ✨ " + ap + " vídeo(s) no topo porque você já escolheu pra algo parecido"); log(`"${q}": ${r.resultados.length} resultados em ${((Date.now() - ini) / 1000).toFixed(1)} s`);
@@ -706,6 +743,19 @@
   (function () { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_auto") || "{}"); } catch (e) {}
     for (const k of R_CAMPOS) if (s[k] != null) $(k).value = s[k]; if (!$("r_evitar").value) $("r_evitar").value = R_EVITAR; if (s.r_freq == null) $("r_freq").value = "2"; })();
   for (const k of R_CAMPOS) $(k).addEventListener("change", () => { const s = {}; for (const x of R_CAMPOS) s[x] = $(x).value; try { localStorage.setItem("meupainel_auto", JSON.stringify(s)); } catch (e) {} });
+  (function () { try { const v = localStorage.getItem("meupainel_semtexto"); if (v != null) $("r_semtexto").checked = v === "1"; } catch (e) {} })();
+  $("r_semtexto").addEventListener("change", () => { try { localStorage.setItem("meupainel_semtexto", $("r_semtexto").checked ? "1" : "0"); } catch (e) {} });
+  (function () { try { const v = localStorage.getItem("meupainel_semproduto"); if (v != null) $("r_semproduto").checked = v === "1"; } catch (e) {} })();
+  $("r_semproduto").addEventListener("change", () => { try { localStorage.setItem("meupainel_semproduto", $("r_semproduto").checked ? "1" : "0"); } catch (e) {} });
+  (function () { try { const v = localStorage.getItem("meupainel_variar"); if (v != null) $("r_variar").checked = v === "1"; } catch (e) {} })();
+  $("r_variar").addEventListener("change", () => { try { localStorage.setItem("meupainel_variar", $("r_variar").checked ? "1" : "0"); } catch (e) {} });
+  // b-rolls das outras sequências do projeto (variações do bloco): nome do arquivo → sequências onde está
+  let doBloco = new Map();
+  async function atualizaBloco() {
+    doBloco = new Map(); if (!$("r_variar").checked) return 0;
+    try { const r = await jsxJson("mp_midiasDoBloco()"); for (const [c, seqs] of Object.entries(r.midias || {})) doBloco.set(norm(c), seqs); return r.nseq || 0; } catch (e) { return 0; }
+  }
+  const jaNoBloco = (c) => doBloco.has(norm(c));
   const TAMANHOS = { curto: { min: 2, max: 3.5 }, medio: { min: 2, max: 4.5 }, longo: { min: 3, max: 6 } };
   const dirTransc = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "transcricoes");
   let auto = []; // [{ini, fim, dur, texto, q, ops:[res], escolha, marcado}]
@@ -761,13 +811,14 @@
   const evitarRe = () => { const t = $("r_evitar").value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean); return (p) => t.some((x) => p.toLowerCase().includes(x)); };
   async function opcoesPara(tr, usados, n = 40) {
     const ev = evitarRe();
-    const r = await pedir({ cmd: "buscar", q: tr.q, n, tipo: "video", maxdur: 60 });
+    const r = await pedir({ cmd: "buscar", q: tr.q, n, tipo: "video", maxdur: 60, semTexto: $("r_semtexto").checked, soHomensIdosos: $("mx_homens").checked, semProduto: $("r_semproduto").checked });
     const ok = r.resultados.filter((x) => !ev(x.caminho) && (x.duracao || 0) >= tr.dur + 0.2);
     tr.n = n; tr.fim = r.resultados.length < n;   // fim = o índice não tem mais nada pra essa busca
     // pasta preferida (do dicionário de ideias) sobe na lista, sem esconder o resto
     const pf = (tr.pasta || "").toLowerCase(), daPasta = (x) => pf && x.caminho.toLowerCase().includes(pf);
     const ord = pf ? [...ok.filter(daPasta), ...ok.filter((x) => !daPasta(x))] : ok;
-    return [...ord.filter((x) => !usados.has(x.caminho)), ...ord.filter((x) => usados.has(x.caminho))];
+    const livre = (x) => !usados.has(x.caminho) && !jaNoBloco(x.caminho);   // o que já está nas variações do bloco vai pro fim da lista
+    return [...ord.filter(livre), ...ord.filter((x) => !livre(x))];
   }
   const iniDo = (op, dur) => Math.max(0, Math.min(1.0, ((op.duracao || dur) - dur) / 3));
 
@@ -812,7 +863,7 @@
   let galTr = null, galVideo = null;
   const pastaDe = (p) => { const partes = String(p).split(/[\\/]/); return partes.slice(-2, -1)[0] || ""; };
   function paraVideo() { if (galVideo) { try { galVideo.pause(); galVideo.removeAttribute("src"); galVideo.load(); galVideo.remove(); } catch (e) {} galVideo = null; } }
-  function fecharGaleria() { paraVideo(); $("galeria").style.display = "none"; galTr = null; desenhaAuto(); }
+  function fecharGaleria() { paraVideo(); $("galeria").style.display = "none"; galTr = null; desenhaAuto(); if (montarPend && $("mx_planoBox").style.display !== "none") tarefa("Atualizar plano", desenhaPlano); }
   function desenhaGaleria() {
     const tr = galTr; if (!tr) return;
     const grade = $("g_grade"); paraVideo(); grade.innerHTML = "";
@@ -887,15 +938,37 @@
     const freq = parseInt($("r_freq").value, 10) || 1, usados = new Set();
     const ideias = nucleo.lerIdeias(c.ideias); if (ideias.length) log(`${ideias.length} ideia(s) no dicionário de b-roll`);
     let ant = ""; auto = []; await atualizaUsadosSeq();
+    const nBloco = await atualizaBloco(); if (doBloco.size) log(`🔁 ${doBloco.size} b-roll(s) já usados em ${nBloco} outra(s) sequência(s) do projeto ficam de fora`);
     for (const [i, t] of trechos.entries()) {
       const base = nucleo.consultaDe(t.texto), ideia = nucleo.ideiaPara(t.texto, ideias, i);
       const q = ideia ? ideia.q : (base.split(" ").length < 3 ? (ant + " " + base).trim() : base); ant = base;   // dicionário de ideias > frase > contexto da anterior
-      const tr = { ...t, q, ideia: !!ideia, pasta: ideia ? ideia.pasta : "", marcado: i % freq === 0, ops: [], escolha: null, ver: 6 };
-      tr.ops = await opcoesPara(tr, usados); tr.escolha = tr.ops.find((o) => !usados.has(o.caminho)) || tr.ops[0] || null;
+      const tr = { ...t, q, ideia: !!ideia, pasta: ideia ? ideia.pasta : "", marcado: i % freq === 0 && t.ini >= 1.5, ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
+      tr.ops = await opcoesPara(tr, usados); tr.escolha = tr.ops.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || tr.ops.find((o) => !usados.has(o.caminho)) || tr.ops[0] || null;
       tr.padrao = tr.escolha ? tr.escolha.caminho : null;
       if (tr.escolha && tr.marcado) usados.add(tr.escolha.caminho);
       auto.push(tr);
     }
+    // 🔤 b-roll com texto escrito na imagem (letreiro, legenda, título) sai: troca pela próxima opção limpa (OCR do Windows)
+    try {
+      const comTexto = new Set(); let trocados = 0;
+      for (let rodada = 0; rodada < 6; rodada++) {
+        const alvo = auto.filter((t) => t.marcado && t.escolha && !t.escolha.semTextoOk);
+        if (!alvo.length) break;
+        if (rodada === 0) log("Lendo se os b-rolls escolhidos têm texto escrito na imagem…");
+        const r = await nucleo.textoNoVideo(alvo.map((t) => t.escolha.caminho), cfg());
+        for (const t of alvo) {
+          const x = r[t.escolha.caminho];
+          if (!x || (!x.tem && !(x.verde > 0.3))) { t.escolha.semTextoOk = true; continue; }
+          comTexto.add(t.escolha.caminho); usados.delete(t.escolha.caminho);
+          const nova = t.ops.find((o) => !usados.has(o.caminho) && !comTexto.has(o.caminho) && !jaNoBloco(o.caminho) && o.caminho !== t.escolha.caminho);
+          if (nova) { t.escolha = nova; t.padrao = nova.caminho; usados.add(nova.caminho); trocados++; }
+          else { t.marcado = false; t.escolha = null; }
+        }
+      }
+      // o que não deu pra conferir (acabaram as rodadas) não entra
+      for (const t of auto) if (t.marcado && t.escolha && !t.escolha.semTextoOk) { t.marcado = false; t.escolha = null; }
+      if (comTexto.size) log("🔤 " + comTexto.size + " b-roll(s) com texto na imagem ou fundo verde ficaram de fora" + (trocados ? " (" + trocados + " troca(s) por outro limpo)" : "") + ".");
+    } catch (e) { log("Não consegui ler o texto dos b-rolls (" + e.message + "); segui sem essa checagem.", "aviso"); }
     desenhaAuto(); $("caixaAuto").open = true;
     log(`Pronto: ${auto.filter((x) => x.marcado).length} trechos marcados em "${info.nome}". Revise e clique em "Colocar os marcados".`, "ok");
   };
@@ -903,8 +976,15 @@
 
   $("bAutoNada").addEventListener("click", () => { auto.forEach((t) => (t.marcado = false)); desenhaAuto(); });
   const fazColocarBroll = async () => {
-    const lista = auto.filter((t) => t.marcado && t.escolha).map((t) => ({ arquivo: t.escolha.caminho, t: t.ini, dur: t.dur, ini: iniDo(t.escolha, t.dur) }));
+    const infoQ = await jsxJson("mp_info()"), cQ = cfg();
+    const lista = auto.filter((t) => t.marcado && t.escolha).map((t) => ({ arquivo: t.escolha.caminho, t: t.ini, dur: t.dur, ini: iniDo(t.escolha, t.dur), escala: nucleo.escalaCobre(nucleo.dimensoesVideo(t.escolha.caminho, cQ), infoQ.largura, infoQ.altura) }));
     if (!lista.length) throw new Error("Nenhum trecho marcado com b-roll escolhido.");
+    // sem avatar piscando: b-roll que começa/termina a menos de 0,5 s de um corte da V1 estica até o corte
+    try {
+      const mp = await jsxJson("mp_mapaTimeline()"), cortes = (mp.video || []).filter((v) => v.tr === 0 && !v.extra).flatMap((v) => [v.ini, v.fim]);
+      const g = nucleo.grudaNosCortes(lista, cortes); lista.length = 0; lista.push(...g);
+      const n = g.filter((x) => x.grudou).length; if (n) log(n + " b-roll(s) esticado(s) até o corte do avatar (sem pedacinho piscando).");
+    } catch (e) {}
     const tri = parseInt($("r_trilha").value, 10);
     log(`Colocando ${lista.length} b-roll(s) na V${tri + 1}…`);
     const r = await jsxJson(`mp_colocarBrolls(${str(JSON.stringify(lista))}, ${tri})`);
@@ -1138,6 +1218,181 @@
   };
   $("bPrimeiro").addEventListener("click", () => tarefa("Primeiro corte", fazPrimeiroCorte));
 
+  // ---------- 🪄 montar edição: um botão, um estilo (perfis tirados das referências) ----------
+  // Cada estilo só ajusta as opções que já existem nas abas e roda as etapas na ordem.
+  const ESTILOS_MONTAR = {
+    punch: { nome: "Punch rápido", desc: "Cortes bem curtos, câmera alternando aberto/fechado no rosto a cada corte, legenda de uma palavra, b-roll raro e literal, quase sem efeito sonoro, corte seco.",
+      campos: { k_limiar: "0.3", k_folga: "0.08", p_sfx: false, r_whoosh: false, p_vol: "20", l_estilo: "impacto", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "3", r_tam: "curto", cm_modo: "punch", cm_forca: "medio", rv_ritmo: "3.5", rv_trans: true, rv_ritmoOn: true, rv_selos: false, rv_prob: true }, trans: ["flash"], somNivel: "cheio", dur: 0.2, cada: 3.5 },
+    cinema: { nome: "Podcast cinema", desc: "Ritmo mais calmo, câmera seguindo o rosto e aproximando devagar, legenda minimalista no avatar e editorial (serifada itálica) no b-roll, b-roll emocional de vez em quando, flash/light leak nas trocas e som só quando o texto aparece.",
+      campos: { k_limiar: "0.45", k_folga: "0.12", p_sfx: false, r_whoosh: false, p_vol: "20", l_estilo: "editorial", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "2", r_tam: "longo", cm_modo: "segue", cm_forca: "medio", rv_ritmo: "4.5", rv_trans: true, rv_ritmoOn: true, rv_selos: true, rv_prob: true }, trans: ["flash"], somNivel: "leve", dur: 0.42, cada: 6 },
+    tipografico: { nome: "Tipográfico ilustrado", desc: "O mais rápido: b-roll em quase toda frase, legenda de impacto, selos nas palavras fortes, glitch e light leak nas trocas, câmera só acompanhando o rosto. (Os cartões de palavra com ícone ainda vão chegar.)",
+      campos: { k_limiar: "0.3", k_folga: "0.08", p_sfx: true, r_whoosh: false, p_vol: "16", l_estilo: "impacto", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "1", r_tam: "curto", cm_modo: "centro", cm_forca: "medio", rv_ritmo: "3.5", rv_trans: true, rv_ritmoOn: true, rv_selos: true, rv_prob: true }, trans: ["flash"], somNivel: "cheio", dur: 0.25, cada: 3 },
+  };
+  (function () {
+    const sel = $("mx_estilo"); sel.innerHTML = "";
+    for (const [id, e] of Object.entries(ESTILOS_MONTAR)) { const o = document.createElement("option"); o.value = id; o.textContent = e.nome; sel.appendChild(o); }
+    let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_montar") || "{}"); } catch (e) {}
+    if (s.estilo && ESTILOS_MONTAR[s.estilo]) sel.value = s.estilo;
+    for (const k of ["mx_corte", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens"]) if (s[k] != null) $(k).checked = s[k];
+    const desc = () => { $("mx_desc").textContent = ESTILOS_MONTAR[sel.value].desc; };
+    const salva = () => { const o = { estilo: sel.value }; for (const k of ["mx_corte", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
+    for (const k of ["mx_estilo", "mx_corte", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens"]) $(k).addEventListener("change", salva);
+    desc();
+  })();
+  function aplicaEstiloMontar(id) {
+    const e = ESTILOS_MONTAR[id];
+    for (const [k, v] of Object.entries(e.campos)) {
+      const el = $(k); if (!el) continue;
+      if (typeof v === "boolean") el.checked = v; else el.value = v;
+      el.dispatchEvent(new Event("change"));   // cada aba guarda o ajuste do jeito dela
+    }
+    if (e.campos.l_estilo) { try { desenhaEstilos(); carregaPerso(); } catch (er) {} }
+    revTransTipos = e.trans && e.trans.length ? e.trans : null; revSomNivel = e.somNivel || "cheio"; revTransDur = e.dur || 0.3; revTransCada = e.cada || 6;
+  }
+  let montarPend = null;
+  const fazMontar = async () => {
+    const id = $("mx_estilo").value, E = ESTILOS_MONTAR[id], t0 = Date.now(), feito = [], falhou = [];
+    const etapa = async (nome, fn) => {
+      log("▶ " + nome, "titulo");
+      try { await fn(); feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); falhou.push(nome); return false; }
+    };
+    aplicaEstiloMontar(id);
+    log("Estilo " + E.nome + ": ajustei as opções das abas (corte, legenda, b-roll, câmera, Revisor) pra esse estilo.");
+    if (montarPend) { montarPend = null; $("mx_planoBox").style.display = "none"; }
+    const revisar0 = $("p_revisar").checked, corte0 = $("p_corte").checked, leg0 = $("p_leg").checked, broll0 = $("p_broll").checked, sfx0 = $("p_sfx").checked;
+    try {
+      // 1) primeiro corte: pausas, nível da voz, SFX (se o estilo usa), trilha, legenda, b-roll pela fala, tudo sem parar pra revisar
+      $("p_corte").checked = $("mx_corte").checked; $("p_leg").checked = $("mx_leg").checked; $("p_broll").checked = $("mx_broll").checked; $("p_revisar").checked = false;
+      // mesma receita do ⚡ Primeiro corte, mas o b-roll entra ANTES da legenda (a legenda fica na trilha de cima, sem roubar a do b-roll)
+      if ($("mx_corte").checked) {
+        const ok = await etapa("Cortar pausas", async () => { await fazAnalisarCorte(); await fazCortar(); });
+        if (!ok) { log("Parei aqui: sem o corte, as outras etapas ficariam fora do lugar.", "aviso"); return; }
+      }
+      // sequência cortada é nova: esquece o que o Revisor "já fez" numa sequência antiga com o mesmo nome
+      try { const nm = (await jsxJson("mp_info()")).nome, f = revFeitos(); if (f[nm]) { delete f[nm]; localStorage.setItem("meupainel_rev_feitos", JSON.stringify(f)); } } catch (e) {}
+      await etapa("Nivelar a voz", fazNivelarVoz);
+      if (E.campos.p_sfx) await etapa("SFX pela fala", fazSfxFala);
+      await etapa("Trilha", () => fazTrilha(cfg()));
+      if ($("mx_broll").checked) await etapa("Escolher b-rolls pela fala", fazSugerirBroll);
+    } finally {
+      $("p_revisar").checked = revisar0; $("p_corte").checked = corte0; $("p_leg").checked = leg0; $("p_broll").checked = broll0; $("p_sfx").checked = sfx0;
+    }
+    let seqNome = ""; try { seqNome = (await jsxJson("mp_info()")).nome; } catch (e) {}
+    montarPend = { id, E, t0, feito, falhou, seqNome };
+    // 📋 plano: para aqui e mostra o que vai entrar; o resto só roda no "Continuar"
+    if ($("mx_plano").checked) {
+      try { await desenhaPlano(); log("📋 Plano pronto (" + Math.round((Date.now() - t0) / 1000) + " s). Confira os b-rolls, troque o que quiser e clique em \"Continuar montagem\".", "ok"); return; }
+      catch (e) { log("Não consegui montar o plano (" + e.message + "); sigo direto.", "aviso"); }
+    }
+    await fazMontar2();
+  };
+  // fase 2: coloca b-roll, legenda, câmera e Revisor (depois do plano aprovado)
+  const fazMontar2 = async () => {
+    const st = montarPend; if (!st) throw new Error("Não tem montagem pendente. Clique em 🪄 Montar edição.");
+    const { E, feito, falhou } = st, t1 = Date.now();
+    try { const nm = (await jsxJson("mp_info()")).nome; if (st.seqNome && nm !== st.seqNome) throw new Error("A sequência ativa mudou: abra \"" + st.seqNome + "\" e clique em Continuar de novo."); } catch (e) { if (/sequência ativa/.test(e.message)) throw e; }
+    montarPend = null; $("mx_planoBox").style.display = "none"; $("mx_planoBox").innerHTML = "";
+    aplicaEstiloMontar(st.id);
+    const etapa = async (nome, fn) => {
+      log("▶ " + nome, "titulo");
+      try { await fn(); feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); falhou.push(nome); return false; }
+    };
+    const copia0 = $("rv_copia").checked;
+    try {
+      if ($("mx_broll").checked && auto.some((t) => t.marcado && t.escolha)) await etapa("Colocar b-rolls", fazColocarBroll);
+      if ($("mx_leg").checked) await etapa("Legenda animada", async () => { $("l_trilha").value = "-2"; await fazLegenda(); });
+      // 2) câmera no rosto nos clipes da V1 (avatar / pessoa falando)
+      if ($("mx_cam").checked) await etapa("Câmera no rosto (" + $("cm_modo").selectedOptions[0].textContent.split(":")[0].split("(")[0].trim() + ")", () => fazCamera({ soV1: true }));
+      // 3) Revisor: telas pretas viram b-roll, transições, selos, punch-in, b-roll com texto; aplica tudo o que ele sugerir
+      if ($("mx_rev").checked) {
+        $("rv_copia").checked = false;
+        await etapa("Revisor (transições, selos, telas pretas, enquadramento)", async () => {
+          let palavras = []; try { palavras = (await falaDaSequencia(cfg())).palavras || []; } catch (e) { log("  Sem a fala: selos ficam de fora.", "aviso"); }
+          const r = await analisaRevisor(palavras);
+          for (const x of rev.sug) x.marcado = !(x.tipo === "selo" && (st.selosFora || []).some((t) => Math.abs(t - x.t) < 0.3));
+          log("  " + r.sug.length + " sugestão(ões); aplicando " + rev.sug.filter((x) => x.marcado).length + ".");
+          if (rev.sug.some((x) => x.marcado)) await fazRevAplicar();
+        });
+      }
+    } finally { $("rv_copia").checked = copia0; }
+    // 4) o que sobrou pro pente fino
+    let resto = [];
+    try { const r = await analisaRevisor(rev ? rev.palavras : []); resto = r.sug; } catch (e) {}
+    log("🪄 Edição montada no estilo " + E.nome + " (" + Math.round((Date.now() - t1) / 1000) + " s depois do plano). Feito: " + feito.join(" · ") + (falhou.length ? ". Falhou: " + falhou.join(", ") : "") + ".", falhou.length ? "aviso" : "ok");
+    if (resto.length) { log("Pro pente fino (" + resto.length + "): " + resto.slice(0, 8).map((x) => fmt(x.t) + " " + x.titulo).join(" · ") + (resto.length > 8 ? " …" : ""), "aviso"); if (window.mpAbrirAba) window.mpAbrirAba("rev"); }
+    else log("O Revisor não achou mais nada pra arrumar. Agora é com você: pente fino. ✂️", "ok");
+  };
+  // 📋 previsão do plano: põe os b-rolls escolhidos numa cópia do mapa e roda as mesmas regras (cenas, destaques, transições, selos)
+  async function previsaoPlano() {
+    const mapa = await jsxJson("mp_mapaTimeline()"), c = cfg();
+    const cortes = (mapa.video || []).filter((v) => v.tr === 0 && !v.extra).flatMap((v) => [v.ini, v.fim]);
+    const marc = auto.filter((t) => t.marcado && t.escolha);
+    const g = nucleo.grudaNosCortes(marc.map((t, i) => ({ k: i, t: t.ini, dur: t.dur })), cortes);
+    const tri = parseInt($("r_trilha").value, 10) || 1;
+    const falsos = g.map((x, i) => ({ tr: tri, i: 900 + i, ini: x.t, fim: x.t + x.dur, midia: marc[x.k].escolha.caminho, nome: marc[x.k].escolha.caminho.split(/[\\/]/).pop(), fx: [], extra: false }));
+    const fake = Object.assign({}, mapa, { video: [...(mapa.video || []), ...falsos] });
+    let palavras = []; try { palavras = (await falaDaSequencia(c)).palavras || []; } catch (e) {}
+    const cenas = nucleo.cenasDaTimeline(fake);
+    const estBr = $("l_estilo").value, estAv = $("l_cena").checked ? $("l_estiloAv").value : estBr;
+    const pl = palavras.map((p) => Object.assign({}, p, { txt: p.txt || p.bruto || p.palavra }));
+    const temAv = cenas.some((x) => x.tipo === "avatar"), temBr = cenas.some((x) => x.tipo === "broll");
+    const ds = $("mx_leg").checked && $("l_cena").checked && $("l_dest").checked && estBr !== "editorial" && temAv && temBr ? nucleo.trechosDestaque($("l_auto").checked ? nucleo.marcarDestaques(pl) : pl, cenas, { cada: 7 }) : [];
+    const chaves = ($("rv_chaves").value + "," + ($("l_destaques") ? $("l_destaques").value : "")).split(",").map((x) => x.trim()).filter(Boolean);
+    const r = $("mx_rev").checked ? nucleo.revisarTimeline(fake, palavras, { trans: revTransTipos, transCada: revTransCada, chaves, tipos: { transicoes: $("rv_trans").checked, selos: $("rv_selos").checked, ritmo: false, problemas: false } }) : { sug: [] };
+    const trans = r.sug.filter((x) => x.tipo === "transicao"), selos = r.sug.filter((x) => x.tipo === "selo" && !ds.some((d) => x.t >= d.ini - 0.3 && x.t < d.fim));
+    const dur = Math.max(mapa.duracao || 0, ...cenas.map((x) => x.fim), 1);
+    return { dur, cenas, ds, trans, selos, g, marc, estAv, estBr };
+  }
+  async function desenhaPlano() {
+    const st = montarPend, box = $("mx_planoBox"); if (!st) return;
+    const P = await previsaoPlano(); st.selosFora = st.selosFora || [];
+    const pc = (t) => (100 * t / P.dur).toFixed(2) + "%", el = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+    box.innerHTML = ""; box.style.display = "block";
+    box.appendChild(el("div", "font-weight:700;margin:2px 0 4px", "📋 Plano da montagem (" + st.E.nome + ")"));
+    const nSel = P.selos.filter((x) => !st.selosFora.some((t) => Math.abs(t - x.t) < 0.3)).length;
+    box.appendChild(el("small", "display:block;opacity:.8;margin-bottom:6px", P.marc.length + " b-roll(s) · " + P.trans.length + " transição(ões) (" + [...new Set(P.trans.map((x) => x.trans))].join(", ") + ") · " + nSel + " selo(s) · " + P.ds.length + " destaque(s) · legenda " + P.estAv + " no avatar e " + P.estBr + " no b-roll" + ($("mx_homens").checked ? " · 👴 b-roll só homens idosos" : "")));
+    // régua do tempo: cinza = avatar, roxo = b-roll, laranja = destaque, branco = transição, azul = selo
+    const bar = el("div", "position:relative;height:26px;border-radius:5px;background:#2a2a2e;overflow:hidden;margin-bottom:2px");
+    for (const c of P.cenas) bar.appendChild(el("div", "position:absolute;top:0;bottom:0;left:" + pc(c.ini) + ";width:" + pc(c.fim - c.ini) + ";background:" + (c.tipo === "avatar" ? "#55555c" : "#8C51FF")));
+    for (const d of P.ds) bar.appendChild(el("div", "position:absolute;bottom:0;height:7px;left:" + pc(d.ini) + ";width:" + pc(d.fim - d.ini) + ";background:#ff9a3c"));
+    for (const t of P.trans) { const m = el("div", "position:absolute;top:0;bottom:0;width:2px;background:#fff;left:" + pc(t.t)); m.title = "Transição " + t.trans + " em " + fmt(t.t); bar.appendChild(m); }
+    for (const s of P.selos) { const m = el("div", "position:absolute;top:2px;width:9px;height:9px;border-radius:50%;background:#55d6ff;left:calc(" + pc(s.t) + " - 4px)"); m.title = "Selo " + s.texto; bar.appendChild(m); }
+    box.appendChild(bar);
+    box.appendChild(el("small", "display:block;opacity:.6;margin-bottom:6px", "cinza avatar · roxo b-roll · laranja destaque · branco transição · azul selo · 0 a " + fmt(P.dur)));
+    // b-rolls: miniatura (clique = galeria pra trocar), fala, liga/desliga
+    for (const tr of auto) {
+      if (!tr.escolha && !tr.marcado) continue;
+      const lin = el("div", "display:flex;gap:6px;align-items:center;margin:3px 0;" + (tr.marcado ? "" : "opacity:.45"));
+      const cb = el("input"); cb.type = "checkbox"; cb.checked = tr.marcado; cb.title = "Liga/desliga este b-roll";
+      cb.addEventListener("change", () => { tr.marcado = cb.checked; tarefa("Atualizar plano", desenhaPlano); });
+      const mini = tr.escolha ? quadroScrub(tr.escolha) : el("div", "", "—"); if (!tr.escolha) mini.className = "quadro";
+      mini.title = "Clique pra trocar este b-roll"; mini.addEventListener("click", () => abrirGaleria(tr));
+      const tx = el("div", "flex:1;min-width:0;font-size:11px;line-height:1.3");
+      tx.appendChild(el("b", "", fmt(tr.ini) + " · " + tr.dur.toFixed(1) + " s  ")); tx.appendChild(document.createTextNode(tr.texto));
+      tx.appendChild(el("div", "opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", tr.escolha ? tr.escolha.caminho.split(/[\\/]/).pop() : "sem b-roll"));
+      lin.appendChild(cb); lin.appendChild(mini); lin.appendChild(tx); box.appendChild(lin);
+    }
+    // selos e destaques
+    if (P.selos.length) {
+      const l = el("div", "margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center"); l.appendChild(el("small", "opacity:.7", "Selos:"));
+      for (const s of P.selos) {
+        const fora = st.selosFora.some((t) => Math.abs(t - s.t) < 0.3);
+        const ch = el("button", "width:auto;padding:2px 7px;font-size:11px;margin:0;" + (fora ? "opacity:.4;text-decoration:line-through" : ""), fmt(s.t) + " " + s.texto.toUpperCase());
+        ch.title = fora ? "Clique pra pôr de volta" : "Clique pra tirar este selo";
+        ch.addEventListener("click", () => { st.selosFora = fora ? st.selosFora.filter((t) => Math.abs(t - s.t) >= 0.3) : [...st.selosFora, s.t]; tarefa("Atualizar plano", desenhaPlano); });
+        l.appendChild(ch);
+      }
+      box.appendChild(l);
+    }
+    if (P.ds.length) box.appendChild(el("small", "display:block;margin-top:5px;opacity:.8", "Destaques (editorial no centro): " + P.ds.map((d) => fmt(d.ini) + " \"" + d.txt + "\"").join(" · ")));
+    const bt = el("div", "display:flex;gap:6px;margin-top:8px");
+    const ok = el("button", "flex:2;margin:0", "✅ Continuar montagem"); ok.addEventListener("click", () => tarefa("🪄 Continuar montagem", fazMontar2));
+    const nao = el("button", "flex:1;margin:0", "✖ Parar aqui"); nao.title = "A sequência fica cortada e com trilha; os b-rolls sugeridos continuam na aba Vídeos";
+    nao.addEventListener("click", () => { montarPend = null; box.style.display = "none"; box.innerHTML = ""; log("Montagem parada no plano. Os b-rolls sugeridos estão na aba 🎬 Vídeos.", "aviso"); });
+    bt.appendChild(ok); bt.appendChild(nao); box.appendChild(bt);
+  }
+  $("bMontar").addEventListener("click", () => tarefa("🪄 Montar edição", fazMontar));
+
   // ---------- 🔍 punch-in ----------
   const Z_CAMPOS = ["z_trilha", "z_estilo", "z_forca", "z_chaves", "z_rampa"];
   (function () { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_punch") || "{}"); } catch (e) {} for (const k of Z_CAMPOS) if (s[k] != null) $(k).value = s[k]; })();
@@ -1335,7 +1590,34 @@
   pintaTcor();
   const MH_AUDIO = path.join(require("os").homedir(), "AppData", "Local", "MisterHorse", "ProductManager", "Products", "3283", "Assets", "Audio");
   const T_SONS = { deslize: "Transition Complex 14.wav", zoomin: "Swoosh Transition 28.wav", zoomout: "Swoosh Transition 03.wav", glitch: "Soft Glitchy Hiss 02.wav", luz: "Transition Basic 03.wav" };
-  const T_NOMES = { deslize: "deslize", zoomin: "zoom in", zoomout: "zoom out", glitch: "glitch", luz: "light leak" };
+  const T_NOMES = { deslize: "deslize", zoomin: "zoom in", zoomout: "zoom out", glitch: "glitch", luz: "light leak", flash: "flash" };
+  // 🔊 kit de sons: biblioteca do Mr. Horse + seu Banco de ÁUDIO + sons padrão, separados por tipo
+  const BANCO_SFX = "F:/Assets vídeos/Banco de ÁUDIO/Efeitos sonoros úteis";
+  const memSom = {};
+  let revSomNivel = "cheio", revTransDur = 0.3, revTransCada = 6;
+  function kitAtual(c) { return nucleo.kitSfx([...pastasBib(), fs.existsSync(BANCO_SFX) ? BANCO_SFX : "", MH_AUDIO, c.pastaSfx || ""]); }
+  // camadas de som da transição (whoosh + reforço), cada uma com variação de tom pra nunca soar igual
+  function sonsTrans(tipo, c, t, kit) {
+    // light leak: o som que você aprovou (Transition Basic 03 do Mr. Horse), sempre igual, sem variação de tom
+    if (tipo === "luz") { const a = somDaTransicao("luz", c); if (a) return [{ camada: 0, arquivo: a, ganho: 0, t, pico: true }]; }
+    kit = kit || kitAtual(c);
+    let camadas = nucleo.sonsDaTransicao(tipo, kit, { nivel: revSomNivel, mem: memSom });
+    if (!camadas.length) { const a = somDaTransicao(tipo, c); camadas = a ? [{ arquivo: a, ganho: 0, cat: "whoosh" }] : []; }
+    return camadas.map((x, k) => ({ camada: k, arquivo: /whoosh|reverso|zoom/.test(x.cat) ? nucleo.variacaoSom(x.arquivo, [0.9, 1, 1.1][Math.floor(Math.random() * 3)], c) : x.arquivo, ganho: x.ganho, t, pico: true }));
+  }
+  // light leak e flash: vídeos transparentes numa trilha no topo
+  async function sobreposicoesTransicao(lista, c, info) {
+    const luz = lista.filter((p) => (p.trans || p.tipo) === "luz"), fl = lista.filter((p) => (p.trans || p.tipo) === "flash");
+    if (!luz.length && !fl.length) return;
+    const escala = Math.max(100, Math.round(Math.max(info.largura / 1080, info.altura / 1920) * 100)), itens = [];
+    if (luz.length) { const leaks = nucleo.luzesTransicao(c); luz.forEach((p, k) => itens.push({ arquivo: leaks[k % leaks.length], t: Math.max(0, +(p.t - 0.4).toFixed(3)), ajuste: { x: 0.5, y: 0.5, escala } })); }
+    if (fl.length) { const f = nucleo.flashTransicao(c); for (const p of fl) itens.push({ arquivo: f, t: Math.max(0, +(p.t - 0.07).toFixed(3)), ajuste: { x: 0.5, y: 0.5, escala } }); }
+    itens.sort((a, b) => a.t - b.t);
+    const tt = await jsxJson("mp_trilhaTopo()");
+    const r = await jsxJson("mp_colocarVideos(" + str(JSON.stringify(itens)) + ", " + (tt.trilha - 1) + ", \"Transições\")");
+    log((luz.length ? luz.length + " light leak(s)" : "") + (luz.length && fl.length ? " e " : "") + (fl.length ? fl.length + " flash(es)" : "") + " na V" + r.trilha + (tt.criada ? " (trilha nova)" : ""), "ok");
+    for (const e of r.erros || []) log("  " + e, "aviso");
+  }
   function somDaTransicao(tipo, c) {
     const a = path.join(MH_AUDIO, T_SONS[tipo]);
     if (fs.existsSync(a)) return a;
@@ -1347,14 +1629,14 @@
     const out = [];
     for (const x of lista) {
       let a = nucleo.somCurto(x.arquivo, c);
-      if ($("s_nivel").checked) { try { a = await nucleo.sfxNivelado(a, c, parseFloat($("s_alvo").value) || -16); } catch (e) {} }
+      if ($("s_nivel").checked) { try { a = await nucleo.sfxNivelado(a, c, (parseFloat($("s_alvo").value) || -16) + (x.ganho || 0)); } catch (e) {} }
       out.push({ arquivo: a, t: Math.max(0, +(x.t - nucleo.picoDoSom(a, c)).toFixed(3)) });
     }
     return out;
   }
   $("bTrans").addEventListener("click", () => tarefa("Transições", async () => {
     const c = cfg(), info = await jsxJson("mp_info()");
-    const tipos = ["deslize", "zoomin", "zoomout", "luz", "glitch"].filter((k) => $("t_" + k).checked);
+    const tipos = ["deslize", "zoomin", "zoomout", "luz", "glitch", "flash"].filter((k) => $("t_" + k).checked);
     const d = parseFloat($("t_dur").value) || 0.3, pontos = [];
     if (tipos.length) {
       const cor = parseInt($("t_cor").value, 10), tv = $("t_tri").value;
@@ -1367,24 +1649,17 @@
       for (const [a, b] of blocos) for (const t of [a, b]) if (!naBorda(t) && !pontos.some((p) => Math.abs(p.t - t) < 0.2)) pontos.push({ t: +t.toFixed(3) });
       pontos.sort((p, q) => p.t - q.t).forEach((p, k) => { p.tipo = tipos[k % tipos.length]; p.d = d; });
       log(pontos.length + " entrada(s)/saída(s) do avatar (" + CORES_ROT[cor] + " na " + rc.fonte + "): " + pontos.map((p) => p.t.toFixed(1) + "s " + T_NOMES[p.tipo]).join(" · "));
-      const fx = pontos.filter((p) => p.tipo !== "luz");
+      const fx = pontos.filter((p) => p.tipo !== "luz" && p.tipo !== "flash");
       if (fx.length) {
         const r = await jsxJson("mp_transicoes(" + str(JSON.stringify(fx)) + ")");
         log(r.feitos + " transição(ões) nos clipes", "ok");
         for (const e of r.erros || []) log("  " + e, "aviso");
       }
-      const luz = pontos.filter((p) => p.tipo === "luz");
-      if (luz.length) {
-        log("  preparando os light leaks…");
-        const leaks = nucleo.luzesTransicao(c), tt = await jsxJson("mp_trilhaTopo()");
-        const escala = Math.max(100, Math.round(Math.max(info.largura / 1080, info.altura / 1920) * 100));
-        const lista = luz.map((p, k) => ({ arquivo: leaks[k % leaks.length], t: Math.max(0, +(p.t - 0.4).toFixed(3)), ajuste: { x: 0.5, y: 0.5, escala } }));
-        const r = await jsxJson("mp_colocarVideos(" + str(JSON.stringify(lista)) + ", " + (tt.trilha - 1) + ", \"Transições\")");
-        log(r.colocados + " light leak(s) na V" + r.trilha + (tt.criada ? " (trilha nova)" : ""), "ok");
-        for (const e of r.erros || []) log("  " + e, "aviso");
-      }
+      await sobreposicoesTransicao(pontos, c, info);
       if ($("t_som").checked && pontos.length) {
-        const sons = await sonsNoPico(pontos.map((p) => ({ arquivo: somDaTransicao(p.tipo, c), t: p.t })).filter((x) => x.arquivo), c);
+        const kit = kitAtual(c);
+        const sons = await sonsNoPico(pontos.flatMap((p) => sonsTrans(p.tipo, c, p.t, kit)), c);
+        if (sons.length > pontos.length) await jsxJson("mp_garanteAudio(" + (c.trilha + 2) + ")");
         const r = await jsxJson("mp_inserir(" + str(JSON.stringify(sons)) + ", " + c.trilha + ", \"SFX\", true)");
         log(r.inseridos + " som(ns) de transição na A" + (c.trilha + 1), "ok");
       }
@@ -1407,6 +1682,283 @@
       log(r.inseridos + " clique(s) entre b-rolls (V" + (idx + 1) + ") na A" + (c.trilha + 1), "ok");
     }
   }));
+
+  // ---------- 🔎 Revisor da timeline ----------
+  const RV_CAMPOS = ["rv_ritmo", "rv_gancho", "rv_trans", "rv_ritmoOn", "rv_selos", "rv_prob", "rv_fala", "rv_chaves", "rv_auto", "rv_copia"];
+  (function () { let o = {}; try { o = JSON.parse(localStorage.getItem("meupainel_rev") || "{}"); } catch (e) {}
+    for (const k of RV_CAMPOS) if (o[k] != null) { if ($(k).type === "checkbox") $(k).checked = o[k]; else $(k).value = o[k]; } })();
+  for (const k of RV_CAMPOS) $(k).addEventListener("change", () => { const o = {}; for (const x of RV_CAMPOS) o[x] = $(x).type === "checkbox" ? $(x).checked : $(x).value; try { localStorage.setItem("meupainel_rev", JSON.stringify(o)); } catch (e) {} });
+  const RV_ICONE = { texto: "🔤", enquadre: "🖼️", transicao: "✨", som: "🔊", ritmo: "⏱️", selo: "🏷️", piscando: "⚠️", buraco: "⬛", legenda: "💬" };
+  const RV_COR = { texto: 4, enquadre: 4, transicao: 2, som: 6, ritmo: 3, selo: 7, piscando: 1, buraco: 1, legenda: 5 };   // cores dos marcadores do Premiere
+  const RV_CORCSS = { texto: "#ffe08a", enquadre: "#ffe08a", transicao: "#c8a6ff", som: "#8fb0ff", ritmo: "#ffb36b", selo: "#6fe3e3", piscando: "#ff7d7d", buraco: "#ff7d7d", legenda: "#e6e6e6" };
+  let rev = null, revAss = "";   // { mapa, palavras, sug, resumo }
+  const chaveSug = (x) => x.tipo + "@" + x.t.toFixed(1) + (x.arq ? "@" + norm(x.arq) : "");   // texto/enquadre: o clipe certo (outro no mesmo lugar é outra sugestão)
+  const revFeitos = () => { try { return JSON.parse(localStorage.getItem("meupainel_rev_feitos") || "{}"); } catch (e) { return {}; } };
+  const guardaFeitos = (seq, lista) => { const f = revFeitos(); f[seq] = [...new Set([...(f[seq] || []), ...lista.map(chaveSug)])]; try { localStorage.setItem("meupainel_rev_feitos", JSON.stringify(f)); } catch (e) {} };
+  async function analisaRevisor(palavras) {
+    const mapa = await jsxJson("mp_mapaTimeline()");
+    const chaves = ($("rv_chaves").value + "," + ($("l_destaques") ? $("l_destaques").value : "")).split(",").map((x) => x.trim()).filter(Boolean);
+    const gancho = parseFloat($("rv_gancho").value) || 0;
+    const c = cfg(), dims = {};
+    for (const v of mapa.video) if (v.midia && !v.extra && !dims[v.midia] && fs.existsSync(v.midia)) dims[v.midia] = nucleo.dimensoesVideo(v.midia, c);
+    // nota de "texto na tela" dos b-rolls que já estão na timeline (precisa do índice de IA)
+    let textos = {}, textoForte = 0.022, verdes = {}, verdeForte = 0.03;
+    if ($("rv_prob").checked && c.python && fs.existsSync(c.python)) {
+      try { const rt = await pedir({ cmd: "texto", caminhos: [...new Set(mapa.video.filter((v) => v.midia && !v.extra).map((v) => v.midia))] }); textos = rt.texto || {}; textoForte = rt.forte || textoForte; verdes = rt.verde || {}; verdeForte = rt.verdeForte || verdeForte; } catch (e) {}
+    }
+    const r = nucleo.revisarTimeline(mapa, palavras, { dims, textos, textoForte, verdes, verdeForte, trans: revTransTipos, transCada: revTransCada, maxPlano: parseFloat($("rv_ritmo").value) || 4.5, gancho, maxGancho: 3, chaves,
+      tipos: { transicoes: $("rv_trans").checked, ritmo: $("rv_ritmoOn").checked, selos: $("rv_selos").checked, problemas: $("rv_prob").checked } });
+    const feitos = new Set(revFeitos()[mapa.nome] || []);
+    r.sug = r.sug.filter((x) => !feitos.has(chaveSug(x)));
+    const desmarcadas = new Set(rev ? rev.sug.filter((x) => !x.marcado).map(chaveSug) : []);
+    for (const x of r.sug) if (desmarcadas.has(chaveSug(x))) x.marcado = false;
+    rev = { mapa, palavras, sug: r.sug, resumo: r.resumo };
+    try { revAss = (await jsxJson("mp_assinaturaTimeline()")).ass; } catch (e) {}
+    desenhaRev();
+    return r;
+  }
+  function desenhaRev() {
+    const box = $("rv_lista"); box.innerHTML = "";
+    if (!rev) { $("rv_acoes").style.display = "none"; return; }
+    const r = document.createElement("div"); r.className = "resumo";
+    const cont = {}; for (const x of rev.sug) cont[x.tipo] = (cont[x.tipo] || 0) + 1;
+    r.textContent = rev.resumo.planos + " plano(s) · média " + (rev.resumo.media || 0).toFixed(1) + " s por plano" + (rev.resumo.criativos > 1 ? " · " + rev.resumo.criativos + " criativos" : "") +
+      " · " + (rev.sug.length ? rev.sug.length + " sugestão(ões): " + Object.keys(cont).map((k) => RV_ICONE[k] + " " + cont[k]).join("  ") : "nada a sugerir 🎉");
+    box.appendChild(r);
+    rev.sug.forEach((x) => {
+      const d = document.createElement("label"); d.className = "check take"; d.title = x.detalhe;
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcado;
+      cb.addEventListener("change", () => { x.marcado = cb.checked; });
+      const sp = document.createElement("span");
+      const b = document.createElement("b"); b.textContent = fmt(x.t) + "  " + RV_ICONE[x.tipo] + " " + x.titulo; b.style.color = RV_CORCSS[x.tipo];
+      const sm = document.createElement("small"); sm.className = "fraco"; sm.style.display = "block"; sm.textContent = x.detalhe;
+      sp.appendChild(b); sp.appendChild(sm);
+      sp.addEventListener("click", (e) => { e.preventDefault(); jsx("mp_irPara(" + x.t + ")"); });
+      d.appendChild(cb); d.appendChild(sp); box.appendChild(d);
+    });
+    $("rv_acoes").style.display = rev.sug.length ? "block" : "none";
+  }
+  const fazRevisar = async (opc = {}) => {
+    let palavras = [];
+    if ($("rv_fala").checked) {
+      try { palavras = (await falaDaSequencia(cfg())).palavras || []; }
+      catch (e) { log("Sem a fala (" + e.message + "). Sigo só com a timeline: selos ficam de fora.", "aviso"); }
+    }
+    const r = await analisaRevisor(palavras);
+    log("Timeline lida: " + r.resumo.planos + " plano(s), " + r.sug.length + " sugestão(ões). Clique numa linha pra ir até o ponto; desmarque o que não quiser e clique em 📍 Marcar na timeline.", "ok");
+  };
+  $("bRevisar").addEventListener("click", () => tarefa("Revisor da timeline", () => fazRevisar()));
+  $("bRevMarcar").addEventListener("click", () => tarefa("Marcar sugestões", async () => {
+    if (!rev) throw new Error("Clique em Analisar a timeline primeiro.");
+    const l = rev.sug.filter((x) => x.marcado).map((x) => ({ t: x.t, dur: x.dur || 0, nome: x.titulo, coment: x.detalhe, cor: RV_COR[x.tipo] }));
+    if (!l.length) throw new Error("Nenhuma sugestão marcada.");
+    const r = await jsxJson("mp_marcarRevisor(" + str(JSON.stringify(l)) + ")");
+    log(r.feitos + " marcador(es) na timeline" + (r.tirados ? " (troquei os " + r.tirados + " antigos do Revisor)" : "") + ". Roxo = transição, laranja = ritmo, ciano = selo, azul = som, vermelho = problema.", "ok");
+    for (const e of r.erros || []) log("  " + e, "aviso");
+    try { revAss = (await jsxJson("mp_assinaturaTimeline()")).ass; } catch (e) {}
+  }));
+  $("bRevLimpar").addEventListener("click", () => tarefa("Tirar marcadores do Revisor", async () => {
+    const r = await jsxJson("mp_limparRevisor()");
+    log(r.tirados + " marcador(es) do Revisor tirado(s). Os seus marcadores continuam lá.", "ok");
+  }));
+
+  // b-roll pela fala de cada janela {ini, d}: busca no índice, pula o que já está em "usados" (nome do arquivo), entra preenchendo a tela
+  async function brollsPara(janelas, usados, c, info) {
+    const lista = [], ideias = nucleo.lerIdeias(c.ideias);
+    if (!srv) log("Carregando a IA de busca (uns segundos)…");
+    for (const [k, j] of janelas.entries()) {
+      const texto = (rev ? rev.palavras : []).filter((p) => p.t >= j.ini - 0.2 && p.t < j.ini + j.d).map((p) => p.bruto || p.palavra).join(" ");
+      const ideia = nucleo.ideiaPara(texto, ideias, k), q = ideia ? ideia.q : nucleo.consultaDe(texto || "pessoa");
+      const ops = await opcoesPara({ q, dur: j.d, pasta: ideia ? ideia.pasta : "" }, new Set(), 40);
+      const op = ops.find((o) => !usados.has(norm(o.caminho)));
+      if (!op) { log("  " + fmt(j.ini) + ": nada no índice para \"" + q + "\"", "aviso"); continue; }
+      usados.add(norm(op.caminho));
+      lista.push({ arquivo: op.caminho, t: +j.ini.toFixed(3), dur: +j.d.toFixed(3), ini: iniDo(op, j.d), escala: nucleo.escalaCobre(nucleo.dimensoesVideo(op.caminho, c), info.largura, info.altura) });
+      log("  " + fmt(j.ini) + " \"" + q + "\" → " + path.basename(op.caminho));
+    }
+    return lista;
+  }
+
+  let revTransTipos = null;   // tipos de transição que o Revisor reveza (o 🪄 Montar edição escolhe pelo estilo)
+  // ---------- 🎥 câmera no rosto ----------
+  (function () { try { const s = JSON.parse(localStorage.getItem("meupainel_cam") || "{}"); if (s.modo) $("cm_modo").value = s.modo; if (s.forca) $("cm_forca").value = s.forca; } catch (e) {} })();
+  for (const k of ["cm_modo", "cm_forca"]) $(k).addEventListener("change", () => { try { localStorage.setItem("meupainel_cam", JSON.stringify({ modo: $("cm_modo").value, forca: $("cm_forca").value })); } catch (e) {} });
+  // acha o rosto no vídeo inteiro (uma vez por arquivo; fica guardado)
+  function rostoDe(midia, c) {
+    const py = path.join(c.estilos || "", ".venv", "Scripts", "python.exe"), sc = path.join(c.estilos || "", "rosto.py");
+    if (!fs.existsSync(py) || !fs.existsSync(sc)) return Promise.reject(new Error("Não achei as IAs de estilo em: " + c.estilos + " (⚙️ Ajustes)."));
+    const st = fs.statSync(midia), chave = require("crypto").createHash("md5").update(midia + "|" + st.size + "|" + st.mtimeMs).digest("hex").slice(0, 16);
+    const out = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "rostos", chave + ".json");
+    return new Promise((ok, falha) => {
+      const p = cpr.spawn(py, ["-u", sc, midia, out], { cwd: c.estilos, windowsHide: true, env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8", GLOG_minloglevel: "2", TF_CPP_MIN_LOG_LEVEL: "3" }) });
+      let err = "";
+      p.stderr.on("data", (d) => { err = (err + d.toString("utf8")).slice(-1500); });
+      p.on("exit", (code) => {
+        if (code !== 0) return falha(new Error("Câmera no rosto: a IA falhou em " + path.basename(midia) + ": " + (err.trim().split(/\r?\n/).pop() || code)));
+        try { ok(JSON.parse(fs.readFileSync(out, "utf8"))); } catch (e) { falha(e); }
+      });
+    });
+  }
+  const fazCamera = async (opc = {}) => {
+    const c = cfg(), alvo = await jsxJson("mp_clipesCamera(" + (opc.soV1 ? "true" : "") + ")");
+    if (!alvo.clipes.length) throw new Error("Nenhum clipe de vídeo selecionado (e a V1 está vazia).");
+    log((alvo.selecao ? alvo.clipes.length + " clipe(s) selecionado(s)" : "Nada selecionado: uso os " + alvo.clipes.length + " clipe(s) da V1") + ". Achando o rosto…");
+    const porMidia = {}, lista = [];
+    for (const cl of alvo.clipes) {
+      if (!cl.midia || !fs.existsSync(cl.midia) || /\.(png|jpe?g|webp|psd|gif)$/i.test(cl.midia)) continue;
+      if (!porMidia[cl.midia]) { log("  " + path.basename(cl.midia) + "…"); porMidia[cl.midia] = await rostoDe(cl.midia, c); }
+      lista.push(cl);
+    }
+    // clipes em ordem na timeline: o punch alterna aberto/fechado na sequência em que aparecem
+    lista.sort((a, b) => a.ini - b.ini);
+    const envio = [], semRosto = [];
+    let consertados = 0;
+    lista.forEach((cl, k) => {
+      const ro = porMidia[cl.midia], cobre = Math.max(alvo.largura / ro.W, alvo.altura / ro.H) * 100;
+      // Movimento animado (versão antiga da câmera) ou sem cobrir a tela: deixa ele parado, centrado, cobrindo
+      let movEscala = null, mov = cl.mov;
+      if (!mov || mov.chaves || mov.s == null || mov.s < cobre - 0.5) { movEscala = +Math.max(cobre, mov && mov.s && !mov.chaves ? mov.s : 0).toFixed(1); mov = { s: movEscala, x: 0.5, y: 0.5 }; consertados++; }
+      const r = nucleo.caminhoCamera(ro, Object.assign({}, cl, { mov }), { W: alvo.largura, H: alvo.altura, fps: alvo.fps }, { modo: $("cm_modo").value, forca: $("cm_forca").value, ordem: k });
+      if (!r) semRosto.push(fmt(cl.ini)); else envio.push({ tr: cl.tr, ini: cl.ini, chaves: r.chaves, movEscala });
+    });
+    if (consertados) log("  " + consertados + " clipe(s) com o Movimento animado ou sem cobrir a tela: deixei o Movimento parado, cobrindo o quadro.", "aviso");
+    if (!envio.length) throw new Error("Não achei rosto nesses clipes.");
+    const r = await jsxJson("mp_cameraRosto(" + str(JSON.stringify(envio)) + ")");
+    log(r.feitos + " clipe(s) com câmera no rosto (" + r.chaves + " quadros-chave no efeito Transformar; o Movimento ficou livre pra você). Ctrl+Z desfaz.", "ok");
+    if (semRosto.length) log("  Sem rosto visível (ficaram como estavam): " + semRosto.join(", "), "aviso");
+    for (const e of r.erros || []) log("  " + e, "aviso");
+  };
+  $("bCamera").addEventListener("click", () => tarefa("Câmera no rosto", () => fazCamera()));
+  $("bCameraTirar").addEventListener("click", () => tarefa("Tirar câmera no rosto", async () => {
+    const alvo = await jsxJson("mp_clipesCamera()");
+    const r = await jsxJson("mp_cameraRosto(" + str(JSON.stringify(alvo.clipes.map((cl) => ({ tr: cl.tr, ini: cl.ini, tirar: true })))) + ")");
+    log("Câmera tirada de " + r.feitos + " clipe(s).", "ok");
+  }));
+
+  // ---------- ✅ aplicar o que foi aprovado ----------
+  const fazRevAplicar = async (opc = {}) => {
+    if (!rev) throw new Error("Clique em Analisar a timeline primeiro.");
+    const c = cfg(), info = await jsxJson("mp_info()");
+    if (info.nome !== rev.mapa.nome) throw new Error("A sequência aberta mudou (" + info.nome + "). Analise de novo.");
+    const sel = rev.sug.filter((x) => x.marcado), de = (t) => sel.filter((x) => x.tipo === t), feitos = [];
+    if (!sel.length) throw new Error("Nenhuma sugestão marcada.");
+    if ($("rv_copia").checked) { const cp = await jsxJson("mp_copiaSeguranca()"); log("Cópia de segurança: \"" + cp.nome + "\" (no painel Projeto).", "ok"); }
+    const sfx = [];   // {arquivo, t} — todos os sons entram juntos no fim
+    // 0) enquadramento: escala que preenche o quadro
+    const enq = de("enquadre");
+    if (enq.length) {
+      const r = await jsxJson("mp_escalaClipes(" + str(JSON.stringify(enq.map((x) => ({ tr: x.tr, ini: x.ini, escala: x.escala })))) + ")");
+      log(r.feitos + " clipe(s) reenquadrado(s) pra preencher a tela", "ok");
+      for (const e of r.erros || []) log("  " + e, "aviso");
+      feitos.push(...enq);
+    }
+    // 1) telas pretas → b-roll do índice, em pedaços de até 4 s; b-roll com texto na tela → troca por outro (mesmo lugar e trilha)
+    const telas = sel.filter((x) => x.tipo === "buraco" && x.tela), comTexto = de("texto");
+    if (comTexto.length && (!c.python || !c.indice || !fs.existsSync(c.python))) log("B-roll com texto: " + IA_AUSENTE, "aviso");
+    else if (comTexto.length) {
+      await atualizaUsadosSeq();
+      const r0 = await jsxJson("mp_tirarClipes(" + str(JSON.stringify(comTexto.map((x) => ({ tr: x.tr, ini: x.ini })))) + ")");
+      for (const e of r0.erros || []) log("  " + e, "aviso");
+      const fps = info.fps || 30, qa = (v) => Math.round(v * fps) / fps;
+      const porTrilha = {};
+      for (const x of comTexto) (porTrilha[x.tr] = porTrilha[x.tr] || []).push({ ini: qa(x.ini), d: qa(x.fim) - qa(x.ini) });
+      const usadosT = new Set([...usadosSeq, ...rev.mapa.video.filter((v) => v.midia).map((v) => norm(v.midia))]);
+      for (const [tri, jan] of Object.entries(porTrilha)) {
+        const lista = await brollsPara(jan, usadosT, c, info);
+        if (!lista.length) continue;
+        const r = await jsxJson("mp_colocarBrolls(" + str(JSON.stringify(lista)) + ", " + tri + ")");
+        log(r.colocados + " b-roll(s) com texto trocado(s) por outro sem texto (V" + r.trilha + ")", "ok");
+        for (const e of r.erros || []) log("  " + e, "aviso");
+        registraUso(lista.map((x) => x.arquivo));
+      }
+      feitos.push(...comTexto);
+    }
+    if (telas.length) {
+      if (!c.python || !c.indice || !fs.existsSync(c.python)) log("Telas pretas: " + IA_AUSENTE, "aviso");
+      else {
+        if (!srv) log("Carregando a IA de busca (uns segundos)…");
+        await atualizaUsadosSeq();
+        // o que já está na sequência (caminho normalizado) não entra de novo
+        const usados = new Set([...usadosSeq, ...rev.mapa.video.filter((v) => v.midia).map((v) => norm(v.midia))]), jan = [];
+        for (const x of telas) {
+          // pedaços em quadros inteiros (sem sobrar 1 quadro preto entre um e outro)
+          const fps = info.fps || 30, qa = (v) => Math.round(v * fps) / fps, n = Math.max(1, Math.ceil(x.dur / 4));
+          const bordas = Array.from({ length: n + 1 }, (_, k) => qa(x.t + (x.dur * k) / n));
+          for (let k = 0; k < n; k++) jan.push({ ini: bordas[k], d: +(bordas[k + 1] - bordas[k]).toFixed(4) });
+        }
+        const lista = await brollsPara(jan, usados, c, info);
+        if (lista.length) {
+          const tri = parseInt($("r_trilha").value, 10);
+          const r = await jsxJson("mp_colocarBrolls(" + str(JSON.stringify(lista)) + ", " + tri + ")");
+          log(r.colocados + " b-roll(s) nas telas pretas (V" + r.trilha + ")" + (r.pulados ? ", " + r.pulados + " pulado(s)" : ""), "ok");
+          for (const e of r.erros || []) log("  " + e, "aviso");
+          registraUso(lista.map((x) => x.arquivo)); feitos.push(...telas);
+        }
+      }
+    }
+    // 2) planos parados → punch-in que segura até o próximo ponto (alterna fecha/abre dentro do mesmo plano)
+    const ritmo = de("ritmo").sort((a, b) => a.t - b.t);
+    if (ritmo.length) {
+      const pontos = [], porSeg = {};
+      for (const x of ritmo) (porSeg[x.seg] = porSeg[x.seg] || []).push(x);
+      for (const l of Object.values(porSeg)) l.forEach((x, k) => { if (k % 2 === 0) pontos.push({ t: x.t, ate: l[k + 1] ? l[k + 1].t : x.ate, m: x.avatar ? 1.12 : 1.1 }); });
+      const r = await jsxJson("mp_zoomPontos(" + str(JSON.stringify(pontos)) + ")");
+      log(r.feitos + " punch-in(s) nos planos parados (Transformar, sem mexer nas chaves que já existiam)", "ok");
+      for (const e of r.erros || []) log("  " + e, "aviso");
+      feitos.push(...ritmo);
+    }
+    // 3) transições (efeito nos dois lados do corte) + whoosh no pico
+    const trans = de("transicao");
+    if (trans.length) {
+      const fx = trans.filter((x) => x.trans !== "luz" && x.trans !== "flash").map((x) => ({ t: x.t, tipo: x.trans, d: revTransDur }));
+      if (fx.length) { const r = await jsxJson("mp_transicoes(" + str(JSON.stringify(fx)) + ")"); log(r.feitos + " transição(ões) nos clipes", "ok"); for (const e of r.erros || []) log("  " + e, "aviso"); }
+      await sobreposicoesTransicao(trans, c, info);
+      const kit = kitAtual(c);
+      for (const x of trans) sfx.push(...sonsTrans(x.trans, c, x.t, kit));
+      feitos.push(...trans);
+    }
+    for (const x of de("som")) { const l = sonsTrans("deslize", c, x.t); if (l.length) { sfx.push(...l); feitos.push(x); } }
+    // 4) selos: renderiza tudo de uma vez e põe numa trilha nova no topo, com ding (número) ou pop (palavra)
+    const selos = de("selo");
+    if (selos.length) {
+      if (!c.hyperframes || !fs.existsSync(c.hyperframes)) log("Selos: não achei o HyperFrames (" + c.hyperframes + ").", "aviso");
+      else {
+        const pasta = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "selos"); fs.mkdirSync(pasta, { recursive: true });
+        const t0 = Date.now();
+        // com legenda na tela, o selo sobe (não briga com ela)
+        const temLeg = rev.mapa.video.some((v) => /legenda/i.test((v.nome || "") + " " + (v.midia || "")));
+        const pecas = await nucleo.renderizarSelos({ selos, largura: info.largura, altura: info.altura, fps: info.fps, pasta, cfg: c, log, topo: temLeg ? 27 : 66 });
+        log("  render dos selos pronto em " + Math.round((Date.now() - t0) / 1000) + " s", "ok");
+        const tt = await jsxJson("mp_trilhaTopo()");
+        const r = await jsxJson("mp_colocarVideos(" + str(JSON.stringify(pecas)) + ", " + (tt.trilha - 1) + ", \"Selos\")");
+        log(r.colocados + " selo(s) na V" + r.trilha + (tt.criada ? " (trilha nova)" : ""), "ok");
+        for (const e of r.erros || []) log("  " + e, "aviso");
+        for (const x of selos) { const a = path.join(c.pastaSfx || "", x.num ? "ding.wav" : "pop.wav"); if (fs.existsSync(a)) sfx.push({ arquivo: a, t: x.t + 0.05 }); }
+        feitos.push(...selos);
+      }
+    }
+    // 5) sons (whoosh no pico do corte, ding/pop no selo)
+    if (sfx.length) {
+      const pico = await sonsNoPico(sfx.filter((x) => x.pico), c), resto = await prepLista(sfx.filter((x) => !x.pico).map(({ arquivo, t }) => ({ arquivo, t })), c);
+      if (sfx.some((x) => x.camada > 0)) await jsxJson("mp_garanteAudio(" + (c.trilha + 2) + ")");   // reforço (impacto) numa trilha embaixo
+      const r = await jsxJson("mp_inserir(" + str(JSON.stringify([...pico, ...resto])) + ", " + c.trilha + ", \"SFX\", true)");
+      log(r.inseridos + " som(ns) na A" + (c.trilha + 1) + " (whoosh nas transições, ding/pop nos selos)", "ok");
+    }
+    const manuais = sel.filter((x) => x.tipo === "piscando" || x.tipo === "legenda" || (x.tipo === "buraco" && !x.tela));
+    if (manuais.length) log(manuais.length + " sugestão(ões) ficam com você (cortes piscando, buracos de quadros, legenda): são ajustes de corte que o painel não faz sozinho.", "aviso");
+    guardaFeitos(rev.mapa.nome, feitos);
+    try { await jsxJson("mp_limparRevisor()"); } catch (e) {}
+    await analisaRevisor(rev.palavras);
+    log("Pronto: " + feitos.length + " sugestão(ões) aplicadas. Ctrl+Z desfaz passo a passo" + ($("rv_copia").checked ? ", e a cópia de segurança está no painel Projeto" : "") + ".", "ok");
+  };
+  $("bRevAplicar").addEventListener("click", () => tarefa("Aplicar sugestões do Revisor", () => fazRevAplicar()));
+  // "tempo real": a cada 5 s compara a impressão digital da timeline e reanalisa se mudou (sem transcrever de novo)
+  setInterval(async () => {
+    if (!$("rv_auto").checked || !rev || ocupado || !$("aba-rev").classList.contains("on")) return;
+    let a = ""; try { a = (await jsxJson("mp_assinaturaTimeline()")).ass; } catch (e) { return; }
+    if (!a || a === revAss) return;
+    try { const r = await analisaRevisor(rev.palavras); log("🔎 Timeline mudou: " + r.sug.length + " sugestão(ões) agora.", "fraco"); } catch (e) {}
+  }, 5000);
 
   // ---------- 🎨 pintar a seleção (cor que o painel consegue ler) ----------
   $("bPintarSel").addEventListener("click", () => tarefa("Pintar a seleção", async () => {

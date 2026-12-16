@@ -59,6 +59,15 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
   - A galeria tem miniaturas grandes e prévia arrastando o mouse.
   - **A busca aprende com as suas escolhas:** os vídeos que você escolheu para buscas parecidas sobem, com o selo ✨.
   - Também tem etiquetas 🏷, ⭐ favorito, 🚫 não mostrar, o selo "já usado neste bloco" e o histórico de uso dos seus projetos antigos.
+- **Filtros da escolha automática de b-roll** (cada um é uma caixinha):
+  - **texto na imagem e fundo verde:** lê 5 quadros de cada vídeo com o OCR do próprio Windows e troca os que têm legenda de TikTok, título ou chroma key;
+  - **não repetir entre variações:** olha as outras sequências do projeto (H1, H2, corpo…) e não repete os b-rolls delas;
+  - **sem frasco ou embalagem em destaque:** para criativos em que o produto não aparece;
+  - **só homens idosos:** descarta clipes com mulher, jovem, criança ou casal, pela imagem e pelo nome do arquivo. Não mexe no avatar;
+  - **pastas ignoradas:** nomes de pasta que a busca pula, como referências e memes (em ⚙️ Ajustes).
+- **🪄 Montar com plano:** corta, nivela, põe a trilha e escolhe os b-rolls; depois para e mostra o plano (régua do tempo, miniaturas, transições, selos e destaques) para você trocar o que quiser antes de colocar o resto.
+  - B-roll que começa ou termina a menos de 0,5 s de um corte é esticado até o corte, sem piscadas.
+  - Não entra flash entre dois pedaços do mesmo avatar.
 - **🔍 Punch-in:** zoom de 110 a 115% nas ênfases e nas mudanças de frase, seco ou gradual, pelo efeito Transformar.
 - **✨ Transições de contexto:** entram nas entradas e saídas de um clipe de certa cor (por exemplo, o avatar).
   - Os tipos se revezam: deslize com desfoque direcional, zoom in, zoom out, glitch e light leak gerado pelo próprio painel.

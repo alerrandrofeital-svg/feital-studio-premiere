@@ -140,12 +140,30 @@
     (function () { let t = "vitral"; try { t = localStorage.getItem("meupainel_tema") || "vitral"; } catch (e) {}
       document.documentElement.setAttribute("data-tema", t); if (t === "classico") document.getElementById("cssVidro").disabled = true; })();
   </script>
+<style>#mx_planoBox .quadro{width:54px;height:72px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;background:#222}#mx_planoBox .quadro img,#mx_planoBox .quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#mx_planoBox .quadro .barra{display:none}</style>
 </head>
 <body>
   <nav class="abas">
-    <button data-aba="cor">✂️ Corte</button><button data-aba="leg">💬 Legendas</button><button data-aba="vid">🎬 Vídeos</button><button data-aba="som">🔊 Sons</button><button data-aba="exp">📦 Exportar</button><button data-aba="cfg">⚙️ Ajustes</button>
+    <button data-aba="cor">✂️ Corte</button><button data-aba="leg">💬 Legendas</button><button data-aba="vid">🎬 Vídeos</button><button data-aba="som">🔊 Sons</button><button data-aba="exp">📦 Exportar</button><button data-aba="rev">🔎 Revisor</button><button data-aba="cfg">⚙️ Ajustes</button>
   </nav>
   <section class="aba" id="aba-cor">
+    <details open>
+      <summary>🪄 Montar edição (um botão)</summary>
+      <small class="desc">Com a narração ou o avatar bruto na V1/A1 (e o roteiro, se tiver): corta, nivela, põe trilha, legenda, b-roll, câmera no rosto e passa o Revisor (transições, selos, telas pretas), tudo no estilo escolhido. No fim fica a lista do que sobrou pro seu pente fino. A original não é mexida: o corte cria a cópia "(cortada)".</small>
+      <select id="mx_estilo" style="margin-top:6px" title="Estilo tirado das referências"></select>
+      <small id="mx_desc" class="desc"></small>
+      <div class="cores" style="margin-top:4px;gap:10px">
+        <label class="check"><input type="checkbox" id="mx_corte" checked /> cortar pausas</label>
+        <label class="check"><input type="checkbox" id="mx_leg" checked /> legenda</label>
+        <label class="check"><input type="checkbox" id="mx_broll" checked /> b-roll</label>
+        <label class="check"><input type="checkbox" id="mx_cam" checked /> câmera no rosto</label>
+        <label class="check"><input type="checkbox" id="mx_rev" checked /> Revisor</label>
+      </div>
+      <label class="check" title="Corta, nivela, põe a trilha e escolhe os b-rolls; aí para e mostra o plano (b-rolls, cenas, transições, selos, destaques) pra você conferir antes de colocar o resto"><input type="checkbox" id="mx_plano" checked /> mostrar o plano antes de colocar</label>
+      <label class="check" title="Para vídeos de próstata / saúde masculina: a escolha de b-roll descarta clipes com mulher, jovem ou criança em cena. Não mexe no avatar (ele vem da sua timeline). Comida, objetos, 3D e paisagens continuam valendo."><input type="checkbox" id="mx_homens" /> b-roll só homens idosos (sem mulher nem jovem)</label>
+      <button id="bMontar" style="margin-top:8px">🪄 Montar edição<small>Leva alguns minutos (legenda e selos são renderizados). Use as opções de cada aba pra ajustar o resto (música, trilhas, destaques)</small></button>
+      <div id="mx_planoBox" style="display:none;margin-top:8px;padding:8px;border:1px solid rgba(140,81,255,.5);border-radius:8px"></div>
+    </details>
     <details id="caixaPrimeiro" open>
       <summary>⚡ Primeiro corte (tudo de uma vez)</summary>
       <small class="desc">Com a narração na V1 (ou A1): corta as pausas, coloca SFX, trilha e legenda e prepara os b-rolls. Cada etapa usa as opções da sua aba. Vários criativos na mesma sequência? Deixe um espaço vazio entre eles: cada um é cortado no seu lugar e ganha a sua música.</small>
@@ -209,6 +227,11 @@
       <div class="linha" style="margin-top:8px"><button id="lp_padrao">↺ Voltar ao padrão do estilo</button></div>
       <small class="desc">A prévia do estilo escolhido mostra o ajuste na hora. Cada estilo guarda o seu ajuste.</small>
     </details>
+    <label class="check" style="margin-top:8px" title="Lê a timeline: onde o avatar (V1) aparece a legenda fica simples, pra prestar atenção nele; onde entra b-roll ela usa o estilo escolhido acima, mais expansivo"><input type="checkbox" id="l_cena" checked /> legenda muda com a cena</label>
+    <label class="check" style="margin-left:22px" title="Escolhe frases curtas e fortes (número, pergunta, exclamação) no b-roll e mostra em Editorial grande e centralizado, com o vídeo escurecido atrás. O editorial sempre leva o escurecido."><input type="checkbox" id="l_dest" checked /> trechos de destaque em editorial (fundo escurecido)</label>
+    <label class="check" style="margin-left:22px" title="Uma palavra forte por frase (número ou a palavra mais importante) fica na cor de destaque"><input type="checkbox" id="l_auto" checked /> destacar a palavra-chave de cada frase</label>
+    <div class="linha" style="margin:4px 0 0 22px;align-items:center"><span class="fraco" style="flex:none">no avatar:</span><select id="l_estiloAv" title="Estilo simples usado enquanto o avatar (V1) está na tela"></select></div>
+    <small class="desc" style="margin-left:22px">No b-roll vale o estilo dos cartões acima.</small>
     <label for="l_destaques">Palavras em destaque (separadas por vírgula)</label><input id="l_destaques" placeholder="impressora, resina, Feital" />
     <label for="l_trilha">Trilha de vídeo</label>
     <select id="l_trilha"><option value="-2">próxima trilha vazia (cria uma se precisar)</option><option value="-1">a do topo (precisa estar vazia)</option><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option><option value="5">V6</option><option value="6">V7</option><option value="7">V8</option></select>
@@ -248,6 +271,9 @@
       <select id="r_tam" title="Tamanho de cada trecho"><option value="curto">trechos curtos (2–3,5 s)</option><option value="medio">médios (2–4,5 s)</option><option value="longo">longos (3–6 s)</option></select>
     </div>
     <label class="check"><input type="checkbox" id="r_whoosh" checked /> whoosh na entrada de cada b-roll (na trilha dos SFX)</label>
+    <label class="check" title="Tira da busca os vídeos com legenda de TikTok, título ou chamada escrita na imagem (vale também pra busca manual e pro Revisor)"><input type="checkbox" id="r_semtexto" checked /> evitar vídeos com texto na tela ou fundo verde (legenda de TikTok, títulos, chroma key)</label>
+    <label class="check" title="Olha as outras sequências deste projeto (as variações do bloco: H1, H2, corpo...) e não repete os b-rolls que já estão nelas. Rodadas anteriores do mesmo vídeo ('(cortada N)') não contam."><input type="checkbox" id="r_variar" checked /> não repetir b-roll das outras sequências do projeto (variações do bloco)</label>
+    <label class="check" title="Tira da escolha os clipes com frasco de suplemento, caixa de remédio ou embalagem em destaque (regra: produto não aparece). Frasco pequeno no canto pode passar: confira no pente fino."><input type="checkbox" id="r_semproduto" checked /> evitar frasco / embalagem em destaque (produto não aparece)</label>
     <label class="check"><input type="checkbox" id="r_cor_on" /> só pôr b-roll onde o rótulo da fala for:</label>
     <div class="linha" style="margin:4px 0 0 22px">
       <select id="r_cor_modo" title="Só nos trechos dessa cor, ou em todos menos ela"><option value="so">só nesta cor</option><option value="fora">fora desta cor</option></select>
@@ -297,13 +323,14 @@
         <select id="t_dur" title="Velocidade" style="flex:0 0 96px"><option value="0.2">rápida</option><option value="0.3" selected>média</option><option value="0.45">lenta</option></select>
       </div>
       <div class="cores" style="margin-top:6px;gap:10px">
-        <label class="check"><input type="checkbox" id="t_deslize" checked /> deslize</label>
-        <label class="check"><input type="checkbox" id="t_zoomin" checked /> zoom in</label>
-        <label class="check"><input type="checkbox" id="t_zoomout" checked /> zoom out</label>
-        <label class="check"><input type="checkbox" id="t_luz" checked /> light leak</label>
-        <label class="check"><input type="checkbox" id="t_glitch" checked /> glitch</label>
+        <label class="check"><input type="checkbox" id="t_deslize" /> deslize</label>
+        <label class="check"><input type="checkbox" id="t_zoomin" /> zoom in</label>
+        <label class="check"><input type="checkbox" id="t_zoomout" /> zoom out</label>
+        <label class="check"><input type="checkbox" id="t_luz" /> light leak</label>
+        <label class="check"><input type="checkbox" id="t_glitch" /> glitch</label>
+        <label class="check"><input type="checkbox" id="t_flash" checked /> flash</label>
       </div>
-      <label class="check" style="margin-top:6px"><input type="checkbox" id="t_som" checked /> som de transição (Mr. Horse) no corte</label>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="t_som" checked /> som de transição no corte (sorteado da biblioteca, sem repetir)</label>
       <label class="check" style="margin-top:6px"><input type="checkbox" id="t_click" checked /> 🖱️ clique de mouse entre um b-roll e outro</label>
       <div class="linha" style="margin-top:4px">
         <select id="t_click_tri" title="Trilha dos b-rolls" style="flex:0 0 64px"><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option></select>
@@ -397,6 +424,44 @@
       </div>
     </details>
   </section>
+  <section class="aba" id="aba-rev">
+    <details open>
+      <summary>🔎 Revisor da timeline</summary>
+      <small class="desc">Olha a sequência inteira (o que aparece na tela, as trilhas, os sons e a fala) e sugere a pós-produção: transições, punch-in onde o plano ficou parado, selos nos números, cortes piscando e buracos. Primeiro nada é mexido: você revisa a lista, pode marcar tudo na timeline com marcadores coloridos e aplica só o que aprovar.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="rv_ritmo" title="Plano maior que isso ganha sugestão de corte, punch-in ou b-roll"><option value="3.5">ritmo rápido (corte a cada 3,5 s)</option><option value="4.5" selected>ritmo normal (4,5 s)</option><option value="6">ritmo calmo (6 s)</option></select>
+        <select id="rv_gancho" title="Os primeiros segundos de cada criativo pedem cortes mais rápidos"><option value="0">sem gancho</option><option value="5" selected>gancho de 5 s (corte a cada 3 s)</option><option value="8">gancho de 8 s (corte a cada 3 s)</option></select>
+      </div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="rv_trans" checked /> transições na troca avatar ↔ b-roll</label>
+      <label class="check"><input type="checkbox" id="rv_ritmoOn" checked /> planos parados demais</label>
+      <label class="check"><input type="checkbox" id="rv_selos" checked /> selos em números e palavras-chave (precisa da fala)</label>
+      <label class="check"><input type="checkbox" id="rv_prob" checked /> problemas: cortes piscando, buracos, enquadramento, b-roll com texto ou fundo verde, sem legenda</label>
+      <label class="check"><input type="checkbox" id="rv_fala" checked /> usar a fala (transcreve ou reaproveita a última transcrição)</label>
+      <label for="rv_chaves">Palavras-chave pros selos (separe por vírgula)</label>
+      <input id="rv_chaves" placeholder="grátis, garantia, segredo, nunca" />
+      <button id="bRevisar" style="margin-top:8px">▶ Analisar a timeline<small>Lê a sequência aberta e monta a lista de sugestões</small></button>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="rv_auto" /> reanalisar sozinho quando a timeline mudar (a cada 5 s, sem transcrever de novo)</label>
+      <div id="rv_lista" class="auto"></div>
+      <div id="rv_acoes" style="display:none">
+        <button id="bRevAplicar">✅ Aplicar os marcados<small>Transições + whoosh, punch-in, selos com som e b-roll do índice nas telas pretas</small></button>
+        <label class="check" style="margin-top:4px"><input type="checkbox" id="rv_copia" checked /> guardar uma cópia da sequência antes ("… (antes do Revisor)")</label>
+        <div class="linha" style="margin-top:6px"><button id="bRevMarcar">📍 Marcar na timeline</button><button id="bRevLimpar">🧹 Tirar marcadores</button></div>
+      </div>
+    </details>
+    <details open>
+      <summary>🎥 Câmera no rosto</summary>
+      <small class="desc">Uma IA acha o rosto quadro a quadro e anima um efeito Transformar pra câmera acompanhar a pessoa (o Movimento fica livre pra você ajustar). Selecione os clipes do avatar na timeline (sem seleção: todos os clipes da V1).</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="cm_modo" title="Como a câmera se mexe">
+          <option value="segue" selected>Segue o rosto + aproxima devagar (Podcast cinema)</option>
+          <option value="punch">Punch alternado: aberto / fechado a cada corte (Punch rápido)</option>
+          <option value="centro">Só acompanha o rosto, sem zoom</option>
+        </select>
+        <select id="cm_forca" title="Quanto a câmera aproxima / quão fechado fica o punch"><option value="suave">suave</option><option value="medio" selected>médio</option><option value="forte">forte</option></select>
+      </div>
+      <div class="linha" style="margin-top:6px"><button id="bCamera">🎥 Aplicar câmera no rosto</button><button id="bCameraTirar" title="Tira os quadros-chave de Posição e Escala dos clipes (volta ao enquadramento parado)">↺ Tirar</button></div>
+    </details>
+  </section>
   <section class="aba" id="aba-cfg">
   <button id="bTeste">🔧 Testar conexão<small>Confere Node, FFmpeg, whisper e a sequência</small></button>
     <button id="bEsquecer">🗑️ Transcrever de novo<small>Apaga as transcrições guardadas (use se trocou o áudio mas manteve os mesmos clipes)</small></button>
@@ -411,6 +476,8 @@
     <label>Vídeos e imagens</label>
     <div id="pastasVid" class="pastas"></div>
     <button id="addPastaVid" class="mini">➕ adicionar pasta</button>
+    <label style="margin-top:8px" title="Pastas com esse nome (em qualquer lugar dentro das pastas acima) não aparecem na busca de b-roll. Ex.: referencias, memes, Milady Projetos">Ignorar na busca (nome de pasta, um por linha)</label>
+    <textarea id="pastasIgnorar" rows="3" placeholder="referencias&#10;memes"></textarea>
     <div id="blocoPastasAud">
       <label style="margin-top:8px">Músicas e efeitos sonoros</label>
       <div id="pastasAud" class="pastas"></div>
@@ -435,6 +502,7 @@
     <label for="c_python">Python do índice de assets</label><input id="c_python" />
     <label for="c_indice">Pasta do índice de assets</label><input id="c_indice" />
     <label for="c_ideias">Dicionário de ideias do b-roll automático (.txt)</label><input id="c_ideias" />
+    <label for="c_estilos">Pasta das IAs de estilo (câmera no rosto)</label><input id="c_estilos" />
   </details>
   </section>
   <audio id="ouvir" preload="none"></audio>

@@ -57,6 +57,61 @@ def main():
         c["S"], c["S_tem"], c["S_mtime"] = S, tem, m
         return S
 
+    # "texto queimado na tela" (legenda de TikTok, título, chamada): nota pelo SigLIP 2, comparando com frases com e sem texto.
+    # >= 0.022 quase sempre tem texto; 0.01–0.022 é duvidoso; abaixo disso, limpo. Calculado uma vez por versão do índice.
+    TXT_FORTE, TXT_FRACO, VERDE_FORTE = 0.022, 0.010, 0.030   # VERDE: chroma key / fundo liso (overlay, meme), não é b-roll pronto
+    def texto_tela(c):
+        S = sig_vetores(c)
+        if S is None: return None
+        if c.get("T_mtime") == c.get("S_mtime"): return c["T"]
+        com = np.stack([sig_texto(q) for q in ("a video frame with big caption text written on the screen", "a tiktok video with text overlay and subtitles", "a screenshot with words and letters on top of the image")])
+        sem = np.stack([sig_texto(q) for q in ("a clean video frame without any text", "a cinematic stock footage shot with no words", "a photo of a scene with no writing")])
+        T = np.median((S @ com.T).max(axis=2) - (S @ sem.T).max(axis=2), axis=1)
+        T[~c["S_tem"]] = 0.0
+        ver = np.stack([sig_texto(q) for q in ("a plain green screen chroma key background", "a solid bright green screen with nothing on it", "a blank solid color background")])
+        cena = np.stack([sig_texto(q) for q in ("a video frame of a real scene with people or objects", "a photo of a kitchen, a person, food or nature", "a cinematic stock footage shot")])
+        G = np.median((S @ ver.T).max(axis=2) - (S @ cena.T).max(axis=2), axis=1)
+        G[~c["S_tem"]] = -1.0
+        c["T"], c["G"], c["T_mtime"] = T.astype("float32"), G.astype("float32"), c.get("S_mtime")
+        return c["T"]
+
+    # "só homens idosos" (saúde masculina): nota de mulher e de gente jovem por quadro, contra senhor / cena sem gente.
+    # >= 0.015 em algum quadro: quase sempre tem mulher (ou jovem/criança) em cena. Calibrado em 15 mil arquivos.
+    PESSOA_FORTE, CASAL_FORTE = 0.015, 0.030
+    def pessoas(c):
+        S = sig_vetores(c)
+        if S is None: return None
+        if c.get("P_mtime") == c.get("S_mtime"): return c["P"]
+        def tx(qs): return np.stack([sig_texto(q) for q in qs])
+        ok = np.maximum((S @ tx(("a photo of an elderly man", "an old man with gray hair", "a senior man in his sixties", "a grandfather", "a middle aged man")).T).max(axis=2),
+                        (S @ tx(("a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something", "an empty room")).T).max(axis=2))
+        mul = ((S @ tx(("a photo of a woman", "an elderly woman with gray hair", "a young woman", "a girl", "a grandmother")).T).max(axis=2) - ok).max(axis=1)
+        jov = ((S @ tx(("a young man in his twenties", "a teenage boy", "a child", "a baby")).T).max(axis=2) - ok).max(axis=1)
+        # casal / mulher ao fundo: o homem em primeiro plano esconde a mulher nas notas acima; compara com "homem sozinho"
+        so = (S @ tx(("a man alone", "a single man by himself", "an elderly man alone", "a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something")).T).max(axis=2)
+        cas = ((S @ tx(("a man and a woman together", "a couple sitting on a bed", "a man with his wife", "a woman in the background behind a man")).T).max(axis=2) - so).max(axis=1)
+        P = np.maximum(np.maximum(mul, jov), cas - (CASAL_FORTE - PESSOA_FORTE)); P[~c["S_tem"]] = -1.0
+        # o nome do arquivo também conta: "old-woman-taking-a-pill" passou pela imagem (senhora de cabelo curto)
+        import re as _re
+        if "nrel" not in c: c["nrel"] = [indexar._norm(i["rel"]) for i in c["itens"]]
+        rx = _re.compile(r"(^|[^a-z])(woman|women|womans|girl|girls|lady|ladies|female|wife|grandmother|grandma|mother|mom|daughter|mulher|mulheres|senhora|senhoras|idosa|idosas|esposa|menina|meninas|garota|garotas|moca|mocas|mae|filha|young|youth|teen|teenager|teenagers|kid|kids|child|children|boy|boys|baby|crianca|criancas|bebe|jovem|jovens|adolescente)([^a-z]|$)")
+        P[np.array([bool(rx.search(r.replace("\\", " ").replace("/", " "))) for r in c["nrel"]])] = 1.0
+        c["P"], c["P_mtime"] = P.astype("float32"), c.get("S_mtime")
+        return c["P"]
+
+    # frasco / embalagem em destaque (regra: produto não aparece). >= 0.04: quase sempre suplemento, caixa de remédio ou packshot.
+    PRODUTO_FORTE = 0.04
+    def produto(c):
+        S = sig_vetores(c)
+        if S is None: return None
+        if c.get("F_mtime") == c.get("S_mtime"): return c["F"]
+        def tx(qs): return np.stack([sig_texto(q) for q in qs])
+        fr = (S @ tx(("a supplement bottle with a brand label", "a jar of capsules, product packshot", "a product package held up to the camera", "a bottle of dietary supplement pills on a table", "a branded product box advertisement")).T).max(axis=2)
+        ok = (S @ tx(("a person", "a man talking", "food in a kitchen", "a glass of tea", "a landscape", "a 3d render of human anatomy", "a doctor", "an empty glass jar")).T).max(axis=2)
+        F = (fr - ok).max(axis=1); F[~c["S_tem"]] = -1.0
+        c["F"], c["F_mtime"] = F.astype("float32"), c.get("S_mtime")
+        return c["F"]
+
     def indice():
         arq = indexar.DADOS / "indice.json"
         if not arq.exists(): return None
@@ -227,10 +282,22 @@ def main():
                     if "nrel" not in c: c["nrel"] = [indexar._norm(i["rel"]) for i in c["itens"]]
                     c["naoBroll"] = [("avatar" in r) or ("corpo e hooks" in r) or bool(_re.search(r"(^|[ _\-])(c\d{2,3}|h\d)([ _\-.]|$)", indexar._norm(Path(i["rel"]).name)))
                                      for r, i in zip(c["nrel"], c["itens"])]
+                # pastas que a busca ignora (referências, memes, projetos de outro canal): nomes no config.json, "ignorar"
+                try: ign = tuple(w for w in (indexar._norm(x).strip() for x in (indexar.config().get("ignorar") or ["referencias", "referencia", "refs"])) if w)
+                except Exception: ign = ("referencias", "referencia", "refs")
+                if c.get("ign_chave") != ign:
+                    if "nrel" not in c: c["nrel"] = [indexar._norm(i["rel"]) for i in c["itens"]]
+                    c["ign"] = [any((" " + w + " ") in (" " + " ".join(r.split()) + " ") for w in ign) for r in c["nrel"]]; c["ign_chave"] = ign
                 if "durs" not in c: c["durs"] = np.array([float(i.get("duracao") or 0) for i in c["itens"]], dtype="float32")
                 nota = nota - pena * np.clip((c["durs"] - 30) / 90, 0, 1)      # vídeos longos (criativos, avatares, gravações) descem
                 extra, razao, ocultos = aprendido(c, p["q"])                 # o que você já escolheu / etiquetou
                 nota = nota + extra
+                # semTexto: tira o que tem texto queimado e empurra pra baixo o duvidoso
+                Tt = texto_tela(c) if (p.get("semTexto") or p.get("comNotaTexto")) else None
+                if Tt is not None and p.get("semTexto"):
+                    nota = nota - 1.2 * np.clip((Tt - TXT_FRACO) / (TXT_FORTE - TXT_FRACO), 0, 1) * (1 if S is not None else 0.05)
+                Pp = pessoas(c) if p.get("soHomensIdosos") else None
+                Fp = produto(c) if p.get("semProduto") else None
                 maxdur = float(p.get("maxdur") or 0)
                 res, vistos = [], set()
                 for k in np.argsort(-nota):
@@ -240,13 +307,17 @@ def main():
                     if maxdur and it["tipo"] == "video" and (it.get("duracao") or 0) > maxdur: continue
                     if p.get("pasta") and p["pasta"].lower() not in it["caminho"].lower(): continue
                     if it.get("representante") is False: continue      # cópia: a busca mostra só a melhor versão
+                    if Tt is not None and p.get("semTexto") and it["tipo"] == "video" and (Tt[k] >= TXT_FORTE or c["G"][k] >= VERDE_FORTE): continue   # texto queimado na tela / fundo verde
+                    if c["ign"][k] and not p.get("pasta"): continue      # pasta ignorada (referências etc.)
+                    if Pp is not None and it["tipo"] == "video" and Pp[k] >= PESSOA_FORTE: continue   # mulher ou jovem em cena (saúde masculina)
+                    if Fp is not None and it["tipo"] == "video" and Fp[k] >= PRODUTO_FORTE: continue   # frasco / embalagem em destaque
                     if not p.get("incluirCriativos") and c["naoBroll"][k]: continue   # avatar ou criativo pronto: não é b-roll
                     dup = (Path(it["caminho"]).name.lower(), it["tamanho"])
                     if dup in vistos: continue
                     vistos.add(dup)
                     res.append({"caminho": it["caminho"], "rel": it["rel"], "tipo": it["tipo"], "duracao": it.get("duracao") or 0,
                                 "largura": it.get("largura"), "altura": it.get("altura"), "miniaturas": it.get("miniaturas") or [], "versoes": it.get("versoes", 1), "nota": round(float(nota[k]), 4),
-                                "escolhidoPara": razao[k][0] if k in razao else None} | info_de(c, it["caminho"], k))
+                                "escolhidoPara": razao[k][0] if k in razao else None, "texto": round(float(Tt[k]), 4) if Tt is not None else None} | info_de(c, it["caminho"], k))
                     if len(res) >= int(p.get("n", 24)): break
                 responde({"id": pid, "ok": True, "resultados": res}); continue
             if p["cmd"] == "aprender":
@@ -280,6 +351,14 @@ def main():
                 for x in p.get("itens", []):
                     apr["usos"].setdefault(x["caminho"], []).append({"quando": int(time.time()), "projeto": x.get("projeto", ""), "seq": x.get("seq", "")})
                 salva_apr(); responde({"id": pid, "ok": True}); continue
+            if p["cmd"] == "texto":
+                # nota de "texto na tela" de arquivos (pra revisar o que já está na timeline)
+                c = indice(); Tt = texto_tela(c) if c else None; out, verde = {}, {}
+                for cam in p.get("caminhos", []):
+                    k = k_de(c, cam) if c else None
+                    out[cam] = round(float(Tt[k]), 4) if (Tt is not None and k is not None) else None
+                    verde[cam] = round(float(c["G"][k]), 4) if (Tt is not None and k is not None) else None
+                responde({"id": pid, "ok": True, "texto": out, "forte": TXT_FORTE, "verde": verde, "verdeForte": VERDE_FORTE}); continue
             if p["cmd"] == "info":
                 c = indice()
                 responde({"id": pid, "ok": True, "info": {cam: info_de(c, cam, k_de(c, cam)) for cam in p.get("caminhos", [])}}); continue

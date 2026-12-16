@@ -95,6 +95,15 @@ function mp_achaNaBin(bin, caminho) {
 function mp_tempo(seg) { var t = new Time(); t.seconds = seg; return t; }
 
 // Insere sons: listaJson = '[{"arquivo":"C:/...wav","t":12.3}, ...]'; trilha = índice (0 = A1)
+// garante pelo menos n trilhas de áudio (camadas de som das transições precisam de espaço)
+function mp_garanteAudio(n) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var n0 = s.audioTracks.numTracks;
+    if (n0 < n) { app.enableQE(); try { qe.project.getActiveSequence().addTracks(0, 0, n - n0, 1, n0, 0, 0); } catch (e1) {} }
+    return mp_ok({ trilhas: mp_seq().audioTracks.numTracks, criadas: Math.max(0, mp_seq().audioTracks.numTracks - n0) });
+  } catch (e) { return mp_erro(e); }
+}
 function mp_inserir(listaJson, trilha, nomeBin, protege) {
   try {
     var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
@@ -195,14 +204,14 @@ function mp_checaTrilha(trilha) {
 }
 
 // Coloca vários pedaços de vídeo (a legenda por trechos) numa trilha de vídeo vazia
-function mp_colocarVideos(listaJson, trilha, nomeBin) {
+function mp_colocarVideos(listaJson, trilha, nomeBin, juntar) {
   try {
     var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
     var lista = eval("(" + listaJson + ")");
     if (trilha < 0) trilha = s.videoTracks.numTracks - 1;
     if (trilha >= s.videoTracks.numTracks) return mp_erro("A sequência só tem " + s.videoTracks.numTracks + " trilhas de vídeo.");
     var tr = s.videoTracks[trilha];
-    if (tr.clips.numItems > 0) return mp_erro("A V" + (trilha + 1) + " não está vazia.");
+    if (tr.clips.numItems > 0 && !juntar) return mp_erro("A V" + (trilha + 1) + " não está vazia.");   // juntar: 2ª parte da legenda por cena
     var bin = mp_bin(nomeBin || "Legendas"), caminhos = [], visto = {};
     for (var i = 0; i < lista.length; i++) if (!visto[lista[i].arquivo] && !mp_achaNaBin(bin, lista[i].arquivo)) { visto[lista[i].arquivo] = 1; caminhos.push(lista[i].arquivo); }
     if (caminhos.length) 
@@ -305,6 +314,8 @@ function mp_colocarBrolls(listaJson, trilha) {
         var sub = item.createSubClip(item.name + " @" + (Math.round(t0 * 10) / 10) + "s", ini, fim, 0, 1, 0) || item;
         try { criados[sub.nodeId] = true; criados[item.nodeId] = true; } catch (e5) {}
         tr.overwriteClip(sub, mp_tempo(t0));
+        // a mídia com outro fps às vezes perde 1 quadro no fim: estica até o fim pedido (o subclipe não tem limite rígido)
+        try { for (var z = 0; z < tr.clips.numItems; z++) { var pc = tr.clips[z]; if (Math.abs(pc.start.seconds - t0) < 0.02) { var fpsS = 30; try { fpsS = 1 / s.getSettings().videoFrameRate.seconds; } catch (e9) {} var t1q = Math.round(t1 * fpsS) / fpsS; if (pc.end.seconds < t1q - 0.001) { var tf = new Time(); tf.ticks = String(Math.round(t1q * 254016000000)); pc.end = tf; } if (L.escala) mp_poeEscala(pc, L.escala); break; } } } catch (e8) {}
         ocupados.push([t0, t1]); ok++; tempos.push(t0);
       } catch (e2) { erros.push(t0.toFixed(2) + "s: " + e2); }
     }
@@ -433,6 +444,7 @@ function mp_listaComp(cl) {
 function mp_clipeFresco(trilha, idx) { return app.project.activeSequence.videoTracks[trilha].clips[idx]; }
 function mp_transfDe(cl, qeTrilha, criar, tr, idx) {
   var comp = mp_achaTransf(cl);
+  if (comp && comp.properties[1].isTimeVarying()) comp = null;   // esse é o da câmera no rosto (Posição animada): o punch-in usa outro
   if (!comp && criar) {
     var fx = null, nomes = ["Transformar", "Transform"];
     for (var n = 0; n < nomes.length && !fx; n++) { try { fx = qe.project.getVideoEffectByName(nomes[n]); } catch (e) {} }
@@ -831,9 +843,9 @@ function mp_salvarParaLer() {
 // clipe da trilha de vídeo que cobre o tempo t (ignora legendas e luzes)
 function mp_trEhExtra(cl) {
   var n = String(cl.name || "");
-  if (/^legenda-|light leak|feital-luz/i.test(n)) return true;
+  if (/^legenda-|^selo-|light leak|feital-luz|feital-flash/i.test(n)) return true;
   var c = ""; try { c = cl.projectItem ? cl.projectItem.getMediaPath() : ""; } catch (e) {}
-  return /meupainel-legendas|feital-luz/i.test(c);
+  return /meupainel-legendas|feital-luz|feital-flash|meupainel[\\\/]selos/i.test(c);
 }
 // clipe visível em t: o de cima (sem contar legenda/luz). Devolve {tr, idx}
 function mp_trVisivel(s, t) {
@@ -874,6 +886,16 @@ function mp_trChaves(r, p, chaves, neutro) {
     mp_chave(p, loc(t), chaves[k][1]);
   }
 }
+// chaves numa curva: "in" acelera até o corte (saída), "out" sai rápido do corte e freia (entrada). v0/v1 número ou [x, y]
+function mp_trCurva(a, b, v0, v1, modo, n) {
+  n = n || 6; var out = [];
+  for (var i = 0; i <= n; i++) {
+    var u = i / n, e = modo === "in" ? u * u * u : 1 - Math.pow(1 - u, 3), v;
+    if (v0 instanceof Array) { v = []; for (var j = 0; j < v0.length; j++) v.push(v0[j] + (v1[j] - v0[j]) * e); } else v = v0 + (v1 - v0) * e;
+    out.push([a + (b - a) * u, v]);
+  }
+  return out;
+}
 // tipo: "deslize", "zoomin", "zoomout", "glitch". lado: "sai" (fim do clipe) ou "entra" (começo). d = duração de cada metade (s)
 function mp_trLado(r, tipo, lado, t, d) {
   var sai = lado === "sai", a = sai ? t - d : t, b = sai ? t : t + d, meio = sai ? t - d * 0.45 : t + d * 0.45;
@@ -883,9 +905,9 @@ function mp_trLado(r, tipo, lado, t, d) {
     var dir = mp_trProp(bl, /dire/i, 0), dist = mp_trProp(bl, /dist/i, 1);
     try { dir.setValue(90, 1); } catch (e0) {}
     // o conteúdo corre pra esquerda e dá a volta (sem borda preta)
-    if (sai) mp_trChaves(r, c, [[a, [0.5, 0.5]], [meio, [0.44, 0.5]], [b, [-0.5, 0.5]]]);
-    else mp_trChaves(r, c, [[a, [1.5, 0.5]], [meio, [0.56, 0.5]], [b, [0.5, 0.5]]]);
-    if (sai) mp_trChaves(r, dist, [[a, 0], [meio, 25], [b, 160]]); else mp_trChaves(r, dist, [[a, 160], [meio, 25], [b, 0]]);
+    if (sai) mp_trChaves(r, c, mp_trCurva(a, b, [0.5, 0.5], [-0.5, 0.5], "in"));
+    else mp_trChaves(r, c, mp_trCurva(a, b, [1.5, 0.5], [0.5, 0.5], "out"));
+    if (sai) mp_trChaves(r, dist, mp_trCurva(a, b, 0, 180, "in")); else mp_trChaves(r, dist, mp_trCurva(a, b, 180, 0, "out"));
   } else if (tipo === "zoomin" || tipo === "zoomout") {
     var tf = mp_trFx(r, "AE.ADBE Geometry", "Transformar");
     var esc = mp_trProp(tf, /^(escala|scale|dimensionar altura|scale height)$/i, 3), uni = mp_trProp(tf, /uniform/i, 2);
@@ -895,11 +917,11 @@ function mp_trLado(r, tipo, lado, t, d) {
     var cl2 = mp_trClipe(r), base = 100;
     try { base = esc.isTimeVarying() ? esc.getValueAtTime(mp_t(cl2.inPoint.seconds + ((sai ? a : b) - cl2.start.seconds))) : esc.getValue(); } catch (e3) {}
     if (tipo === "zoomin") {
-      if (sai) mp_trChaves(r, esc, [[a, base], [meio, base * 1.08], [b, base * 1.9]]);
-      else mp_trChaves(r, esc, [[a, base * 1.45], [meio, base * 1.06], [b, base]]);
+      if (sai) mp_trChaves(r, esc, mp_trCurva(a, b, base, base * 1.9, "in"));
+      else mp_trChaves(r, esc, mp_trCurva(a, b, base * 1.45, base, "out"));
     } else {
-      if (sai) mp_trChaves(r, esc, [[a, base], [meio, base * 1.04], [b, base * 1.25]]);
-      else mp_trChaves(r, esc, [[a, base * 2.2], [meio, base * 1.1], [b, base]]);
+      if (sai) mp_trChaves(r, esc, mp_trCurva(a, b, base, base * 1.25, "in"));
+      else mp_trChaves(r, esc, mp_trCurva(a, b, base * 2.2, base, "out"));
     }
   } else if (tipo === "glitch") {
     var g = mp_trFx(r, "AE.Mettle SkyBox Digital Glitch", "Anomalia digital para VR"), amp = mp_trProp(g, /amplitude/i, 7);
@@ -961,5 +983,296 @@ function mp_midiasNaSequencia() {
       if (c && !visto[c]) { visto[c] = 1; l.push(c); }
     }
     return mp_ok({ midias: l, nome: s.name });
+  } catch (e) { return mp_erro(e); }
+}
+
+// Mídias usadas nas OUTRAS sequências do projeto (variações do bloco: C175 H1, H2, corpo...).
+// Pula a sequência aberta e as que têm o mesmo nome-base dela (rodadas anteriores do mesmo vídeo: "X (cortada 3)").
+function mp_baseSeq(n) { var b = String(n || ""), a; do { a = b; b = b.replace(/\s*\((cortada|c[oó]pia|copy)[^)]*\)\s*$/i, ""); } while (b !== a); return b.toLowerCase(); }
+function mp_midiasDoBloco() {
+  try {
+    var at = mp_seq(), base = at ? mp_baseSeq(at.name) : "", out = {}, nseq = 0;
+    for (var k = 0; k < app.project.sequences.numSequences; k++) {
+      var s = app.project.sequences[k]; if (!s || (at && s.sequenceID === at.sequenceID) || mp_baseSeq(s.name) === base) continue;
+      var tem = false;
+      for (var v = 1; v < s.videoTracks.numTracks; v++) for (var i = 0; i < s.videoTracks[v].clips.numItems; i++) {   // V2 pra cima = b-roll
+        var c = ""; try { var pi = s.videoTracks[v].clips[i].projectItem; c = pi ? pi.getMediaPath() : ""; } catch (e1) {}
+        if (!c || /\.(png|jpe?g|psd|ai|mogrt|aegraphic)$/i.test(c)) continue;
+        if (!out[c]) out[c] = []; if (out[c].length < 3 && out[c][out[c].length - 1] !== s.name) out[c].push(s.name); tem = true;
+      }
+      if (tem) nseq++;
+    }
+    return mp_ok({ midias: out, nseq: nseq });
+  } catch (e) { return mp_erro(e); }
+}
+
+// ===== 🔎 Revisor: lê a timeline inteira e marca sugestões com marcadores =====
+// Mapa da sequência: todos os clipes de vídeo e áudio (com rótulo, efeitos e se é legenda/luz) + marcadores
+function mp_mapaTimeline() {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var fps = 30; try { fps = 1 / s.getSettings().videoFrameRate.seconds; } catch (e1) {}
+    var V = [], A = [], M = [];
+    for (var v = 0; v < s.videoTracks.numTracks; v++) {
+      var tr = s.videoTracks[v];
+      for (var i = 0; i < tr.clips.numItems; i++) {
+        var cl = tr.clips[i], cam = "", rot = -1, fx = [], escAnim = false, escala = 100, fxIni = [], fxFim = [];
+        try { cam = cl.projectItem ? cl.projectItem.getMediaPath() : ""; } catch (e2) {}
+        try { if (typeof cl.getColorLabel === "function") rot = cl.getColorLabel(); } catch (e3) {}
+        if (!(rot >= 0)) { try { rot = cl.projectItem ? cl.projectItem.getColorLabel() : -1; } catch (e4) {} }
+        try {
+          for (var k = 0; k < cl.components.numItems; k++) {
+            var m = String(cl.components[k].matchName || "");
+            if (m === "AE.ADBE Motion") { try { escAnim = cl.components[k].properties[1].isTimeVarying(); if (!escAnim) escala = cl.components[k].properties[1].getValue(); } catch (e5) {} }
+            else if (m !== "AE.ADBE Opacity") {
+              fx.push(m);
+              // efeito de transição: tem chave perto do começo e/ou do fim do clipe?
+              if (/Offset|Motion Blur|Glitch/i.test(m)) {
+                var cp = cl.components[k], ini0 = cl.inPoint.seconds, fim0 = cl.outPoint.seconds, nI = false, nF = false;
+                for (var pp = 0; pp < cp.properties.numItems; pp++) {
+                  try { if (!cp.properties[pp].isTimeVarying()) continue; var ks = cp.properties[pp].getKeys() || [];
+                    for (var kk = 0; kk < ks.length; kk++) { var kt = ks[kk].seconds != null ? ks[kk].seconds : ks[kk]; if (kt <= ini0 + 0.7) nI = true; if (kt >= fim0 - 0.7) nF = true; } } catch (e7) {}
+                }
+                if (nI) fxIni.push(m); if (nF) fxFim.push(m);
+              }
+            }
+          }
+        } catch (e6) {}
+        V.push({ tr: v, i: i, nome: String(cl.name || ""), midia: cam, ini: cl.start.seconds, fim: cl.end.seconds, rot: rot, extra: mp_trEhExtra(cl), fx: fx, fxIni: fxIni, fxFim: fxFim, escAnim: escAnim, escala: escala });
+      }
+    }
+    for (var a = 0; a < s.audioTracks.numTracks; a++) {
+      var ta = s.audioTracks[a];
+      for (var j = 0; j < ta.clips.numItems; j++) {
+        var ca = ta.clips[j], cam2 = "";
+        try { cam2 = ca.projectItem ? ca.projectItem.getMediaPath() : ""; } catch (e7) {}
+        A.push({ tr: a, nome: String(ca.name || ""), midia: cam2, ini: ca.start.seconds, fim: ca.end.seconds });
+      }
+    }
+    try {
+      var ms = s.markers;
+      if (ms && ms.numMarkers > 0) { var mk = ms.getFirstMarker(); while (mk) { M.push({ t: mk.start.seconds, nome: String(mk.name || "") }); mk = ms.getNextMarker(mk); } }
+    } catch (e8) {}
+    var dur = 0; try { dur = parseFloat(s.end) / 254016000000; } catch (e9) {}
+    return mp_ok({ nome: s.name, fps: fps, duracao: dur, largura: s.frameSizeHorizontal, altura: s.frameSizeVertical, video: V, audio: A, marcadores: M, nV: s.videoTracks.numTracks, nA: s.audioTracks.numTracks });
+  } catch (e) { return mp_erro(e); }
+}
+
+// "Impressão digital" barata da timeline (pra reanalisar sozinho só quando algo mudou)
+function mp_assinaturaTimeline() {
+  try {
+    var s = mp_seq(); if (!s) return mp_ok({ ass: "" });
+    var p = [s.sequenceID];
+    var grupos = [s.videoTracks, s.audioTracks];
+    for (var g = 0; g < 2; g++) for (var t = 0; t < grupos[g].numTracks; t++) {
+      var tr = grupos[g][t], n = tr.clips.numItems, soma = 0;
+      for (var i = 0; i < n; i++) soma += tr.clips[i].start.seconds * 3 + tr.clips[i].end.seconds;
+      p.push(n + ":" + soma.toFixed(3));
+    }
+    return mp_ok({ ass: p.join("|") });
+  } catch (e) { return mp_erro(e); }
+}
+
+// tira os marcadores que o Revisor pôs (nome começa com "Revisor")
+function mp_limparRevisor() {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var ms = s.markers, apagar = [];
+    if (ms && ms.numMarkers > 0) { var m = ms.getFirstMarker(); while (m) { if (/^Revisor/.test(String(m.name || ""))) apagar.push(m); m = ms.getNextMarker(m); } }
+    for (var i = 0; i < apagar.length; i++) { try { ms.deleteMarker(apagar[i]); } catch (e1) {} }
+    return mp_ok({ tirados: apagar.length });
+  } catch (e) { return mp_erro(e); }
+}
+
+// listaJson = [{t, dur, nome, coment, cor}]  cor: 0 verde, 1 vermelho, 2 roxo, 3 laranja, 4 amarelo, 5 branco, 6 azul, 7 ciano
+function mp_marcarRevisor(listaJson) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var tirados = eval("(" + mp_limparRevisor() + ")").tirados || 0;
+    var l = eval("(" + listaJson + ")"), feitos = 0, erros = [];
+    for (var i = 0; i < l.length; i++) {
+      try {
+        var m = s.markers.createMarker(l[i].t);
+        m.name = "Revisor · " + l[i].nome;
+        m.comments = l[i].coment || "";
+        if (l[i].dur > 0) { try { m.end = l[i].t + l[i].dur; } catch (e1) {} }
+        try { m.setColorByIndex(l[i].cor, 0); } catch (e2) { try { m.setColorByIndex(l[i].cor); } catch (e3) {} }
+        feitos++;
+      } catch (e4) { erros.push(l[i].t.toFixed(2) + " s: " + e4); }
+    }
+    return mp_ok({ feitos: feitos, tirados: tirados, erros: erros });
+  } catch (e) { return mp_erro(e); }
+}
+
+// Punch-in pontual (Revisor): no clipe visível em t, a escala do Transformar pula pra base*m em t e volta à base em "ate".
+// Não apaga chaves que já existem (transições, outros zooms). pontosJson = [{t, ate, m}]
+function mp_zoomPontos(pontosJson) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    app.enableQE();
+    var pts = eval("(" + pontosJson + ")"), feitos = 0, erros = [];
+    var fps = 30; try { fps = 1 / s.getSettings().videoFrameRate.seconds; } catch (e0) {}
+    var q = 1 / fps;
+    for (var i = 0; i < pts.length; i++) {
+      var P = pts[i];
+      try {
+        var r = mp_trVisivel(s, P.t + 0.02); if (!r) { erros.push(P.t.toFixed(2) + " s: nada visível"); continue; }
+        var cl = mp_trClipe(r);
+        var p = mp_transfDe(cl, qe.project.getActiveSequence().getVideoTrackAt(r.tr), true, r.tr, r.idx);
+        cl = mp_trClipe(r);
+        var loc = function (t) { return cl.inPoint.seconds + (t - cl.start.seconds); };
+        var a = Math.max(cl.start.seconds + q, P.t), b = Math.min(cl.end.seconds - q, P.ate);
+        if (b - a < 0.3) { erros.push(P.t.toFixed(2) + " s: trecho curto demais no clipe"); continue; }
+        var base = 100;
+        try { base = p.isTimeVarying() ? p.getValueAtTime(mp_t(loc(a - q))) : p.getValue(); } catch (e1) {}
+        if (!p.isTimeVarying()) p.setTimeVarying(true);
+        mp_chave(p, loc(a - q), base); mp_chave(p, loc(a), base * P.m);
+        if (P.ate < cl.end.seconds - q) { mp_chave(p, loc(b - q), base * P.m); mp_chave(p, loc(b), base); }
+        else mp_chave(p, loc(b), base * P.m);   // vai até o fim do clipe: segura o zoom (sem piscar 1 quadro na base)
+        feitos++;
+      } catch (e2) { erros.push(P.t.toFixed(2) + " s: " + e2); }
+    }
+    return mp_ok({ feitos: feitos, erros: erros });
+  } catch (e) { return mp_erro(e); }
+}
+
+// Cópia de segurança da sequência ativa antes do Revisor aplicar (a ativa continua sendo a original)
+function mp_copiaSeguranca() {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var antes = {}; for (var i = 0; i < app.project.sequences.numSequences; i++) antes[app.project.sequences[i].sequenceID] = 1;
+    s.clone();
+    var nova = null;
+    for (var j = 0; j < app.project.sequences.numSequences; j++) { var q = app.project.sequences[j]; if (!antes[q.sequenceID]) nova = q; }
+    if (!nova) return mp_erro("O Premiere não criou a cópia da sequência.");
+    var d = new Date(), hh = ("0" + d.getHours()).slice(-2) + "h" + ("0" + d.getMinutes()).slice(-2);
+    try { nova.name = s.name + " (antes do Revisor " + hh + ")"; } catch (e1) {}
+    try { app.project.openSequence(s.sequenceID); } catch (e2) {}
+    return mp_ok({ nome: nova.name });
+  } catch (e) { return mp_erro(e); }
+}
+
+// ---------- 🎥 câmera no rosto ----------
+// clipes alvo: os selecionados (vídeo, sem legenda/selo); sem seleção, os da V1
+function mp_clipesCamera(soV1) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var st = s.getSettings(), fps = 30; try { fps = 1 / st.videoFrameRate.seconds; } catch (e0) {}
+    var out = [], sel = false, info = function (cl, v) {
+      var vel = 1; try { vel = cl.getSpeed(); } catch (e1) {}
+      var m = ""; try { m = cl.projectItem ? cl.projectItem.getMediaPath() : ""; } catch (e2) {}
+      // Movimento do clipe (a câmera trabalha em cima dele, no Transformar)
+      var mov = null;
+      for (var c = 0; c < cl.components.numItems; c++) if (cl.components[c].matchName === "AE.ADBE Motion") {
+        var P = cl.components[c].properties[0], E = cl.components[c].properties[1];
+        try { mov = { s: E.isTimeVarying() ? null : E.getValue(), x: P.isTimeVarying() ? null : P.getValue()[0], y: P.isTimeVarying() ? null : P.getValue()[1], chaves: P.isTimeVarying() || E.isTimeVarying() }; } catch (e3) {}
+      }
+      return { tr: v, ini: cl.start.seconds, fim: cl.end.seconds, entrada: cl.inPoint.seconds, vel: vel || 1, midia: m, nome: cl.name, mov: mov };
+    };
+    for (var v = 0; v < s.videoTracks.numTracks; v++) {
+      var tr = s.videoTracks[v];
+      if (!soV1) for (var i = 0; i < tr.clips.numItems; i++) { var cl = tr.clips[i]; if (cl.isSelected() && !mp_trEhExtra(cl)) { out.push(info(cl, v)); sel = true; } }
+    }
+    if (!sel && s.videoTracks.numTracks) { var t0 = s.videoTracks[0]; for (var k = 0; k < t0.clips.numItems; k++) if (!mp_trEhExtra(t0.clips[k])) out.push(info(t0.clips[k], 0)); }
+    return mp_ok({ clipes: out, selecao: sel, largura: st.videoFrameWidth, altura: st.videoFrameHeight, fps: fps });
+  } catch (e) { return mp_erro(e); }
+}
+// Transformar da câmera: o que já tem Posição animada (câmera anterior) ou um sem nenhuma animação; senão põe um novo.
+// (o punch-in do Revisor usa outro Transformar: ver mp_transfDe)
+function mp_transfCamera(cl, tr, idx, criar) {
+  var achou = null, livre = null;
+  for (var c = 0; c < cl.components.numItems; c++) if (mp_ehTransf(cl.components[c])) {
+    var pr = cl.components[c].properties;
+    if (pr[1].isTimeVarying()) { achou = cl.components[c]; break; }
+    if (!livre && !pr[1].isTimeVarying() && !pr[3].isTimeVarying()) livre = cl.components[c];
+  }
+  if (achou || livre || !criar) return achou || livre;
+  var fx = null, nomes = ["Transformar", "Transform"];
+  for (var n = 0; n < nomes.length && !fx; n++) { try { fx = qe.project.getVideoEffectByName(nomes[n]); } catch (e) {} }
+  if (!fx) throw "não achei o efeito Transformar no Premiere";
+  var q = mp_qeClipe(qe.project.getActiveSequence().getVideoTrackAt(tr), cl); if (!q) throw "não achei o clipe pra pôr o efeito";
+  q.addVideoEffect(fx);
+  cl = mp_clipeFresco(tr, idx);
+  for (var d = cl.components.numItems - 1; d >= 0; d--) if (mp_ehTransf(cl.components[d])) return cl.components[d];
+  throw "o Transformar entrou, mas não consegui ler ele";
+}
+// listaJson = [{tr, ini, chaves:[{t, x, y, s}], movEscala?}] (t = tempo da mídia; x,y = Posição do Transformar; s = Escala %)
+// ou {tr, ini, tirar:true}. movEscala: põe o Movimento parado nessa escala (quando ele estava animado ou não cobria a tela).
+function mp_cameraRosto(listaJson) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    app.enableQE();
+    var l = eval("(" + listaJson + ")"), feitos = 0, nch = 0, erros = [];
+    for (var i = 0; i < l.length; i++) {
+      var L = l[i], tr = s.videoTracks[L.tr], cl = null, idx = -1;
+      for (var k = 0; k < tr.clips.numItems; k++) if (Math.abs(tr.clips[k].start.seconds - L.ini) < 0.02) { cl = tr.clips[k]; idx = k; break; }
+      if (!cl) { erros.push(L.ini.toFixed(2) + " s: clipe não encontrado"); continue; }
+      try {
+        if (L.movEscala) {
+          for (var c = 0; c < cl.components.numItems; c++) if (cl.components[c].matchName === "AE.ADBE Motion") {
+            var mp = cl.components[c].properties[0], me = cl.components[c].properties[1];
+            if (mp.isTimeVarying()) mp.setTimeVarying(false); if (me.isTimeVarying()) me.setTimeVarying(false);
+            mp.setValue([0.5, 0.5], 1); me.setValue(L.movEscala, 1);
+          }
+        }
+        var tf = mp_transfCamera(cl, L.tr, idx, !L.tirar);
+        if (!tf) { if (L.tirar) feitos++; continue; }
+        var pos = tf.properties[1], esc = tf.properties[3];
+        try { if (!tf.properties[2].getValue()) tf.properties[2].setValue(true, 1); } catch (e3) {}
+        if (pos.isTimeVarying()) pos.setTimeVarying(false);
+        if (esc.isTimeVarying()) esc.setTimeVarying(false);
+        if (L.tirar) { pos.setValue([0.5, 0.5], 1); esc.setValue(100, 1); feitos++; continue; }
+        var ch = L.chaves;
+        pos.setValue([ch[0].x, ch[0].y], 1); esc.setValue(ch[0].s, 1);
+        pos.setTimeVarying(true); esc.setTimeVarying(true);
+        for (var j = 0; j < ch.length; j++) {
+          var t = mp_t(ch[j].t), ult = j === ch.length - 1 ? 1 : 0;
+          pos.addKey(t); pos.setValueAtKey(t, [ch[j].x, ch[j].y], ult);
+          esc.addKey(t); esc.setValueAtKey(t, ch[j].s, ult);
+          nch++;
+        }
+        feitos++;
+      } catch (e2) { erros.push(L.ini.toFixed(2) + " s: " + e2); }
+    }
+    return mp_ok({ feitos: feitos, chaves: nch, erros: erros });
+  } catch (e) { return mp_erro(e); }
+}
+
+// Tira clipes de vídeo (sem puxar o resto). listaJson = [{tr, ini}]
+function mp_tirarClipes(listaJson) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var l = eval("(" + listaJson + ")"), feitos = 0, erros = [];
+    for (var i = 0; i < l.length; i++) {
+      var tr = s.videoTracks[l[i].tr], achou = false;
+      for (var k = 0; k < tr.clips.numItems; k++) if (Math.abs(tr.clips[k].start.seconds - l[i].ini) < 0.02) { tr.clips[k].remove(false, false); feitos++; achou = true; break; }
+      if (!achou) erros.push(l[i].ini.toFixed(2) + " s: clipe não encontrado na V" + (l[i].tr + 1));
+    }
+    return mp_ok({ feitos: feitos, erros: erros });
+  } catch (e) { return mp_erro(e); }
+}
+// Escala do Movimento (pra o b-roll preencher o quadro). Não mexe se a escala já tiver quadros-chave.
+function mp_poeEscala(cl, escala) {
+  for (var c = 0; c < cl.components.numItems; c++) if (cl.components[c].matchName === "AE.ADBE Motion") {
+    var p = cl.components[c].properties[1];
+    if (p.isTimeVarying()) return false;
+    p.setValue(escala, 1); return true;
+  }
+  return false;
+}
+// listaJson = [{tr, ini, escala}] (ini = início do clipe na sequência)
+function mp_escalaClipes(listaJson) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var l = eval("(" + listaJson + ")"), feitos = 0, erros = [];
+    for (var i = 0; i < l.length; i++) {
+      var tr = s.videoTracks[l[i].tr], achou = false;
+      for (var k = 0; k < tr.clips.numItems; k++) if (Math.abs(tr.clips[k].start.seconds - l[i].ini) < 0.02) {
+        achou = true; if (mp_poeEscala(tr.clips[k], l[i].escala)) feitos++; else erros.push(l[i].ini.toFixed(2) + " s: a escala tem quadros-chave, não mexi");
+        break;
+      }
+      if (!achou) erros.push(l[i].ini.toFixed(2) + " s: clipe não encontrado na V" + (l[i].tr + 1));
+    }
+    return mp_ok({ feitos: feitos, erros: erros });
   } catch (e) { return mp_erro(e); }
 }
