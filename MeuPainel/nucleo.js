@@ -1008,7 +1008,7 @@ function trechosDestaque(palavras, cenas, { cada = 7, min = 0.9, max = 3.6 } = {
 
 // 🔊 Kit de sons das transições: separa a biblioteca inteira por tipo de som (pelo nome do arquivo e da pasta)
 const KIT_CAT = [
-  ["reverso", /revers/], ["glitch", /glitch|oscillating|teleport|sci.?fi trans/], ["flash", /shutter|camera tirando/],
+  ["dinheiro", /\bmoney\b|dinheiro|\bcash\b|\bcoins?\b/], ["reverso", /revers/], ["glitch", /glitch|oscillating|teleport|sci.?fi trans/], ["flash", /shutter|camera tirando/],
   ["riser", /riser|rising/], ["zoom", /\bzoom\b|rewind|rebobin|slowdown|slow motion|decelerat/],
   ["impacto", /impact|cinematic hit|boom|blast|blockbuster|bass drop|\bhit\b/],
   ["whoosh", /swoosh|whoosh|woosh|swish|transition|\bslide\b/],

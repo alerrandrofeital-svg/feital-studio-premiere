@@ -135,9 +135,22 @@
   for (const k of ["s_pastas", "s_bib", "s_nivel", "s_alvo", "n_alvo"]) $(k).addEventListener("change", () => { infoBib(); try { localStorage.setItem("meupainel_som", JSON.stringify({ pastas: $("s_pastas").value, bib: $("s_bib").checked, nivel: $("s_nivel").checked, alvo: $("s_alvo").value, voz: $("n_alvo").value })); } catch (e) {} });
   infoBib();
   // troca o som padrão por um da biblioteca (mesma categoria) e nivela; devolve o arquivo final
+  // 🔊 seu Banco de ÁUDIO vem primeiro (pop, ding, click, woosh, impacto, câmera, dinheiro); os sons gerados por código só se faltar
+  const memBanco = {};
+  function somBanco(cat) {
+    let l = (fs.existsSync(BANCO_SFX) ? nucleo.kitSfx([BANCO_SFX])[cat] : null) || [];
+    l = l.filter((a) => a[0] !== "↺");
+    if (cat === "ding" && l.some((a) => /ding/i.test(path.basename(a)))) l = l.filter((a) => /ding/i.test(path.basename(a)));   // ding de verdade antes do beep
+    if (!l.length) return null;
+    const rec = memBanco[cat] || (memBanco[cat] = []), livres = l.filter((a) => !rec.includes(a)), pool = livres.length ? livres : l;
+    const a = pool[Math.floor(Math.random() * pool.length)]; rec.push(a); while (rec.length > Math.max(0, l.length - 1)) rec.shift();
+    return a;
+  }
   async function prepSom(arq, c) {
     let a = arq;
-    if ($("s_bib").checked) { const cat = nucleo.categoriaDoSom(a); if (cat) { const x = nucleo.sfxDaBiblioteca(cat, nucleo.bibliotecaSfx(pastasBib())); if (x) a = x; } }
+    const cat = nucleo.categoriaDoSom(a), b = cat && path.dirname(a) === path.normalize(c.pastaSfx || "") ? somBanco(cat) : null;   // só troca os sons padrão
+    if (b) a = b;
+    else if ($("s_bib").checked) { if (cat) { const x = nucleo.sfxDaBiblioteca(cat, nucleo.bibliotecaSfx(pastasBib())); if (x) a = x; } }
     if ($("s_nivel").checked) { try { a = await nucleo.sfxNivelado(a, c, parseFloat($("s_alvo").value) || -16); } catch (e) {} }
     return a;
   }
@@ -356,7 +369,7 @@
     // a correção vale pra tudo: atualiza a transcrição guardada (usada pelo b-roll e pelos SFX)
     if (ed.transc && fs.existsSync(ed.transc)) {
       const bruta = [];
-      for (const p of pal) for (const w of p.txt.split(" ").filter(Boolean)) { const n = nucleo.normalizar(w); if (n) bruta.push({ palavra: n.replace(/ /g, ""), bruto: w, t: p.t, f: p.f, chave: !!p.chave }); }
+      for (const p of pal) for (const w of p.txt.split(" ").filter(Boolean)) { const n = nucleo.normalizar(w); if (n) bruta.push({ palavra: n.replace(/ /g, ""), bruto: w, t: p.t, f: p.f, chave: !!p.chave, v: 2 }); }   // v: 2 = não transcrever de novo por cima da correção
       fs.writeFileSync(ed.transc, JSON.stringify(bruta));
     }
     return pal;
@@ -367,6 +380,19 @@
     abreEditor(u.pasta, JSON.parse(fs.readFileSync(path.join(u.pasta, "palavras.json"), "utf8")));
     log("Texto aberto: " + path.basename(u.pasta), "ok");
   }));
+  // 📝 conferência leve: só a transcrição, sem render; o ✨ Gerar legenda (e o 🪄 Montar) usa o texto corrigido
+  async function conferirTexto() {
+    const c = cfg(), { info, palavras: brutas, arq } = await falaDaSequencia(c);
+    if (!brutas.length) throw new Error("Não achei fala na sequência.");
+    const destaques = $("l_destaques").value.split(",").map((s) => s.trim()).filter(Boolean);
+    const palavras = nucleo.prepararPalavras(brutas, { correcoes: nucleo.lerLista(c.correcoes), destaques });
+    const raiz = info.projeto ? path.join(path.dirname(info.projeto), "MeuPainel-legendas") : path.join(require("os").homedir(), "Documents", "MeuPainel-legendas");
+    const pasta = path.join(raiz, `${info.nome.replace(/[\\/:*?"<>|]/g, "_")}-texto-${carimbo()}`); fs.mkdirSync(pasta, { recursive: true });
+    abreEditor(pasta, palavras, arq); ed.previa = true;
+    if (window.mpAbrirAba) window.mpAbrirAba("leg");
+    log("📝 Texto de \"" + info.nome + "\" aberto (" + palavras.length + " palavras). Corrija o que o whisper errou; o ✨ Gerar legenda salva e usa este texto.", "ok");
+  }
+  $("bEdConferir").addEventListener("click", () => tarefa("Conferir o texto", conferirTexto));
   $("bEdSalvar").addEventListener("click", () => tarefa("Salvar texto", async () => { const pal = salvaEditor(); log(`${pal.length} palavras salvas`, "ok"); }));
 
   // clipes de uma cor numa trilha. Junta a cor do arquivo (que o script lê) com a cor dada direto na timeline (lida do projeto salvo).
@@ -458,7 +484,11 @@
   const fazLegenda = async () => {
     const c = cfg(); conferir(c, true);
     if (!fs.existsSync(c.hyperframes)) throw new Error("Não achei o HyperFrames em: " + c.hyperframes);
-    const { info, palavras: brutas, arq: transc } = await falaDaSequencia(c);
+    let { info, palavras: brutas, arq: transc } = await falaDaSequencia(c);
+    if (ed && ed.previa && ed.transc === transc) {   // texto conferido antes: salva a correção e usa ela
+      salvaEditor(); ed.previa = false;
+      try { brutas = JSON.parse(fs.readFileSync(transc, "utf8")); log("📝 Usando o texto que você conferiu."); } catch (e) {}
+    }
     log(`Sequência "${info.nome}": ${info.largura}×${info.altura}, ${info.fps.toFixed(2)} fps, ${info.duracao.toFixed(1)} s`);
     const destaques = $("l_destaques").value.split(",").map((s) => s.trim()).filter(Boolean);
     let palavras = nucleo.prepararPalavras(brutas, { correcoes: nucleo.lerLista(c.correcoes), destaques });
@@ -475,29 +505,48 @@
     await renderPorCena({ pasta, palavras: deslocaFino(palavras), leg }, info, c);
   };
   // legenda que muda com a cena: estilo simples onde o avatar (V1) aparece, o estilo escolhido onde tem b-roll
+  // 🚫 onde entra selo, a legenda sai: o selo já mostra a palavra (nada de texto em cima de texto)
+  let legBloqueios = null;   // selos que o Montar vai pôr depois (ainda não estão na timeline)
+  const janelaSelo = (s) => [s.t - 0.15, s.t + Math.min(2.6, Math.max(1.3, s.dur || 1.6)) + 0.1];
+  const ehSeloClipe = (v) => /^selo-/i.test(v.nome || "") || /meupainel[\\\/]selos/i.test(v.midia || "");
+  function bloqueiosTexto(mapa) {
+    const b = (legBloqueios || []).slice();
+    for (const v of (mapa && mapa.video) || []) if (ehSeloClipe(v)) b.push([v.ini, v.fim]);
+    return b.sort((x, y) => x[0] - y[0]);
+  }
   async function renderPorCena(job, info, c) {
-    if (!$("l_cena").checked || $("l_cor_on").checked) return renderEColoca(job, info, c);
+    let mapa = null;
+    try { mapa = await jsxJson("mp_mapaTimeline()"); } catch (e) { log("Não consegui ler a timeline (" + e.message + ").", "aviso"); }
+    const bloq = bloqueiosTexto(mapa);
+    const corta = (j) => {
+      if (!bloq.length) return j;
+      const lim = nucleo.subtrair(j.limites || [[0, info.duracao || 1e5]], bloq);
+      return { ...j, limites: lim, palavras: j.palavras.filter((p) => lim.some(([a, b]) => p.t >= a - 0.02 && p.t < b)) };
+    };
+    if (bloq.length) log("🚫 " + bloq.length + " selo(s): a legenda some enquanto o selo está na tela.");
+    if ($("l_cor_on").checked) return renderEColoca(job, info, c);
+    if (!$("l_cena").checked) return renderEColoca(corta(job), info, c);
     let cenas = [];
-    try { cenas = nucleo.cenasDaTimeline(await jsxJson("mp_mapaTimeline()")); } catch (e) { log("Não consegui ler as cenas (" + e.message + "); legenda num estilo só.", "aviso"); }
+    try { cenas = nucleo.cenasDaTimeline(mapa || await jsxJson("mp_mapaTimeline()")); } catch (e) { log("Não consegui ler as cenas (" + e.message + "); legenda num estilo só.", "aviso"); }
     const av = cenas.filter((x) => x.tipo === "avatar"), br = cenas.filter((x) => x.tipo === "broll");
     const estAv = $("l_estiloAv").value, estBr = job.leg.estilo;
     if (!av.length || !br.length || estAv === estBr) {
       const so = !br.length && av.length ? estAv : estBr;
       log(!cenas.length ? "Legenda num estilo só." : !br.length ? "Só avatar na tela: legenda simples (" + so + ")." : !av.length ? "Só b-roll na tela: legenda " + so + "." : "Legenda num estilo só.");
-      return renderEColoca({ ...job, palavras: $("l_auto").checked ? nucleo.marcarDestaques(job.palavras) : job.palavras, leg: { ...job.leg, estilo: so } }, info, c);
+      return renderEColoca(corta({ ...job, palavras: $("l_auto").checked ? nucleo.marcarDestaques(job.palavras) : job.palavras, leg: { ...job.leg, estilo: so } }), info, c);
     }
     // cada palavra fica com a cena em que ela começa a ser dita
     const dentro = (p, lst) => lst.some((x) => p.t >= x.ini - 0.02 && p.t < x.fim);
     let todas = job.palavras;
     if ($("l_auto").checked) todas = nucleo.marcarDestaques(todas);
     // trechos de destaque (editorial grande, centralizado, fundo escurecido) dentro do b-roll
-    const ds = $("l_dest").checked && estBr !== "editorial" ? nucleo.trechosDestaque(todas, cenas, { cada: 7 }) : [];
+    const ds = ($("l_dest").checked && estBr !== "editorial" ? nucleo.trechosDestaque(todas, cenas, { cada: 7 }) : []).filter((d) => !bloq.some(([a, b]) => d.ini < b && d.fim > a));   // destaque não divide a tela com selo
     const pAv = todas.filter((p) => dentro(p, av)), pDs = todas.filter((p) => !dentro(p, av) && dentro(p, ds)), pBr = todas.filter((p) => !dentro(p, av) && !dentro(p, ds));
     const dur = (l) => l.reduce((s, x) => s + x.fim - x.ini, 0).toFixed(1);
     log("Cenas: " + av.length + " de avatar (" + dur(av) + " s, legenda " + estAv + ") e " + br.length + " de b-roll (" + dur(br) + " s, legenda " + estBr + ")" + (ds.length ? "; " + ds.length + " destaque(s) em editorial: " + ds.map((x) => "\"" + x.txt + "\"").join(", ") : "") + ".");
     const limBr = nucleo.subtrair(br.map((x) => [x.ini, x.fim]), ds.map((x) => [x.ini, x.fim])).filter(([a, b]) => b - a > 0.05);
     let trilha = null;
-    const vai = async (j) => { if (!j.palavras.length) return; const x = { ...j, trilhaFixa: trilha }; await renderEColoca(x, info, c); trilha = trilha || x.trilhaUsada; };
+    const vai = async (j0) => { const j = corta(j0); if (!j.palavras.length) return; const x = { ...j, trilhaFixa: trilha }; await renderEColoca(x, info, c); trilha = trilha || x.trilhaUsada; };
     await vai({ ...job, leg: { ...job.leg, estilo: estBr }, palavras: pBr, limites: limBr });
     await vai({ ...job, leg: { ...job.leg, estilo: estAv, bloop: false }, palavras: pAv, limites: av.map((x) => [x.ini, x.fim]) });
     if (pDs.length) await vai({ ...job, leg: { ...job.leg, estilo: "editorial", bloop: false }, palavras: pDs, limites: ds.map((x) => [x.ini, x.fim]), ajusteEstilo: { posY: 0.5 }, perso: { escala: 1.12 }, rotulo: "destaque" });
@@ -822,13 +871,58 @@
   }
   const iniDo = (op, dur) => Math.max(0, Math.min(1.0, ((op.duracao || dur) - dur) / 3));
 
+  // 🔗 cenas emendadas: tr.liga = esta cena continua o vídeo da cena de cima (um clipe só cobrindo as duas, sem corte)
+  const fimTr = (x) => x.ini + x.dur;   // (tr.fim é usado pela busca como "acabaram os resultados")
+  const cabecaDe = (i) => { while (i > 0 && auto[i].liga) i--; return i; };
+  const membrosDe = (h) => { const m = [auto[h]]; for (let k = h + 1; k < auto.length && auto[k].liga; k++) m.push(auto[k]); return m; };
+  const grupoDe = (tr) => membrosDe(cabecaDe(auto.indexOf(tr)));
+  function escolheNoGrupo(tr, op) { for (const x of grupoDe(tr)) { x.escolha = op; x.marcado = true; } }
+  function marcaGrupo(tr, on) { for (const x of grupoDe(tr)) x.marcado = on; }
+  function ligar(i, on) {
+    const tr = auto[i]; if (!tr || i <= 0) return;
+    if (on) {
+      const cab = auto[cabecaDe(i - 1)];
+      const op = cab.marcado && cab.escolha ? cab.escolha : tr.escolha || cab.escolha;   // vale o vídeo de cima; se a de cima estava desligada, vale o de baixo
+      tr.liga = true; if (op) escolheNoGrupo(tr, op); else marcaGrupo(tr, true);
+    } else {
+      tr.liga = false;
+      const pad = tr.ops.find((o) => o.caminho === tr.padrao) || tr.ops[0] || null;
+      for (const x of membrosDe(i)) x.escolha = pad;
+    }
+  }
+  // blocos que viram clipe na timeline: cada grupo emendado vira UM b-roll, do começo da 1ª cena ao fim da última
+  function blocosBroll() {
+    const out = [];
+    auto.forEach((tr, h) => {
+      if ((h > 0 && tr.liga) || !tr.marcado || !tr.escolha) return;
+      const g = membrosDe(h), quer = +(fimTr(g[g.length - 1]) - tr.ini).toFixed(3), tem = tr.escolha.duracao || quer;
+      out.push({ tr, g, ini: tr.ini, dur: Math.min(quer, tem), quer, curto: tem < quer - 0.05 });
+    });
+    return out;
+  }
+  function botaoLiga(i, redesenha) {
+    const tr = auto[i], b = document.createElement("button");
+    b.className = "liga" + (tr.liga ? " on" : ""); b.textContent = "🔗";
+    b.title = tr.liga ? "Desemendar: esta cena volta a ter um vídeo próprio" : "Emendar com a cena de cima: o mesmo vídeo continua rodando (um corte a menos)";
+    b.addEventListener("click", (e) => { e.stopPropagation(); ligar(i, !tr.liga); redesenha(); });
+    return b;
+  }
+  function avisoGrupo(i) {
+    if (auto[i].liga) return { txt: "🔗 continua o vídeo da cena de cima · clique numa miniatura pra trocar o vídeo do grupo todo", curto: false };
+    const g = membrosDe(i); if (g.length < 2) return null;
+    const quer = fimTr(g[g.length - 1]) - auto[i].ini, tem = auto[i].escolha ? auto[i].escolha.duracao || quer : quer;
+    if (tem < quer - 0.05) return { txt: "⚠ este vídeo tem " + tem.toFixed(1) + " s e as " + g.length + " cenas emendadas pedem " + quer.toFixed(1) + " s: o fim fica sem b-roll. Escolha um vídeo mais longo.", curto: true };
+    return { txt: "🔗 um vídeo só cobre " + g.length + " cenas (" + quer.toFixed(1) + " s)", curto: false };
+  }
+
   function desenhaAuto() {
     const box = $("r_lista"); box.innerHTML = "";
     $("r_acoes").style.display = auto.length ? "flex" : "none";
     auto.forEach((tr, i) => {
-      const d = document.createElement("div"); d.className = "trecho" + (tr.marcado ? "" : " off");
+      const emGrupo = tr.liga || (auto[i + 1] && auto[i + 1].liga);
+      const d = document.createElement("div"); d.className = "trecho" + (tr.marcado ? "" : " off") + (tr.liga ? " ligada" : "") + (emGrupo ? " grupo" : "");
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = tr.marcado;
-      cb.addEventListener("change", () => { tr.marcado = cb.checked; d.classList.toggle("off", !cb.checked); });
+      cb.addEventListener("change", () => { if (emGrupo) { marcaGrupo(tr, cb.checked); redesenhaTudo(); } else { tr.marcado = cb.checked; d.classList.toggle("off", !cb.checked); } });
       const corpo = document.createElement("div"); corpo.className = "corpo";
       const fala = document.createElement("div"); fala.className = "fala"; fala.title = "Clique pra levar a agulha até aqui";
       const b = document.createElement("b"); b.textContent = `${tr.ini.toFixed(1)}s · ${tr.dur.toFixed(1)}s`; fala.appendChild(b); fala.appendChild(document.createTextNode(tr.texto));
@@ -836,15 +930,16 @@
       const q = document.createElement("input"); q.className = "q" + (tr.ideia ? " ideia" : ""); q.value = tr.q; q.title = "Busca usada. Edite e aperte Enter pra buscar de novo.";
       q.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; tarefa("Buscar de novo", async () => {
         tr.q = q.value.trim(); const usados = new Set(auto.filter((x, k) => k !== i && x.escolha).map((x) => x.escolha.caminho));
-        tr.ops = await opcoesPara(tr, usados); tr.ver = 6; tr.escolha = tr.ops[0] || null; tr.padrao = tr.escolha ? tr.escolha.caminho : null; desenhaAuto(); log(`Trecho ${tr.ini.toFixed(1)}s: ${tr.ops.length} opções pra "${tr.q}"`);
+        tr.ops = await opcoesPara(tr, usados); tr.ver = 6; tr.escolha = tr.ops[0] || null; tr.padrao = tr.escolha ? tr.escolha.caminho : null; if (emGrupo && tr.escolha) escolheNoGrupo(tr, tr.escolha); desenhaAuto(); log(`Trecho ${tr.ini.toFixed(1)}s: ${tr.ops.length} opções pra "${tr.q}"`);
       }); });
       const ops = document.createElement("div"); ops.className = "ops";
       if (!tr.ops.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nada bom achado. Mude a busca acima."; ops.appendChild(v); }
       const ver = tr.ops.slice(0, tr.ver || 6);
-      if (tr.escolha && !ver.includes(tr.escolha)) ver.unshift(tr.escolha);
+      const ehEsc = (op) => tr.escolha && (tr.escolha === op || tr.escolha.caminho === op.caminho);   // na cena emendada o vídeo vem da cena de cima
+      if (tr.escolha && !ver.some(ehEsc)) ver.unshift(tr.escolha);
       for (const op of ver) {
-        const o = document.createElement("div"); o.className = "op" + (tr.escolha === op ? " sel" : ""); o.title = op.caminho;
-        o.addEventListener("click", () => { tr.escolha = op; tr.marcado = true; desenhaAuto(); });
+        const o = document.createElement("div"); o.className = "op" + (ehEsc(op) ? " sel" : ""); o.title = op.caminho;
+        o.addEventListener("click", () => { escolheNoGrupo(tr, op); redesenhaTudo(); });
         const du = document.createElement("span"); du.textContent = Math.round(op.duracao || 0) + "s";
         const qo = quadroScrub(op); selos(qo, op, true); o.appendChild(qo); o.appendChild(du); ops.appendChild(o);
       }
@@ -854,8 +949,12 @@
         mais.addEventListener("click", () => abrirGaleria(tr));
         ops.appendChild(mais);
       }
-      corpo.appendChild(fala); corpo.appendChild(q); corpo.appendChild(ops);
-      d.appendChild(cb); d.appendChild(corpo); box.appendChild(d);
+      corpo.appendChild(fala); corpo.appendChild(q);
+      const av = avisoGrupo(i); if (av) { const a = document.createElement("div"); a.className = "avisoGrupo" + (av.curto ? " curto" : ""); a.textContent = av.txt; corpo.appendChild(a); }
+      corpo.appendChild(ops);
+      d.appendChild(cb); d.appendChild(corpo);
+      if (i > 0) d.appendChild(botaoLiga(i, redesenhaTudo));
+      box.appendChild(d);
     });
   }
 
@@ -863,11 +962,12 @@
   let galTr = null, galVideo = null;
   const pastaDe = (p) => { const partes = String(p).split(/[\\/]/); return partes.slice(-2, -1)[0] || ""; };
   function paraVideo() { if (galVideo) { try { galVideo.pause(); galVideo.removeAttribute("src"); galVideo.load(); galVideo.remove(); } catch (e) {} galVideo = null; } }
+  function redesenhaTudo() { desenhaAuto(); if (montarPend && $("mx_planoBox").style.display !== "none") tarefa("Atualizar plano", desenhaPlano); }
   function fecharGaleria() { paraVideo(); $("galeria").style.display = "none"; galTr = null; desenhaAuto(); if (montarPend && $("mx_planoBox").style.display !== "none") tarefa("Atualizar plano", desenhaPlano); }
   function desenhaGaleria() {
     const tr = galTr; if (!tr) return;
     const grade = $("g_grade"); paraVideo(); grade.innerHTML = "";
-    const usados = new Set(auto.filter((x) => x !== tr && x.escolha && x.marcado).map((x) => x.escolha.caminho));
+    const grp = grupoDe(tr), usados = new Set(auto.filter((x) => !grp.includes(x) && x.escolha && x.marcado).map((x) => x.escolha.caminho));
     $("g_fala").innerHTML = ""; const b = document.createElement("b"); b.textContent = tr.ini.toFixed(1) + "s · " + tr.dur.toFixed(1) + "s"; $("g_fala").appendChild(b); $("g_fala").appendChild(document.createTextNode(tr.texto));
     $("g_info").textContent = tr.ops.length + " opção(ões) · passe o mouse pra ver o vídeo · clique pra escolher" + (tr.fim ? " · não tem mais nada pra essa busca" : "");
     $("g_mais").style.display = tr.fim || (tr.n || 40) >= 200 ? "none" : "block";
@@ -879,14 +979,14 @@
       selos(q, op); botaoEtq(q, op);
       const nm = document.createElement("div"); nm.className = "nome"; nm.textContent = pastaDe(op.caminho) + " / " + op.caminho.split(/[\\/]/).pop();
       d.appendChild(q); d.appendChild(nm);
-      d.addEventListener("click", () => { tr.escolha = op; tr.marcado = true; log(`Trecho ${tr.ini.toFixed(1)}s: escolhido ${op.caminho.split(/[\\/]/).pop()}`, "ok"); fecharGaleria(); });
+      d.addEventListener("click", () => { escolheNoGrupo(tr, op); log(`Trecho ${tr.ini.toFixed(1)}s: escolhido ${op.caminho.split(/[\\/]/).pop()}`, "ok"); fecharGaleria(); });
       grade.appendChild(d);
     }
   }
   async function galeriaBuscar(n) {
     const tr = galTr; if (!tr) return;
     const rolagem = $("g_grade").scrollTop;
-    const usados = new Set(auto.filter((x) => x !== tr && x.escolha && x.marcado).map((x) => x.escolha.caminho));
+    const grp = grupoDe(tr), usados = new Set(auto.filter((x) => !grp.includes(x) && x.escolha && x.marcado).map((x) => x.escolha.caminho));
     tr.ops = await opcoesPara(tr, usados, n);
     if (!tr.escolha || !tr.ops.includes(tr.escolha)) { const e = tr.escolha && tr.ops.find((o) => o.caminho === tr.escolha.caminho); if (e) tr.escolha = e; }
     desenhaGaleria();
@@ -977,8 +1077,12 @@
   $("bAutoNada").addEventListener("click", () => { auto.forEach((t) => (t.marcado = false)); desenhaAuto(); });
   const fazColocarBroll = async () => {
     const infoQ = await jsxJson("mp_info()"), cQ = cfg();
-    const lista = auto.filter((t) => t.marcado && t.escolha).map((t) => ({ arquivo: t.escolha.caminho, t: t.ini, dur: t.dur, ini: iniDo(t.escolha, t.dur), escala: nucleo.escalaCobre(nucleo.dimensoesVideo(t.escolha.caminho, cQ), infoQ.largura, infoQ.altura) }));
+    const blocos = blocosBroll();
+    const lista = blocos.map(({ tr: t, dur }) => ({ arquivo: t.escolha.caminho, t: t.ini, dur, ini: iniDo(t.escolha, dur), escala: nucleo.escalaCobre(nucleo.dimensoesVideo(t.escolha.caminho, cQ), infoQ.largura, infoQ.altura) }));
     if (!lista.length) throw new Error("Nenhum trecho marcado com b-roll escolhido.");
+    const emendas = blocos.filter((b) => b.g.length > 1);
+    if (emendas.length) log("🔗 " + emendas.length + " grupo(s) de cenas emendadas: " + emendas.map((b) => fmt(b.ini) + " (" + b.g.length + " cenas, " + b.dur.toFixed(1) + " s)").join(" · ") + ".");
+    for (const b of blocos.filter((x) => x.curto)) log("  ⚠ " + fmt(b.ini) + ": o vídeo tem " + b.dur.toFixed(1) + " s e as cenas emendadas pediam " + b.quer.toFixed(1) + " s; o fim fica sem b-roll.", "aviso");
     // sem avatar piscando: b-roll que começa/termina a menos de 0,5 s de um corte da V1 estica até o corte
     try {
       const mp = await jsxJson("mp_mapaTimeline()"), cortes = (mp.video || []).filter((v) => v.tr === 0 && !v.extra).flatMap((v) => [v.ini, v.fim]);
@@ -992,7 +1096,7 @@
     if (r.audioTirado) log(`Tirei o áudio que veio junto com os b-rolls (${r.audioTirado}) e recoloquei ${r.restaurados} áudio(s) que ele tinha apagado.`, "aviso");
     for (const e of r.erros || []) log("  " + e, "aviso");
     {
-      const feitos = auto.filter((t) => t.marcado && t.escolha), itens = [];
+      const feitos = blocosBroll().map((b) => b.tr), itens = [];
       let trocas = 0;
       for (const t of feitos) {
         const trocou = t.padrao && t.escolha.caminho !== t.padrao;
@@ -1298,9 +1402,16 @@
       try { await fn(); feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); falhou.push(nome); return false; }
     };
     const copia0 = $("rv_copia").checked;
+    // selos combinados ANTES dos b-rolls entrarem (a previsão põe os b-rolls de mentira em cima da timeline)
+    let selosPlano = [];
+    if ($("mx_rev").checked && $("rv_selos").checked) {
+      try { const P = st.P || await previsaoPlano(); selosPlano = P.selos.filter((x) => !(st.selosFora || []).some((t) => Math.abs(t - x.t) < 0.3)); } catch (e) { log("  Não consegui prever os selos (" + e.message + ").", "aviso"); }
+    }
+    const doPlano = (x) => selosPlano.some((s) => Math.abs(s.t - x.t) < 0.3);
     try {
       if ($("mx_broll").checked && auto.some((t) => t.marcado && t.escolha)) await etapa("Colocar b-rolls", fazColocarBroll);
-      if ($("mx_leg").checked) await etapa("Legenda animada", async () => { $("l_trilha").value = "-2"; await fazLegenda(); });
+      legBloqueios = selosPlano.map(janelaSelo);
+      try { if ($("mx_leg").checked) await etapa("Legenda animada", async () => { $("l_trilha").value = "-2"; await fazLegenda(); }); } finally { legBloqueios = null; }
       // 2) câmera no rosto nos clipes da V1 (avatar / pessoa falando)
       if ($("mx_cam").checked) await etapa("Câmera no rosto (" + $("cm_modo").selectedOptions[0].textContent.split(":")[0].split("(")[0].trim() + ")", () => fazCamera({ soV1: true }));
       // 3) Revisor: telas pretas viram b-roll, transições, selos, punch-in, b-roll com texto; aplica tudo o que ele sugerir
@@ -1309,7 +1420,7 @@
         await etapa("Revisor (transições, selos, telas pretas, enquadramento)", async () => {
           let palavras = []; try { palavras = (await falaDaSequencia(cfg())).palavras || []; } catch (e) { log("  Sem a fala: selos ficam de fora.", "aviso"); }
           const r = await analisaRevisor(palavras);
-          for (const x of rev.sug) x.marcado = !(x.tipo === "selo" && (st.selosFora || []).some((t) => Math.abs(t - x.t) < 0.3));
+          for (const x of rev.sug) x.marcado = x.tipo === "selo" ? doPlano(x) : true;   // só os selos do plano: a legenda já abriu espaço pra eles
           log("  " + r.sug.length + " sugestão(ões); aplicando " + rev.sug.filter((x) => x.marcado).length + ".");
           if (rev.sug.some((x) => x.marcado)) await fazRevAplicar();
         });
@@ -1326,7 +1437,7 @@
   async function previsaoPlano() {
     const mapa = await jsxJson("mp_mapaTimeline()"), c = cfg();
     const cortes = (mapa.video || []).filter((v) => v.tr === 0 && !v.extra).flatMap((v) => [v.ini, v.fim]);
-    const marc = auto.filter((t) => t.marcado && t.escolha);
+    const marc = blocosBroll().map((b) => Object.assign({}, b.tr, { dur: b.dur }));   // cenas emendadas = um b-roll só
     const g = nucleo.grudaNosCortes(marc.map((t, i) => ({ k: i, t: t.ini, dur: t.dur })), cortes);
     const tri = parseInt($("r_trilha").value, 10) || 1;
     const falsos = g.map((x, i) => ({ tr: tri, i: 900 + i, ini: x.t, fim: x.t + x.dur, midia: marc[x.k].escolha.caminho, nome: marc[x.k].escolha.caminho.split(/[\\/]/).pop(), fx: [], extra: false }));
@@ -1345,7 +1456,7 @@
   }
   async function desenhaPlano() {
     const st = montarPend, box = $("mx_planoBox"); if (!st) return;
-    const P = await previsaoPlano(); st.selosFora = st.selosFora || [];
+    const P = await previsaoPlano(); st.selosFora = st.selosFora || []; st.P = P;
     const pc = (t) => (100 * t / P.dur).toFixed(2) + "%", el = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
     box.innerHTML = ""; box.style.display = "block";
     box.appendChild(el("div", "font-weight:700;margin:2px 0 4px", "📋 Plano da montagem (" + st.E.nome + ")"));
@@ -1360,18 +1471,21 @@
     box.appendChild(bar);
     box.appendChild(el("small", "display:block;opacity:.6;margin-bottom:6px", "cinza avatar · roxo b-roll · laranja destaque · branco transição · azul selo · 0 a " + fmt(P.dur)));
     // b-rolls: miniatura (clique = galeria pra trocar), fala, liga/desliga
-    for (const tr of auto) {
-      if (!tr.escolha && !tr.marcado) continue;
-      const lin = el("div", "display:flex;gap:6px;align-items:center;margin:3px 0;" + (tr.marcado ? "" : "opacity:.45"));
+    auto.forEach((tr, i) => {
+      if (!tr.escolha && !tr.marcado) return;
+      const lin = el("div", "display:flex;gap:6px;align-items:center;margin:3px 0;" + (tr.marcado ? "" : "opacity:.45") + (tr.liga || (auto[i + 1] && auto[i + 1].liga) ? ";background:rgba(140,81,255,.12);border:1px solid #8C51FF;border-radius:6px;padding:2px 4px" : ""));
       const cb = el("input"); cb.type = "checkbox"; cb.checked = tr.marcado; cb.title = "Liga/desliga este b-roll";
-      cb.addEventListener("change", () => { tr.marcado = cb.checked; tarefa("Atualizar plano", desenhaPlano); });
+      cb.addEventListener("change", () => { marcaGrupo(tr, cb.checked); redesenhaTudo(); });
       const mini = tr.escolha ? quadroScrub(tr.escolha) : el("div", "", "—"); if (!tr.escolha) mini.className = "quadro";
       mini.title = "Clique pra trocar este b-roll"; mini.addEventListener("click", () => abrirGaleria(tr));
       const tx = el("div", "flex:1;min-width:0;font-size:11px;line-height:1.3");
       tx.appendChild(el("b", "", fmt(tr.ini) + " · " + tr.dur.toFixed(1) + " s  ")); tx.appendChild(document.createTextNode(tr.texto));
       tx.appendChild(el("div", "opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", tr.escolha ? tr.escolha.caminho.split(/[\\/]/).pop() : "sem b-roll"));
-      lin.appendChild(cb); lin.appendChild(mini); lin.appendChild(tx); box.appendChild(lin);
-    }
+      const av = avisoGrupo(i); if (av) tx.appendChild(el("div", "color:" + (av.curto ? "#ffb547" : "#cdbbff"), av.txt));
+      lin.appendChild(cb); lin.appendChild(mini); lin.appendChild(tx);
+      if (i > 0) { const lk = botaoLiga(i, redesenhaTudo); lk.style.cssText = "width:26px;flex:0 0 26px;align-self:stretch;margin:0;padding:0"; lin.appendChild(lk); }
+      box.appendChild(lin);
+    });
     // selos e destaques
     if (P.selos.length) {
       const l = el("div", "margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center"); l.appendChild(el("small", "opacity:.7", "Selos:"));
@@ -1389,7 +1503,13 @@
     const ok = el("button", "flex:2;margin:0", "✅ Continuar montagem"); ok.addEventListener("click", () => tarefa("🪄 Continuar montagem", fazMontar2));
     const nao = el("button", "flex:1;margin:0", "✖ Parar aqui"); nao.title = "A sequência fica cortada e com trilha; os b-rolls sugeridos continuam na aba Vídeos";
     nao.addEventListener("click", () => { montarPend = null; box.style.display = "none"; box.innerHTML = ""; log("Montagem parada no plano. Os b-rolls sugeridos estão na aba 🎬 Vídeos.", "aviso"); });
-    bt.appendChild(ok); bt.appendChild(nao); box.appendChild(bt);
+    if ($("mx_leg").checked) {
+      const tx = el("button", "flex:1.4;margin:0", ed && ed.previa ? "📝 Texto conferido ✓" : "📝 Conferir o texto");
+      tx.title = "Abre a transcrição na aba 💬 Legendas pra você corrigir antes da legenda ser gerada. Depois volte aqui e clique em Continuar.";
+      tx.addEventListener("click", () => tarefa("Conferir o texto", async () => { await conferirTexto(); log("Corrigiu? Volte na aba ✂️ Corte e clique em ✅ Continuar montagem.", "aviso"); }));
+      bt.appendChild(ok); bt.appendChild(tx); bt.appendChild(nao);
+    } else { bt.appendChild(ok); bt.appendChild(nao); }
+    box.appendChild(bt);
   }
   $("bMontar").addEventListener("click", () => tarefa("🪄 Montar edição", fazMontar));
 
@@ -1452,11 +1572,21 @@
     return pre + num + (k > 1 ? "_" + k : "") + $("e_sufixo").value.trim() + ($("e_extra").value.trim() ? " " + $("e_extra").value.trim() : "");
   }
   // cada bloco é um criativo; com 🔗 ele é a variação de hook do criativo de cima (C175 → C175_2 → C175_3)
+  // variação k do nome do criativo de cima: C175_NOV_D_G4 → C175_2_NOV_D_G4; ..._H1 → ..._H2
+  function variacaoDe(nome, k) {
+    nome = String(nome).trim();
+    if (/_H\d+(?=$|[\s_.])/i.test(nome)) return nome.replace(/_H\d+(?=$|[\s_.])/i, "_H" + k);
+    const m = /^([A-Za-z]*\d+(?:V\d+)?)(_\d+(?=$|[\s_]))?(.*)$/.exec(nome);
+    return m ? m[1] + "_" + k + m[3] : nome + "_" + k;
+  }
   function montaVersoes() {
-    let n = -1, k = 1;
+    let n = -1, k = 1, cab = null, base = null;   // base = último nome digitado num criativo: os de baixo continuam a numeração dele
     exp.pecas.forEach((p, i) => {
-      if (i > 0 && p.link) k++; else { n++; k = 1; }
-      p.auto = nomeVersao(n, k);
+      if (i > 0 && p.link && cab) { k++; p.auto = variacaoDe(cab.manual || cab.auto, k); return; }
+      n++; k = 1; cab = p;
+      p.auto = base ? base.pre + (base.num + n - base.n) + base.resto : nomeVersao(n, 1);
+      const m = p.manual && /^([A-Za-z]*)(\d+)(.*)$/.exec(p.manual.trim());
+      if (m) base = { pre: m[1], num: parseInt(m[2], 10), resto: m[3], n };
     });
     exp.versoes = exp.pecas.filter((p) => p.exportar).map((p) => ({ nome: (p.manual || p.auto).trim(), partes: [[p.ini, p.fim]], marcada: true }));
   }
@@ -1595,7 +1725,16 @@
   const BANCO_SFX = "F:/Assets vídeos/Banco de ÁUDIO/Efeitos sonoros úteis";
   const memSom = {};
   let revSomNivel = "cheio", revTransDur = 0.3, revTransCada = 6;
-  function kitAtual(c) { return nucleo.kitSfx([...pastasBib(), fs.existsSync(BANCO_SFX) ? BANCO_SFX : "", MH_AUDIO, c.pastaSfx || ""]); }
+  // transições: cada tipo de som vem do seu Banco de ÁUDIO; Mr. Horse só completa o que o banco não tem (glitch, riser); os gerados por código por último
+  function kitAtual(c) {
+    const banco = fs.existsSync(BANCO_SFX) ? nucleo.kitSfx([BANCO_SFX]) : {}, outros = nucleo.kitSfx([...pastasBib(), MH_AUDIO]), padrao = nucleo.kitSfx([c.pastaSfx || ""]), kit = {};
+    const PRIM = /^(whoosh|pop|ding|tick|flash|impacto|dinheiro)$/;   // no resto (zoom, glitch, riser, reverso) junta banco + Mr. Horse
+    for (const k of new Set([...Object.keys(banco), ...Object.keys(outros), ...Object.keys(padrao)])) {
+      const b = banco[k] || [], o = outros[k] || [];
+      kit[k] = PRIM.test(k) && b.length ? b : b.length + o.length ? [...b, ...o] : padrao[k] || [];
+    }
+    return kit;
+  }
   // camadas de som da transição (whoosh + reforço), cada uma com variação de tom pra nunca soar igual
   function sonsTrans(tipo, c, t, kit) {
     // light leak: o som que você aprovou (Transition Basic 03 do Mr. Horse), sempre igual, sem variação de tom
@@ -1926,14 +2065,15 @@
         const pasta = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "selos"); fs.mkdirSync(pasta, { recursive: true });
         const t0 = Date.now();
         // com legenda na tela, o selo sobe (não briga com ela)
-        const temLeg = rev.mapa.video.some((v) => /legenda/i.test((v.nome || "") + " " + (v.midia || "")));
+        const temLeg = rev.mapa.video.some((v) => /legenda/i.test((v.nome || "") + " " + (v.midia || "")) && selos.some((x) => { const a = x.t + 0.03, b = x.t + Math.min(2.6, Math.max(1.3, x.dur || 1.6)) - 0.03; return v.ini < b && v.fim > a; }));   // tempo real do selo, sem a folga
+        log("  " + (temLeg ? "Tem legenda embaixo de algum selo: os selos sobem pro alto da tela." : "Nenhuma legenda embaixo dos selos: eles ficam no centro."));
         const pecas = await nucleo.renderizarSelos({ selos, largura: info.largura, altura: info.altura, fps: info.fps, pasta, cfg: c, log, topo: temLeg ? 27 : 66 });
         log("  render dos selos pronto em " + Math.round((Date.now() - t0) / 1000) + " s", "ok");
         const tt = await jsxJson("mp_trilhaTopo()");
         const r = await jsxJson("mp_colocarVideos(" + str(JSON.stringify(pecas)) + ", " + (tt.trilha - 1) + ", \"Selos\")");
         log(r.colocados + " selo(s) na V" + r.trilha + (tt.criada ? " (trilha nova)" : ""), "ok");
         for (const e of r.erros || []) log("  " + e, "aviso");
-        for (const x of selos) { const a = path.join(c.pastaSfx || "", x.num ? "ding.wav" : "pop.wav"); if (fs.existsSync(a)) sfx.push({ arquivo: a, t: x.t + 0.05 }); }
+        for (const x of selos) { const a = (/\b(reais|real|dinheiro)\b|r\$/i.test(x.texto || "") && somBanco("dinheiro")) || path.join(c.pastaSfx || "", x.num ? "ding.wav" : "pop.wav"); if (fs.existsSync(a)) sfx.push({ arquivo: a, t: x.t + 0.05 }); }   // valor em reais = som de dinheiro
         feitos.push(...selos);
       }
     }

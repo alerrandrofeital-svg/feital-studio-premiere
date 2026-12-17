@@ -66,6 +66,13 @@
     .resumo { padding: 6px 8px; margin-bottom: 6px; border-radius: 6px; background: rgba(140,81,255,.14); color: #fff; font-size: 11px; }
     .take { align-items: flex-start; font-size: 11px; margin: 3px 0; cursor: pointer; } .take span:hover { color: #fff; text-decoration: underline; }
     .trecho .vazio { font-size: 11px; color: var(--aviso); }
+    .trecho > .liga { flex: 0 0 28px; width: 28px; align-self: stretch; margin: 0; padding: 0; font-size: 13px; background: transparent; border: 1px dashed rgba(255,255,255,.18); border-radius: 6px; opacity: .5; cursor: pointer; }
+    .trecho > .liga:hover { opacity: 1; border-color: #8C51FF; }
+    .trecho > .liga.on { opacity: 1; background: rgba(140,81,255,.28); border: 1px solid #8C51FF; }
+    .trecho.grupo, .trecho.grupo.off { border-color: #8C51FF; background: rgba(140,81,255,.10); }
+    .trecho.ligada { margin-top: -3px; }
+    .trecho .avisoGrupo { font-size: 11px; color: #cdbbff; margin-top: 4px; }
+    .trecho .avisoGrupo.curto { color: var(--aviso); }
     .lista-audio { margin-top: 6px; max-height: 360px; overflow: auto; }
     .faixa { display: flex; align-items: center; gap: 6px; padding: 5px 6px; margin-bottom: 4px; border: 1px solid var(--borda); border-radius: 6px; background: #161616; }
     .faixa button { width: 26px; height: 26px; margin: 0; padding: 0; text-align: center; flex: none; }
@@ -255,6 +262,7 @@
   <details id="caixaTexto">
     <summary>📝 Texto da legenda</summary>
     <small class="desc">Clique numa palavra pra levar a agulha até ela. Corrija direto no campo; apague o texto pra tirar a palavra; ★ liga/desliga o destaque.</small>
+    <button id="bEdConferir" style="margin-top:6px">📝 Conferir o texto antes de gerar<small>Só transcreve (rápido, sem render). Corrija aqui e o ✨ Gerar legenda já usa o texto certo</small></button>
     <div class="linha" style="margin-top:6px"><button id="bEdCarregar">📂 Abrir a última</button><button id="bEdSalvar">💾 Salvar</button></div>
     <div id="editor" class="editor"><span class="fraco">Gere uma legenda ou abra a última.</span></div>
     <button id="bLegRefaz">🔁 Refazer legenda com este texto<small>Salva, renderiza de novo e coloca na trilha (apague a antiga antes)</small></button>

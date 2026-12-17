@@ -45,6 +45,8 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 - **5 estilos:** feital, impacto, karaokê, editorial e minimal. Cada um tem prévia animada ao vivo.
 - **Personalização:** cor, tamanho, sombra, contorno, fonte de destaque e palavras-chave em outra cor.
 - **Editor do texto:** corrige o que o whisper errou. A correção vale para tudo que usa a transcrição.
+- **📝 Conferir o texto antes de gerar:** só transcreve, sem render, e abre o texto em frases. O ✨ Gerar legenda (e o 🪄 Montar) já usa o texto corrigido.
+- **Sem texto em cima de texto:** onde entra um selo, a legenda e o destaque em itálico saem da tela enquanto ele aparece.
 - Também tem:
   - censura de palavrão;
   - lista de correções automáticas ("o que o whisper escreveu = o certo");
@@ -68,6 +70,8 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 - **🪄 Montar com plano:** corta, nivela, põe a trilha e escolhe os b-rolls; depois para e mostra o plano (régua do tempo, miniaturas, transições, selos e destaques) para você trocar o que quiser antes de colocar o resto.
   - B-roll que começa ou termina a menos de 0,5 s de um corte é esticado até o corte, sem piscadas.
   - Não entra flash entre dois pedaços do mesmo avatar.
+  - O plano tem o botão 📝 para conferir o texto da legenda antes de continuar.
+- **🔗 Emendar cenas de b-roll:** na lista de b-rolls (e no plano), o 🔗 faz a cena continuar o vídeo da cena de cima. Duas, três ou mais cenas viram um b-roll só, sem corte. Clicar numa miniatura de qualquer cena do grupo troca o vídeo do grupo todo, e um aviso aparece se o vídeo for curto demais.
 - **🔍 Punch-in:** zoom de 110 a 115% nas ênfases e nas mudanças de frase, seco ou gradual, pelo efeito Transformar.
 - **✨ Transições de contexto:** entram nas entradas e saídas de um clipe de certa cor (por exemplo, o avatar).
   - Os tipos se revezam: deslize com desfoque direcional, zoom in, zoom out, glitch e light leak gerado pelo próprio painel.
@@ -77,11 +81,13 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 ### 🔊 Sons
 - **SFX pela fala:** regras simples em texto (`sfx-padrao/regras.txt`). Por exemplo, `desconto = ding.wav`, ou `@numero = ding.wav` para qualquer número falado.
 - **Biblioteca de SFX:** aponta pastas suas de efeitos e nivela tudo num volume alvo.
+- **Sons de verdade primeiro:** pop, ding, click, woosh, impacto, obturador de câmera e dinheiro vêm da sua pasta de efeitos quando ela existe. Os sons gerados por síntese só entram se faltar algum. Selo com valor em reais toca som de dinheiro.
 - **Música e efeitos por descrição:** busca na sua biblioteca. Sempre com ganho fixo, sem keyframes de volume.
 
 ### 📦 Exportar
 - **Exportar trechos por cor:** cada trecho de uma cor de rótulo sai em `.mp3`.
 - **Montar as versões e exportar:** lê os pedaços da sequência, pelos espaços vazios ou pelos marcadores. Junta cada gancho (hook) com o corpo em sequências aninhadas e manda tudo para a fila do **Media Encoder**, com nomes no padrão `C175_..._H1`, `C175_2_..._H2`.
+  - A variação marcada com 🔗 segue o nome que você digitou no criativo de cima (`C175_NOV_D_G4` → `C175_2_NOV_D_G4`), e os criativos de baixo continuam a numeração dele.
 
 ### ⚙️ Ajustes
 - **Temas:** Vitral, Aero, Aqua, Pôr do sol, Esmeralda, Grafite e Clássico, todos em vidro fosco no estilo glassmorphism / Frutiger Aero.
