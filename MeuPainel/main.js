@@ -821,7 +821,8 @@
     const arq = arqTransc(info, clipes);
     if (fs.existsSync(arq)) {
       let pal = []; try { pal = JSON.parse(fs.readFileSync(arq, "utf8")); } catch (e) {}
-      if (pal.length && pal[0].v === 2) { log("Reaproveitando a transcrição de \"" + info.nome + "\" (os clipes da " + fonte + " não mudaram)"); return { info, arq, palavras: pal }; }
+      if (pal.length && (pal[0].v === 3 || (pal[0].v === 2 && "chave" in pal[0]))) {   // v3 = silêncios longos transcritos à parte; v2 com "chave" = texto que você conferiu
+       const antes = pal.length; pal = nucleo.tiraNaoFala(pal); if (pal.length < antes) { fs.writeFileSync(arq, JSON.stringify(pal)); log("Tirei " + (antes - pal.length) + " palavra(s) que não eram fala ([MÚSICA DE FUNDO] e parecidas)."); } log("Reaproveitando a transcrição de \"" + info.nome + "\" (os clipes da " + fonte + " não mudaram)"); return { info, arq, palavras: pal }; }
       const wavCortado = arq.replace(/\.json$/, ".wav");
       if (pal.length && fs.existsSync(wavCortado) && fs.existsSync(c.whisper)) {
         log("Refazendo a transcrição com o tempo por palavra mais preciso (DTW)…");
@@ -1039,10 +1040,17 @@
     const ideias = nucleo.lerIdeias(c.ideias); if (ideias.length) log(`${ideias.length} ideia(s) no dicionário de b-roll`);
     let ant = ""; auto = []; await atualizaUsadosSeq();
     const nBloco = await atualizaBloco(); if (doBloco.size) log(`🔁 ${doBloco.size} b-roll(s) já usados em ${nBloco} outra(s) sequência(s) do projeto ficam de fora`);
+    // 🧠 o Qwen local lê o roteiro inteiro e escreve uma cena filmável pra cada trecho (sem Ollama: busca pelas palavras, como antes)
+    let vis = [];
+    try {
+      const t0 = Date.now(); log("🧠 Qwen lendo o roteiro e escrevendo a cena de cada trecho…");
+      vis = await nucleo.buscasVisuais(trechos, { publico: $("mx_homens") && $("mx_homens").checked ? "homem idoso" : "" }, (k, n) => log("  " + k + "/" + n + " trechos", "fraco"));
+      log("🧠 " + vis.filter(Boolean).length + " de " + trechos.length + " buscas escritas pela IA (" + Math.round((Date.now() - t0) / 1000) + " s). Dá pra editar qualquer uma na lista.", "ok");
+    } catch (e) { log("🧠 IA do roteiro indisponível (" + String(e.message || e).slice(0, 100) + "): buscando pelas palavras da fala. Abra o Ollama pra usar.", "aviso"); }
     for (const [i, t] of trechos.entries()) {
-      const base = nucleo.consultaDe(t.texto), ideia = nucleo.ideiaPara(t.texto, ideias, i);
-      const q = ideia ? ideia.q : (base.split(" ").length < 3 ? (ant + " " + base).trim() : base); ant = base;   // dicionário de ideias > frase > contexto da anterior
-      const tr = { ...t, q, ideia: !!ideia, pasta: ideia ? ideia.pasta : "", marcado: i % freq === 0 && t.ini >= 1.5, ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
+      const base = nucleo.consultaDe(t.texto), ideia = vis[i] ? null : nucleo.ideiaPara(t.texto, ideias, i);
+      const q = vis[i] || (ideia ? ideia.q : (base.split(" ").length < 3 ? (ant + " " + base).trim() : base)); ant = base;   // IA do roteiro > dicionário de ideias > frase > contexto da anterior
+      const tr = { ...t, q, ideia: !!ideia, ia: !!vis[i], pasta: ideia ? ideia.pasta : "", marcado: i % freq === 0 && t.ini >= 1.5, ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
       tr.ops = await opcoesPara(tr, usados); tr.escolha = tr.ops.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || tr.ops.find((o) => !usados.has(o.caminho)) || tr.ops[0] || null;
       tr.padrao = tr.escolha ? tr.escolha.caminho : null;
       if (tr.escolha && tr.marcado) usados.add(tr.escolha.caminho);
@@ -1100,14 +1108,15 @@
       let trocas = 0;
       for (const t of feitos) {
         const trocou = t.padrao && t.escolha.caminho !== t.padrao;
-        itens.push({ caminho: t.escolha.caminho, q: t.q, w: trocou ? 1 : 0.4 });
+        // só aprende o que VOCÊ trocou: gravar a sugestão automática fazia ela voltar sempre (vídeos "coringa")
         if (trocou) {
+          itens.push({ caminho: t.escolha.caminho, q: t.q, w: 1 });
           trocas++;
           const i = t.ops.findIndex((o) => o.caminho === t.escolha.caminho);
           for (const o of t.ops.slice(0, Math.min(Math.max(i, 0), 3))) if (o.caminho !== t.escolha.caminho) itens.push({ caminho: o.caminho, q: t.q, w: -0.25 });
         }
       }
-      await aprende(itens, "✨ Aprendi com " + feitos.length + " escolha(s)" + (trocas ? " (" + trocas + " em que você trocou a sugestão)" : "") + ". As próximas buscas parecidas já vêm com elas no topo.");
+      if (itens.length) await aprende(itens, "✨ Aprendi com " + trocas + " troca(s) suas. As próximas buscas parecidas já vêm com elas no topo.");
       registraUso(feitos.map((t) => t.escolha.caminho));
     }
     // whoosh na entrada de cada b-roll (na trilha dos SFX)
@@ -2113,8 +2122,20 @@
 
   // ---------- 🎭 trechos do avatar (HeyGen) ----------
   (function () { try { const v = localStorage.getItem("meupainel_avcob"); if (v) $("v_cob").value = v; } catch (e) {} })();
-  $("v_cob").addEventListener("change", () => { try { localStorage.setItem("meupainel_avcob", $("v_cob").value); } catch (e) {} if (av) { av.lista = nucleo.trechosAvatar(av.palavras, { secoes: av.secoes, blocos: av.blocos, cobertura: parseFloat($("v_cob").value) }); desenhaAv(); } });
-  let av = null; // { palavras, secoes, blocos, lista, info, arq }
+  $("v_cob").addEventListener("change", () => { try { localStorage.setItem("meupainel_avcob", $("v_cob").value); } catch (e) {} if (av) { av.lista = nucleo.trechosAvatar(av.palavras, { secoes: av.secoes, blocos: av.blocos, cobertura: parseFloat($("v_cob").value) }); aplicaIA(); desenhaAv(); } });
+  let av = null; // { palavras, secoes, blocos, lista, info, arq, E (vetores das frases p/ a IA) }
+  // 🤖 sugestão aprendida com os seus criativos (avatar-modelo.json): "% avatar" ao lado de cada frase
+  let avModelo = null;
+  function aplicaIA() {
+    if (!av || !av.E || av.E.length !== av.lista.length || !avModelo) return;
+    const p = nucleo.probAvatar(av.lista, av.E, av.blocos, avModelo);
+    av.lista.forEach((x, i) => { x.ia = p[i]; });
+  }
+  async function iaAvatar() {
+    if (!avModelo) avModelo = JSON.parse(fs.readFileSync(path.join(DIR, "avatar-modelo.json"), "utf8"));
+    const r = await pedir({ cmd: "frases", textos: av.lista.map((x) => x.texto) });
+    av.E = r.vet; aplicaIA();
+  }
   function desenhaAv() {
     const box = $("v_res"); box.innerHTML = "";
     if (!av) { $("v_acoes").style.display = "none"; return; }
@@ -2122,6 +2143,14 @@
     const r = document.createElement("div"); r.className = "resumo";
     r.textContent = segs.length + " trecho(s) de avatar · " + durAv.toFixed(1) + " s" + (av.blocos.length > 1 ? " · " + av.blocos.length + " criativos" : "");
     box.appendChild(r);
+    if (av.lista.some((x) => x.ia != null)) {
+      const sim = av.lista.filter((x) => x.ia >= 0.5), junto = av.lista.filter((x) => (x.ia >= 0.5) === !!x.marcado).length;
+      const ri = document.createElement("small"); ri.className = "desc";
+      ri.textContent = "🤖 A IA treinada nos seus criativos sugere " + sim.length + " frase(s) de avatar · concorda com as regras em " + Math.round(100 * junto / av.lista.length) + "%. O % aparece ao lado de cada frase.";
+      const bi = document.createElement("button"); bi.textContent = "🤖 Marcar como a IA sugere"; bi.style.marginTop = "4px";
+      bi.addEventListener("click", () => { av.lista.forEach((x) => { if (x.ia != null) x.marcado = x.ia >= 0.5; }); desenhaAv(); log("Marquei as frases que a IA sugeriu. Dá pra ajustar uma a uma na lista.", "ok"); });
+      box.appendChild(ri); box.appendChild(bi);
+    }
     let ultimo = "";
     av.lista.forEach((x) => {
       const cab = (av.blocos.length > 1 ? "Criativo " + (x.bloco + 1) + " · " : "") + (x.secao || "");
@@ -2131,6 +2160,7 @@
       cb.addEventListener("change", () => { x.marcado = cb.checked; desenhaAv(); });
       const sp = document.createElement("span"); sp.textContent = x.ini.toFixed(1) + "s  " + x.texto + (x.motivo ? "  · " + x.motivo : "");
       if (x.marcado) sp.style.color = "#ff9ad5";
+      if (x.ia != null) { const b = document.createElement("b"); b.textContent = "  🤖 " + Math.round(100 * x.ia) + "%"; b.style.fontWeight = "600"; b.style.color = x.ia >= 0.5 ? "#ff9ad5" : "#9a92b0"; b.title = "Chance de ser avatar, pelo que a IA aprendeu dos seus criativos"; sp.appendChild(b); }
       sp.addEventListener("click", (e) => { e.preventDefault(); jsx("mp_irPara(" + x.ini + ")"); });
       d.appendChild(cb); d.appendChild(sp); box.appendChild(d);
     });
@@ -2155,6 +2185,8 @@
     av.lista = nucleo.trechosAvatar(pal, { secoes, blocos, cobertura: parseFloat($("v_cob").value) });
     desenhaAv(); $("caixaAvatar").open = true;
     log(nucleo.segmentosAvatar(av.lista).length + " trecho(s) de avatar escolhidos pelo contexto. Revise na lista.", "ok");
+    try { await iaAvatar(); desenhaAv(); log("🤖 Sugestão da IA pronta: o % de cada frase está na lista (≥ 50% = ela colocaria avatar).", "ok"); }
+    catch (e) { log("🤖 Sugestão da IA indisponível agora (" + String(e.message || e).slice(0, 120) + "). As regras continuam valendo.", "fraco"); }
   }));
   const segsAv = async () => {
     if (!av) throw new Error("Clique em Escolher os trechos primeiro.");

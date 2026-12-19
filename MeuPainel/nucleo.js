@@ -18,17 +18,34 @@ function rodar(exe, args) {
 // Corta o trecho usado do clipe e transcreve palavra por palavra. Devolve [{palavra, t}] em tempo de linha do tempo.
 async function transcreverClipe(clipe, cfg, log) {
   const tmp = path.join(os.tmpdir(), "meupainel"); fs.mkdirSync(tmp, { recursive: true });
-  const base = path.join(tmp, "trecho_" + Date.now());
+  const base = path.join(tmp, "trecho_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7));
   const dur = Math.max(0.1, clipe.saida - clipe.entrada);
   await rodar(cfg.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(clipe.entrada), "-t", String(dur), "-i", clipe.midia, "-vn", "-ar", "16000", "-ac", "1", base + ".wav"]);
   log && log(`  áudio extraído (${dur.toFixed(1)} s), transcrevendo…`);
+  // silêncio longo no meio (ex.: vários criativos na mesma sequência): o whisper "estica" as palavras pra dentro dele
+  // e o tempo de tudo que vem depois sai errado. Transcreve cada pedaço com fala separado e soma o deslocamento.
+  if (!clipe.semDividir && dur > 20) {
+    let sil = []; try { sil = await detectarSilencios({ midia: base + ".wav", entrada: 0, saida: dur, inicio: 0 }, cfg, { ruido: -45, minDur: 3 }); } catch (e) { /* segue inteiro */ }
+    if (sil.length) {
+      const partes = []; let ini = 0;
+      for (const [a, b] of sil) { if (a - ini > 0.3) partes.push([Math.max(0, ini - 0.3), Math.min(dur, a + 0.3)]); ini = b; }
+      if (dur - ini > 0.3) partes.push([Math.max(0, ini - 0.3), dur]);
+      if (partes.length > 1 || (partes[0] && (partes[0][0] > 1 || partes[0][1] < dur - 1))) {
+        log && log(`  ${sil.length} silêncio(s) longo(s): transcrevendo ${partes.length} pedaço(s) com fala separados (tempo das palavras certo)`);
+        let todas = [];
+        for (const [x, y] of partes) todas = todas.concat(await transcreverClipe({ midia: base + ".wav", entrada: x, saida: y, inicio: clipe.inicio + x, fim: clipe.inicio + y, semDividir: true }, cfg, null));
+        try { fs.unlinkSync(base + ".wav"); } catch (e) { /* ok */ }
+        return todas;
+      }
+    }
+  }
   // DTW: tempo de cada palavra bem mais preciso (testado contra o gabarito da ElevenLabs: erro típico 40 ms x 80–110 ms)
   const nomeModelo = (path.basename(cfg.modelo || "").match(/ggml-(tiny|base|small|medium|large-v3-turbo|large-v3|large-v2|large-v1)/) || [])[1];
   const dtw = { "large-v3-turbo": "large.v3.turbo", "large-v3": "large.v3", "large-v2": "large.v2", "large-v1": "large.v1" }[nomeModelo] || nomeModelo;
   const thr = String(Math.max(2, os.cpus().length - 2));
   if (dtw) {
     try {
-      await rodar(cfg.whisper, ["-m", cfg.modelo, "-l", cfg.idioma || "pt", "-dtw", dtw, "-nfa", "-ojf", "-of", base, "-t", thr, "-f", base + ".wav"]);
+      await rodar(cfg.whisper, ["-m", cfg.modelo, "-l", cfg.idioma || "pt", "-dtw", dtw, "-nfa", "-sns", "-ojf", "-of", base, "-t", thr, "-f", base + ".wav"]);
       const jd = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
       const ws = [];   // junta os tokens em palavras (token que começa com espaço abre palavra nova)
       for (const seg of jd.transcription || []) for (const tk of seg.tokens || []) {
@@ -37,6 +54,7 @@ async function transcreverClipe(clipe, cfg, log) {
         const fim = tk.offsets ? tk.offsets.to / 1000 : td + 0.2;
         if (/^\s/.test(tx) || !ws.length) ws.push({ bruto: tx.trim(), t: td, fimTk: fim }); else { const u = ws[ws.length - 1]; u.bruto += tx; u.fimTk = fim; }
       }
+      ws.splice(0, ws.length, ...tiraNaoFala(ws));
       if (ws.length && ws.some((w) => w.t > 0)) {
         try { fs.unlinkSync(base + ".wav"); fs.unlinkSync(base + ".json"); } catch (e) { /* ok */ }
         const pal = [];
@@ -44,13 +62,13 @@ async function transcreverClipe(clipe, cfg, log) {
           const prox = ws[i + 1], t = Math.max(0, w.t), f = prox ? Math.max(t + 0.08, Math.min(prox.t, w.fimTk + 0.1)) : Math.max(t + 0.2, w.fimTk);
           const nn = normalizar(w.bruto);
           if (!nn) { if (pal.length) pal[pal.length - 1].bruto += w.bruto; return; }   // pontuação solta
-          for (const p of nn.split(" ")) pal.push({ palavra: p, bruto: w.bruto, t: +(clipe.inicio + t).toFixed(3), f: +(clipe.inicio + f).toFixed(3), v: 2 });
+          for (const p of nn.split(" ")) pal.push({ palavra: p, bruto: w.bruto, t: +(clipe.inicio + t).toFixed(3), f: +(clipe.inicio + f).toFixed(3), v: 3 });
         });
         return pal;
       }
     } catch (e) { /* sem DTW nessa versão do whisper: cai no modo antigo */ }
   }
-  await rodar(cfg.whisper, ["-m", cfg.modelo, "-l", cfg.idioma || "pt", "-ml", "1", "-sow", "-oj", "-of", base, "-t", thr, "-f", base + ".wav"]);
+  await rodar(cfg.whisper, ["-m", cfg.modelo, "-l", cfg.idioma || "pt", "-ml", "1", "-sow", "-sns", "-oj", "-of", base, "-t", thr, "-f", base + ".wav"]);
   const j = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
   try { fs.unlinkSync(base + ".wav"); fs.unlinkSync(base + ".json"); } catch (e) { /* ok */ }
   const palavras = [];
@@ -64,7 +82,25 @@ async function transcreverClipe(clipe, cfg, log) {
       for (const p of n.split(" ")) palavras.push({ palavra: p, bruto: w, t: t0, f: Math.max(t1, t0 + 0.08) });
     }
   }
-  return palavras;
+  return tiraNaoFala(palavras);
+}
+
+// o whisper às vezes escreve o que não é fala: [MÚSICA DE FUNDO], (risos), ♪ … — tira esses pedaços (vêm em vários tokens)
+function tiraNaoFala(lista) {
+  const out = []; let dentro = 0, n = 0;
+  for (const x of lista) {
+    const s = String(x.bruto != null ? x.bruto : x.palavra || "").trim();
+    const abre = (s.match(/[\[(]/g) || []).length, fecha = (s.match(/[\])]/g) || []).length;
+    if (/[♪♫]/.test(s)) continue;
+    if (dentro > 0 || abre > 0) {
+      dentro = Math.max(0, dentro + abre - fecha); n++;
+      if (n > 8) { dentro = 0; n = 0; }   // parêntese que nunca fecha: não apaga o resto da fala
+      if (!dentro) n = 0;
+      continue;
+    }
+    out.push(x);
+  }
+  return out;
 }
 
 // regras.txt: "palavra ou frase = arquivo.wav" (linhas com # são comentário)
@@ -1474,4 +1510,57 @@ window.__timelines["main"] = tl;</script>
   return pecas;
 }
 
-module.exports = { textoNoVideo, grudaNosCortes, marcarDestaques, trechosDestaque, kitSfx, sonsDaTransicao, variacaoSom, flashTransicao, cenasDaTimeline, caminhoCamera, dimensoesVideo, escalaCobre, renderizarSelos, partesDoSelo, revisarTimeline, somCurto, picoDoSom, luzesTransicao, coresDaTimeline, cssPerso, htmlPrevia, envelope, deslocamento, sincronizarPalavras, nivelarPara, medirLoudness, comGanho, sfxNivelado, bibliotecaSfx, sfxDaBiblioteca, categoriaDoSom, limitarTrechos, blocosRosa, rodarAoVivo, acompanhaRender, marcasDeSecao, trechosAvatar, segmentosAvatar, blocosDeClipes, posicionarPedacos, chavesDucking, eventosPunchin, audioDosPedacos, trilhaComDucking, transcreverBlocos, detectarSilencios, subtrair, frasesDe, repeteTake, planoDeCorte, lerIdeias, ideiaPara, normalizar, transcreverClipe, lerRegras, casarRegras, somDoMarcador, rodar, lerLista, prepararPalavras, gerarSrt, listarEstilos, renderizarLegenda, trechosDeFala, trechosBroll, consultaDe };
+// "% avatar" aprendido com os seus criativos (avatar-aprende/treinar.py): regressão logística sobre
+// o texto da frase (vetor multilíngue), as vizinhas e a posição no criativo. E = vetores das frases, na ordem de `lista`.
+function probAvatar(lista, E, blocos, M) {
+  const MOT = M.motivos, dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  const porBloco = {}; lista.forEach((x, i) => (porBloco[x.bloco] = porBloco[x.bloco] || []).push(i));
+  const out = new Array(lista.length).fill(null);
+  for (const [b, ids] of Object.entries(porBloco)) {
+    const B = blocos[+b] || { ini: lista[ids[0]].ini, fim: lista[ids[ids.length - 1]].fim }, n = ids.length;
+    ids.forEach((i, k) => {
+      const x = lista[i], d = Math.max(0.01, x.fim - x.ini);
+      const num = [(x.ini - B.ini) / Math.max(1, B.fim - B.ini), Math.min(x.ini - B.ini, 60) / 60, Math.min(B.fim - x.fim, 60) / 60, Math.min(d, 10) / 10,
+        k === 0 ? 1 : 0, k === n - 1 ? 1 : 0, k <= 1 ? 1 : 0, Math.min(x.pontos || 0, 6) / 6, ...MOT.map((m) => (x.motivo === m ? 1 : 0))];
+      let z = M.vies;
+      num.forEach((v, j) => { z += ((v - M.media[j]) / (M.escala[j] || 1)) * M.pesos_num[j]; });
+      z += dot(E[i], M.pesos_txt);
+      const a = k > 0 ? E[ids[k - 1]] : null, c = k < n - 1 ? E[ids[k + 1]] : null;
+      if (a || c) { const v = E[i].map((_, j) => ((a ? a[j] : 0) + (c ? c[j] : 0)) / 2); z += dot(v, M.pesos_viz); }
+      out[i] = 1 / (1 + Math.exp(-z));
+    });
+  }
+  return out;
+}
+// 🧠 busca visual: o Qwen local (Ollama) lê o roteiro inteiro e escreve, pra cada trecho, uma CENA filmável em inglês
+// ("ele age como um ladrão" → "masked thief breaking into house at night"). Em blocos de 10, conferindo o número de cada um.
+// Devolve um array do tamanho de `trechos` (null onde não deu). Sem Ollama: lança erro (o painel volta pra busca pelas palavras).
+function ollamaGerar(url, corpo, ms = 240000) {
+  return new Promise((ok, falha) => {
+    const u = new URL(url + "/api/generate"), dados = Buffer.from(JSON.stringify(corpo));
+    const req = require("http").request({ hostname: u.hostname, port: u.port, path: u.pathname, method: "POST", headers: { "Content-Type": "application/json", "Content-Length": dados.length } }, (res) => {
+      let b = ""; res.on("data", (d) => (b += d)); res.on("end", () => { try { const j = JSON.parse(b); j.error ? falha(new Error(j.error)) : ok(j.response || ""); } catch (e) { falha(new Error("resposta estranha do Ollama")); } });
+    });
+    req.on("error", (e) => falha(new Error("Ollama não respondeu (" + e.code + ")"))); req.setTimeout(ms, () => req.destroy(new Error("Ollama demorou demais")));
+    req.end(dados);
+  });
+}
+async function buscasVisuais(trechos, { url = "http://127.0.0.1:11434", modelo = "qwen3:8b", publico = "", bloco = 10 } = {}, aviso) {
+  const roteiro = trechos.map((t, i) => i + ": " + t.texto).join("\n"), out = new Array(trechos.length).fill(null);
+  for (let a = 0; a < trechos.length; a += bloco) {
+    const ids = trechos.slice(a, a + bloco).map((_, k) => a + k);
+    const prompt = `Você é editor de vídeo de anúncios. Este é o roteiro inteiro, em trechos numerados (use para entender o tema):
+${roteiro}
+
+Agora, SÓ para os trechos ${ids[0]} a ${ids[ids.length - 1]}, escreva uma busca curta EM INGLÊS (3 a 7 palavras) descrevendo uma CENA FILMÁVEL de banco de vídeos que ilustre aquele trecho.
+Regras: só coisas visíveis (pessoa, objeto, ação, lugar, animação médica 3D); nada abstrato; metáfora vira cena concreta (ex.: "ladrão que age à noite" -> "masked thief breaking into house at night"); chamada para ação ("clique no botão", "assista o vídeo") -> "finger tapping smartphone screen"; dinheiro/preço -> "hands counting money bills"; nome de médico/especialista -> "doctor talking in office".${publico ? " Pessoas: " + publico + "." : ""}
+Responda só JSON: {"buscas":[{"i":${ids[0]},"q":"..."}, ...]} com exatamente estes números: ${ids.join(", ")}.`;
+    try {
+      const r = JSON.parse(await ollamaGerar(url, { model: modelo, prompt, think: false, stream: false, format: "json", options: { temperature: 0.2, num_ctx: 8192 } }));
+      for (const x of r.buscas || []) { const i = +x.i, q = String(x.q || "").trim(); if (ids.includes(i) && q && q.split(" ").length <= 12 && /[a-z]/i.test(q)) out[i] = q.toLowerCase(); }
+      aviso && aviso(Math.min(a + bloco, trechos.length), trechos.length);
+    } catch (e) { if (a === 0) throw e; }   // falhou logo no começo: sem IA; no meio: fica o que deu
+  }
+  return out;
+}
+module.exports = { buscasVisuais, probAvatar, tiraNaoFala, textoNoVideo, grudaNosCortes, marcarDestaques, trechosDestaque, kitSfx, sonsDaTransicao, variacaoSom, flashTransicao, cenasDaTimeline, caminhoCamera, dimensoesVideo, escalaCobre, renderizarSelos, partesDoSelo, revisarTimeline, somCurto, picoDoSom, luzesTransicao, coresDaTimeline, cssPerso, htmlPrevia, envelope, deslocamento, sincronizarPalavras, nivelarPara, medirLoudness, comGanho, sfxNivelado, bibliotecaSfx, sfxDaBiblioteca, categoriaDoSom, limitarTrechos, blocosRosa, rodarAoVivo, acompanhaRender, marcasDeSecao, trechosAvatar, segmentosAvatar, blocosDeClipes, posicionarPedacos, chavesDucking, eventosPunchin, audioDosPedacos, trilhaComDucking, transcreverBlocos, detectarSilencios, subtrair, frasesDe, repeteTake, planoDeCorte, lerIdeias, ideiaPara, normalizar, transcreverClipe, lerRegras, casarRegras, somDoMarcador, rodar, lerLista, prepararPalavras, gerarSrt, listarEstilos, renderizarLegenda, trechosDeFala, trechosBroll, consultaDe };

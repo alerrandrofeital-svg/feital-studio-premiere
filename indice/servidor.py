@@ -351,6 +351,10 @@ def main():
                 for x in p.get("itens", []):
                     apr["usos"].setdefault(x["caminho"], []).append({"quando": int(time.time()), "projeto": x.get("projeto", ""), "seq": x.get("seq", "")})
                 salva_apr(); responde({"id": pid, "ok": True}); continue
+            if p["cmd"] == "frases":
+                # vetores de texto (mesmo modelo multilíngue da busca) para o "% avatar" das frases
+                E = modelo.encode(p.get("textos", []), normalize_embeddings=True, convert_to_numpy=True, batch_size=64, show_progress_bar=False)
+                responde({"id": pid, "ok": True, "vet": [[round(float(v), 5) for v in e] for e in E]}); continue
             if p["cmd"] == "texto":
                 # nota de "texto na tela" de arquivos (pra revisar o que já está na timeline)
                 c = indice(); Tt = texto_tela(c) if c else None; out, verde = {}, {}
