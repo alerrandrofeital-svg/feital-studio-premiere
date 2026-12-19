@@ -1,0 +1,163 @@
+// partes/corte.js — corte de silêncio, takes repetidos e primeiro corte
+// ---------- ✂️ corte de silêncio e de takes repetidos ----------
+const K_CAMPOS = ["k_limiar", "k_folga", "k_takes", "k_marcas"];
+(function () { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_corte") || "{}"); } catch (e) {}
+  for (const k of K_CAMPOS) if (s[k] != null) { if ($(k).type === "checkbox") $(k).checked = s[k]; else $(k).value = s[k]; } })();
+for (const k of K_CAMPOS) $(k).addEventListener("change", () => { const s = {}; for (const x of K_CAMPOS) s[x] = $(x).type === "checkbox" ? $(x).checked : $(x).value; try { localStorage.setItem("meupainel_corte", JSON.stringify(s)); } catch (e) {} });
+let corte = null; // { palavras, clipes, desligados, plano }
+const fmt = (x) => (x >= 60 ? Math.floor(x / 60) + ":" + String(Math.round(x % 60)).padStart(2, "0") : x.toFixed(1) + " s");
+function opcoesCorte() { return { limiar: parseFloat($("k_limiar").value) || 0.45, folga: parseFloat($("k_folga").value) || 0.12, takes: $("k_takes").checked, desligados: corte ? corte.desligados : [], silencios: corte ? corte.silencios : [], blocos: corte ? corte.blocos : null, marcas: corte && $("k_marcas").checked ? corte.marcas : [] }; }
+function desenhaCorte() {
+  const box = $("k_res"); box.innerHTML = "";
+  if (!corte) return;
+  const p = corte.plano = nucleo.planoDeCorte(corte.palavras, corte.clipes, opcoesCorte());
+  const resumo = document.createElement("div"); resumo.className = "resumo";
+  resumo.textContent = fmt(p.durAntes) + " → " + fmt(p.durDepois) + " (tira " + fmt(p.durAntes - p.durDepois) + ") · " + p.manter.length + " pedaços · " + p.tiradas.length + " take(s) repetido(s)";
+  box.appendChild(resumo);
+  const todos = corte.blocos.length;
+  if ($("k_takes").checked && !corte.comTakes) { const t = document.createElement("small"); t.className = "desc"; t.textContent = "Pra achar takes repetidos, clique em Analisar de novo com a caixinha marcada."; box.appendChild(t); }
+  const candidatos = $("k_takes").checked ? nucleo.planoDeCorte(corte.palavras, corte.clipes, Object.assign({}, opcoesCorte(), { desligados: [] })).tiradas : [];
+  if (candidatos.length) { const t = document.createElement("small"); t.className = "desc"; t.textContent = "Takes que vão sair (de " + todos + " frases). Desmarque o que deve ficar; clique no texto pra ir até ele na linha do tempo."; box.appendChild(t); }
+  for (const tk of candidatos) {
+    const d = document.createElement("label"); d.className = "check take";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !corte.desligados.includes(tk.id);
+    cb.addEventListener("change", () => { corte.desligados = cb.checked ? corte.desligados.filter((x) => x !== tk.id) : corte.desligados.concat([tk.id]); desenhaCorte(); });
+    const sp = document.createElement("span"); sp.textContent = tk.t.toFixed(1) + "s  " + tk.texto; sp.addEventListener("click", (e) => { e.preventDefault(); jsx("mp_irPara(" + tk.t + ")"); });
+    d.appendChild(cb); d.appendChild(sp); box.appendChild(d);
+  }
+  $("bCortar").style.display = "block";
+}
+for (const k of K_CAMPOS) $(k).addEventListener("change", desenhaCorte);
+const fazAnalisarCorte = async () => {
+  const c = cfg();
+  const { info, palavras } = await falaDaSequencia(c);
+  const { clipes, fonte, semMidia } = await jsxJson("mp_clipes()");
+  if (semMidia) throw new Error("O corte precisa da fala como arquivo na A1 ou na V1 (não funciona com sequência aninhada). Abra a sequência de dentro e corte lá.");
+  if (!palavras.length) throw new Error("Não achei fala na V1/A1.");
+  // o silêncio é medido no áudio (o whisper estica as palavras por cima das pausas)
+  // e cada pedaço de fala entre pausas é transcrito separado, pra achar takes repetidos
+  let silencios = [], blocos = [];
+  for (const [i, cl] of clipes.entries()) {
+    if (!cl.midia || !fs.existsSync(cl.midia)) continue;
+    const sil = await nucleo.detectarSilencios(cl, c);
+    silencios = silencios.concat(sil);
+    if ($("k_takes").checked) { log(`Clipe ${i + 1}/${clipes.length}: ${sil.length} pausa(s) medidas; transcrevendo os pedaços de fala pra achar takes…`); blocos = blocos.concat(await nucleo.transcreverBlocos(cl, sil, c)); }
+    else log(`Clipe ${i + 1}/${clipes.length}: ${sil.length} pausa(s) medidas`);
+  }
+  const marcas = nucleo.marcasDeSecao(palavras);
+  if (marcas.length) log(marcas.length + " marcação(ões) falada(s): " + marcas.map((m) => m.secao + " em " + fmt(m.t)).join(", ") + ($("k_marcas").checked ? " (saem no corte)" : ""));
+  corte = { info, palavras, clipes, fonte, silencios, blocos, marcas, comTakes: $("k_takes").checked, desligados: [] }; desenhaCorte();
+  log("Análise pronta: " + $("k_res").firstChild.textContent, "ok");
+};
+$("bCorteAnalisar").addEventListener("click", () => tarefa("Analisar silêncios e takes", fazAnalisarCorte));
+const fazCortar = async () => {
+  if (!corte || !corte.plano) throw new Error("Clique em Analisar primeiro.");
+  const p = corte.plano, marcasCorte = corte.marcas || [];
+  const fps = (await jsxJson("mp_info()")).fps || 30, q = (x) => Math.round(x * fps) / fps;
+  p.manter = p.manter.map((m) => ({ ...m, ini: q(m.ini), fim: q(m.fim) })).filter((m) => m.fim > m.ini);
+  // vários criativos na mesma sequência: cada um é cortado por dentro e continua separado dos outros
+  p.manter = nucleo.posicionarPedacos(p.manter, corte.clipes, { fps });
+  const nBlocos = nucleo.blocosDeClipes(corte.clipes).length;
+  if (nBlocos > 1) log(nBlocos + " criativos separados por espaço vazio: cada um é cortado no seu lugar.");
+  // já tinha avatar pintado? lê as cores de agora (com os seus ajustes à mão) pra levar pra sequência cortada
+  let avAntes = []; const corAv = parseInt($("v_cor").value, 10);
+  if (avReserva(corte.info.nome).length) try { avAntes = nucleo.blocosRosa((await clipesDaCor(corAv, "a", 0)).clipes).map((b) => ({ ini: b.ini, fim: b.fim })); } catch (e) { log("  Não consegui ler os trechos do avatar (" + e.message + ").", "aviso"); }
+  const r = await jsxJson("mp_sequenciaCortada(" + str(JSON.stringify(p.manter.map((m) => ({ clipe: m.clipe, ini: m.ini, fim: m.fim, t: m.t })))) + ", " + str(corte.fonte || "") + ")");
+  log("Sequência \"" + r.nome + "\" criada: " + r.pedacos + " pedaços, " + fmt(r.duracao) + ". A original ficou intacta.", "ok");
+  for (const e of r.erros || []) log("  " + e, "aviso");
+  // monta o áudio já cortado (direto das mídias, pelos tempos do plano) e transcreve ele:
+  // os tempos saem certos pra sequência nova e servem de guia pra trilha
+  try {
+    const c = cfg();
+    const info = await jsxJson("mp_info()"); const { clipes } = await jsxJson("mp_clipes()");
+    const arq = arqTransc(info, clipes), wav = arq.replace(/\.json$/, ".wav");
+    const durTotal = await nucleo.audioDosPedacos(p.manter, corte.clipes, wav, c);
+    log("Transcrevendo o áudio cortado (" + fmt(durTotal) + ")…");
+    const novas = await nucleo.transcreverClipe({ midia: wav, entrada: 0, saida: durTotal, inicio: 0, fim: durTotal }, c, log);
+    fs.writeFileSync(arq, JSON.stringify(novas));
+    log("Sequência nova transcrita (" + novas.length + " palavras).", "ok");
+    if (marcasCorte.length) {
+      const secoes = marcasCorte.map((mk) => { const pc = p.manter.find((m) => m.t0 >= mk.f - 0.05); return pc ? { secao: mk.secao, t: pc.t } : null; }).filter(Boolean);
+      fs.writeFileSync(arq.replace(/\.json$/, ".secoes.json"), JSON.stringify(secoes));
+    }
+  } catch (e) { log("Não consegui transcrever o áudio cortado (a próxima ação transcreve a sequência): " + e.message, "aviso"); }
+  guardaReserva(r.nome, null);
+  const avNovos = nucleo.levarTrechos(avAntes, p.manter).map((x) => ({ ini: q(x.ini), fim: q(x.fim) }));
+  if (avNovos.length) try {
+    await pintaSegs(await jsxJson("mp_info()"), avNovos, corAv);
+    log("🎭 " + avNovos.length + " trecho(s) de avatar vieram junto, na mesma cor. Se você já tinha exportado os .mp3 antes do corte, exporte de novo: os áudios agora têm outro tempo.", "ok");
+  } catch (e) { log("Não consegui levar as cores do avatar (" + e.message + "). Escolha os trechos de novo na sequência cortada.", "aviso"); }
+  corte = null; $("k_res").innerHTML = ""; $("bCortar").style.display = "none";
+};
+$("bCortar").addEventListener("click", () => tarefa("Criar sequência cortada", fazCortar));
+
+// ---------- ⚡ primeiro corte ----------
+const P_CAMPOS = ["p_corte", "p_nivel", "p_sfx", "p_trilha", "p_musica", "p_vol", "p_atr", "p_leg", "p_broll", "p_revisar"];
+(function () { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_primeiro") || "{}"); } catch (e) {}
+  for (const k of P_CAMPOS) if (s[k] != null) { if ($(k).type === "checkbox") $(k).checked = s[k]; else $(k).value = s[k]; } })();
+for (const k of P_CAMPOS) $(k).addEventListener("change", () => { const s = {}; for (const x of P_CAMPOS) s[x] = $(x).type === "checkbox" ? $(x).checked : $(x).value; try { localStorage.setItem("meupainel_primeiro", JSON.stringify(s)); } catch (e) {} });
+
+// trilha: busca no índice de áudio, faz o ducking com a voz da sequência e coloca em 0 s
+async function fazTrilha(c) {
+  const info = await jsxJson("mp_info()");
+  let { clipes } = await jsxJson("mp_clipes()");
+  const vozCortada = arqTransc(info, clipes).replace(/\.json$/, ".wav");
+  if (fs.existsSync(vozCortada)) clipes = [{ midia: vozCortada, entrada: 0, saida: info.duracao, inicio: 0, fim: info.duracao }];
+  const q = $("p_musica").value.trim() || "trilha calma inspiradora";
+  if (!srv) log("Carregando a IA de busca (só na primeira vez)…");
+  const r = await pedir({ cmd: "buscar_audio", q, n: 15, tipo: "musica" });
+  const lista = r.resultados.filter((x) => (x.duracao || 0) >= 20);
+  const m = lista.find((x) => x.duracao >= info.duracao) || lista[0];
+  if (!m) throw new Error("Não achei música pra \"" + q + "\".");
+  log("Trilha: " + m.caminho.split(/[\\/]/).pop() + " (" + Math.round(m.duracao) + " s)");
+  const raiz = info.projeto ? path.join(path.dirname(info.projeto), "MeuPainel-trilhas") : path.join(require("os").homedir(), "Documents", "MeuPainel-trilhas");
+  fs.mkdirSync(raiz, { recursive: true });
+  // a música vai numa trilha vazia, que não seja a A1 (voz) nem a trilha dos SFX
+  const pedida = parseInt($("p_atr").value, 10);
+  const { trilhas } = await jsxJson("mp_trilhasAudio()");
+  const livre = (i) => i !== 0 && i !== c.trilha && trilhas[i] && trilhas[i].vazia;
+  const tri = livre(pedida) ? pedida : (trilhas.find((x) => livre(x.i)) || {}).i;
+  if (tri == null) throw new Error("Não tem trilha de áudio vazia pra música (sem contar a A1 e a dos SFX, A" + (c.trilha + 1) + "). Crie uma trilha de áudio e rode de novo.");
+  if (tri !== pedida) log("A A" + (pedida + 1) + " " + (pedida === c.trilha ? "é a trilha dos SFX" : "não está vazia") + "; a música vai na A" + (tri + 1) + ".", "aviso");
+  // um criativo por bloco de clipes da V1/A1 (separados por espaço vazio): cada um ganha a sua música
+  const seqClipes = (await jsxJson("mp_clipes()")).clipes;
+  const blocos = nucleo.blocosDeClipes(seqClipes);
+  let abaixo = parseFloat($("p_vol").value); if (!(abaixo >= 6)) abaixo = 16;   // (valor antigo 0,22 etc. → média)
+  if (blocos.length > 1) log(blocos.length + " criativos na sequência: uma música pra cada.");
+  for (const [k, b] of blocos.entries()) {
+    const dur = b.fim - b.ini;
+    const voz = fs.existsSync(vozCortada) ? [{ midia: vozCortada, entrada: b.ini, saida: b.fim, inicio: 0, fim: dur }]
+      : b.clipes.map((i) => ({ ...seqClipes[i], inicio: seqClipes[i].inicio - b.ini, fim: seqClipes[i].fim - b.ini }));
+    const saida = path.join(raiz, info.nome.replace(/[\\/:*?"<>|]/g, "_") + (blocos.length > 1 ? "-criativo" + (k + 1) : "") + "-trilha-" + carimbo() + ".wav");
+    log("Criativo " + (k + 1) + "/" + blocos.length + ": ajustando o volume da música pela voz…");
+    const duck = await nucleo.trilhaComDucking({ clipes: voz, musica: m.caminho, dur, saida, cfg: c, abaixo, inicioMusica: m.duracao > dur + 20 ? Math.min(8, m.duracao * 0.05) : 0 });
+    const ri = await jsxJson("mp_inserir(" + str(JSON.stringify([{ arquivo: saida, t: b.ini }])) + ", " + tri + ", \"Música\")");
+    for (const e of ri.erros || []) log("  " + e, "aviso");
+    log("  música na A" + (tri + 1) + " em " + fmt(b.ini) + ": volume constante, " + abaixo + " dB abaixo da voz (sem pontos de volume).", "ok");
+  }
+}
+
+const fazPrimeiroCorte = async () => {
+  const c = cfg(), t0 = Date.now();
+  const etapa = async (nome, fn) => {
+    log("▶ " + nome, "titulo");
+    try { await fn(); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); return false; }
+  };
+  if ($("p_corte").checked) {
+    const ok = await etapa("Cortar pausas", async () => { await fazAnalisarCorte(); await fazCortar(); });
+    if (!ok) { log("Parei aqui: sem o corte, as outras etapas ficariam fora do lugar.", "aviso"); return; }
+  }
+  if ($("p_nivel").checked) await etapa("Nivelar a voz", fazNivelarVoz);
+  if ($("p_sfx").checked) await etapa("SFX pela fala", fazSfxFala);
+  if ($("p_trilha").checked) await etapa("Trilha", () => fazTrilha(c));
+  if ($("p_leg").checked) await etapa("Legenda animada", fazLegenda);
+  if ($("p_broll").checked) {
+    await etapa("B-roll pela fala", async () => {
+      await fazSugerirBroll();
+      if ($("p_revisar").checked) { if (window.mpAbrirAba) window.mpAbrirAba("vid"); log("Revise os b-rolls na aba Vídeos e clique em \"Colocar os marcados\".", "aviso"); }
+      else await fazColocarBroll();
+    });
+  }
+  log("Primeiro corte pronto em " + Math.round((Date.now() - t0) / 1000) + " s.", "ok");
+};
+$("bPrimeiro").addEventListener("click", () => tarefa("Primeiro corte", fazPrimeiroCorte));

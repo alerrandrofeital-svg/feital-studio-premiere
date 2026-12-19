@@ -161,6 +161,7 @@
       <small id="mx_desc" class="desc"></small>
       <div class="cores" style="margin-top:4px;gap:10px">
         <label class="check"><input type="checkbox" id="mx_corte" checked /> cortar pausas</label>
+        <label class="check" title="Depois do corte e antes do b-roll: a IA marca as frases boas pro avatar, para pra você revisar, pinta e exporta os áudios. O b-roll não entra nesses trechos."><input type="checkbox" id="mx_avatar" checked /> avatar</label>
         <label class="check"><input type="checkbox" id="mx_leg" checked /> legenda</label>
         <label class="check"><input type="checkbox" id="mx_broll" checked /> b-roll</label>
         <label class="check"><input type="checkbox" id="mx_cam" checked /> câmera no rosto</label>
@@ -203,16 +204,19 @@
     </details>
     <details id="caixaAvatar">
       <summary>🎭 Trechos do avatar (HeyGen)</summary>
-      <small class="desc">Escolhe pelo contexto as frases em que o avatar aparece (quando fala de si, fala com quem assiste ou chama pra ação), pinta esses trechos de rosa na V1/A1 (o resto fica verde) e exporta o áudio de cada um pro HeyGen. Use na sequência já cortada. As marcações faladas "hook 1"/"hook 2" separam as partes.</small>
+      <small class="desc">Lê a fala da A1 e escolhe, em cada criativo, as frases boas pro avatar. Você confere, e um botão pinta tudo e exporta os áudios pro HeyGen. Use logo depois do corte, antes de b-roll, câmera e efeitos (pintar recria os clipes da V1/A1). As marcações faladas "hook 1"/"hook 2" separam as partes.</small>
       <div class="linha" style="margin-top:6px">
         <select id="v_cob" title="Quanto do tempo de fala pode ser avatar (no máximo)"><option value="0.3">avatar em pouco (até 30%)</option><option value="0.45" selected>avatar médio (até 45%)</option><option value="0.6">avatar em bastante (até 60%)</option></select>
       </div>
       <button id="bAvAnalisar" style="margin-top:8px">🔍 Escolher os trechos<small>Lê a fala e marca as frases do avatar; desmarque ou marque o que quiser</small></button>
       <div id="v_res" class="auto"></div>
       <div id="v_acoes" style="display:none">
-        <button id="bAvPintar">🎨 Pintar na timeline<small>Rosa = avatar, verde = resto (V1 e A1)</small></button>
+        <div class="linha" style="margin-top:6px"><input id="v_codAv" placeholder="C175" title="Código do primeiro criativo da sequência; os outros seguem a numeração" style="flex:0 0 80px" /><select id="v_corAv" title="Cor dos trechos do avatar"></select></div>
+        <small class="desc" id="v_exemploAv"></small>
+        <button id="bAvTudo" style="margin-top:6px">💾 Pintar e exportar tudo<small>Pinta os trechos e salva os .mp3 de uma vez</small></button>
+        <button id="bAvPintar">🎨 Pintar na timeline<small>Sem exportar: pra quando o avatar já está inteiro na V1</small></button>
       </div>
-      <small class="desc" style="margin-top:8px">Pra exportar os trechos rosa em .mp3: aba 📦 Exportar → 🎨 Exportar trechos por cor.</small>
+      <small class="desc" style="margin-top:8px">Pasta, complemento do nome e "um .mp3 por criativo" ficam na aba 📦 Exportar → 🎨 Exportar trechos por cor. Lá também dá pra exportar de novo se você mudar a cor de algum clipe à mão.</small>
     </details>
   </section>
   <section class="aba" id="aba-leg">
@@ -563,6 +567,22 @@
       usa(document.documentElement.getAttribute("data-tema") || "vitral");
     })();
   </script>
-  <script src="main.js"></script>
+  <!-- um arquivo por assunto (partes/); a ordem importa: base primeiro, rodape por último -->
+  <script src="partes/base.js"></script>
+  <script src="partes/sons.js"></script>
+  <script src="partes/legenda.js"></script>
+  <script src="partes/broll-busca.js"></script>
+  <script src="partes/broll-auto.js"></script>
+  <script src="partes/musica.js"></script>
+  <script src="partes/corte.js"></script>
+  <script src="partes/montar.js"></script>
+  <script src="partes/punchin.js"></script>
+  <script src="partes/exportar.js"></script>
+  <script src="partes/transicoes.js"></script>
+  <script src="partes/revisor.js"></script>
+  <script src="partes/camera.js"></script>
+  <script src="partes/revisor-aplicar.js"></script>
+  <script src="partes/avatar.js"></script>
+  <script src="partes/rodape.js"></script>
 </body>
 </html>

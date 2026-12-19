@@ -100,8 +100,9 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 
 | Peça | O que faz |
 |---|---|
-| `MeuPainel/index.html` + `main.js` | interface do painel (CEP com Node ligado) |
-| `MeuPainel/nucleo.js` | o "cérebro": transcrição, cortes, SFX, render das legendas, leitura do `.prproj` |
+| `MeuPainel/index.html` + `partes/` | interface do painel (CEP com Node ligado), um arquivo por assunto; a ordem de carga está no fim do `index.html` |
+| `MeuPainel/nucleo.js` + `nucleo/` | o "cérebro", um módulo por assunto: transcrição, cortes, SFX, render das legendas, leitura do `.prproj` |
+| `testes/` | testes automáticos, sem Premiere: `node --test testes/` |
 | `MeuPainel/host.jsx` | ExtendScript que mexe na timeline do Premiere (inserir, cortar, efeitos via QE) |
 | `MeuPainel/legendas/` | motor e estilos das legendas animadas (HTML/CSS renderizado pelo HyperFrames) |
 | `MeuPainel/tema-vidro.css` | os temas |
@@ -124,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File MeuPainel\instalar.ps1
 ```
 
 - Para depurar, crie `MeuPainel/.debug`, a porta de depuração do CEP. Esse arquivo não vai para o repositório.
-- Os caminhos padrão em `main.js` (`PADRAO`) apontam para a máquina do autor. Ajuste-os na aba Ajustes ou use o modo portátil.
+- Os caminhos padrão em `partes/base.js` (`PADRAO`) apontam para a máquina do autor. Ajuste-os na aba Ajustes ou use o modo portátil.
 
 **Gerar um instalador novo:**
 1. Mude `#define Versao` em `instalador/feital-studio.iss`.

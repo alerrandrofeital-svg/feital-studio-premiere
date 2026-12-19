@@ -1,0 +1,125 @@
+// partes/base.js — peças comuns: log, conversa com o Premiere, configurações e tarefas
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+const log = (msg, tipo = "") => { const d = document.createElement("div"); d.className = tipo; d.textContent = msg; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; return d; };
+
+// ---------- Node + caminho da extensão ----------
+let fs, path, nucleo, DIR = "";
+try {
+  fs = require("fs"); path = require("path");
+  let dir = decodeURI(window.__adobe_cep__.getSystemPath("extension")).replace(/^file:\/{2,3}/, "");
+  if (/^\/[A-Za-z]:/.test(dir)) dir = dir.slice(1);
+  DIR = dir; nucleo = require(path.join(dir, "nucleo.js"));
+} catch (e) { log("Node não está disponível no painel: " + e.message, "erro"); }
+
+const jsx = (codigo) => new Promise((ok) => window.__adobe_cep__.evalScript(codigo, ok));
+const jsxJson = async (codigo) => {
+  const r = await jsx(codigo);
+  let j; try { j = JSON.parse(r); } catch (e) { throw new Error("Resposta estranha do Premiere: " + r); }
+  if (!j.ok) throw new Error(j.erro);
+  return j;
+};
+const str = (s) => JSON.stringify(String(s));
+
+// ---------- configurações ----------
+const PADRAO = {
+  ffmpeg: "ffmpeg",
+  whisper: "C:\\Users\\conde\\whisper.cpp\\whisper-cli.exe",
+  modelo: "C:\\Users\\conde\\whisper.cpp\\models\\ggml-small.bin",
+  idioma: "pt", intervalo: "0.8", trilha: "2", pastaSfx: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/sfx-padrao",
+  correcoes: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/correcoes.txt",
+  hyperframes: "C:/Users/conde/.claude/skills/hyperframes/scripts/plugin-cli.mjs",
+  node: "C:/Program Files/nodejs/node.exe",
+  python: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/indice-assets/.venv/Scripts/python.exe",
+  indice: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/indice-assets",
+  ideias: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/ideias-broll.txt",
+  estilos: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/estilos",
+};
+// Versão instalada pelo Setup (outro PC): os programas e os dados vêm dentro da pasta do painel.
+const BIN = DIR ? path.join(DIR, "bin") : "";
+const PORTATIL = !!(BIN && fs.existsSync(path.join(BIN, "ffmpeg.exe")));
+if (PORTATIL) {
+  const D = (...p) => path.join(DIR, ...p);
+  Object.assign(PADRAO, {
+    ffmpeg: D("bin", "ffmpeg.exe"), whisper: D("bin", "whisper", "whisper-cli.exe"), modelo: D("bin", "whisper", "ggml-small.bin"),
+    pastaSfx: D("dados", "sfx-padrao"), correcoes: D("dados", "correcoes.txt"), ideias: D("dados", "ideias-broll.txt"),
+    hyperframes: D("bin", "hf", "node_modules", "hyperframes", "bin", "hyperframes.mjs"), node: D("bin", "node.exe"),
+    python: "", indice: "",
+  });
+  // ffmpeg/ffprobe chamados pelo nome (e pelo HyperFrames) acham a cópia do painel
+  process.env.PATH = BIN + path.delimiter + path.join(BIN, "whisper") + path.delimiter + (process.env.PATH || "");
+  process.env.HYPERFRAMES_FFMPEG_PATH = PADRAO.ffmpeg;
+  process.env.HYPERFRAMES_FFPROBE_PATH = path.join(BIN, "ffprobe.exe");
+  process.env.HYPERFRAMES_NO_TELEMETRY = "1"; // não manda dados de uso do HyperFrames
+  // Busca por IA (pacote opcional "Feital Studio IA"): Python em bin/py, scripts em bin/indice.
+  // Índice, miniaturas, aprendizado e modelos ficam na pasta do usuário, longe da pasta do painel (sobrevivem a reinstalar).
+  const DADOS_IA = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "indice");
+  process.env.INDICE_DADOS = path.join(DADOS_IA, "dados");
+  process.env.INDICE_CONFIG = path.join(DADOS_IA, "config.json");
+  process.env.HF_HOME = path.join(DADOS_IA, "modelos");
+  process.env.HF_HUB_DISABLE_TELEMETRY = "1";
+  if (fs.existsSync(D("bin", "py", "python.exe"))) Object.assign(PADRAO, { python: D("bin", "py", "python.exe"), indice: D("bin", "indice") });
+}
+const IA_AUSENTE = "A busca por IA precisa do pacote opcional \"Feital Studio IA\". Instale o Setup Feital Studio IA e reabra o painel.";
+// onde fica a lista de pastas que o índice varre (instalação: pasta do usuário; no PC do editor: config.json do índice)
+const arqConfigIndice = (c) => process.env.INDICE_CONFIG || path.join(c.indice, "config.json");
+const CAMPOS = Object.keys(PADRAO);
+const cfg = () => { const c = {}; for (const k of CAMPOS) c[k] = $("c_" + k).value.trim(); c.intervalo = parseFloat(c.intervalo) || 0.8; c.trilha = parseInt(c.trilha, 10) || 0; return c; };
+function carregar() { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel") || "{}"); } catch (e) {} for (const k of CAMPOS) $("c_" + k).value = s[k] != null && s[k] !== "" ? s[k] : PADRAO[k]; }
+function salvar() { const s = {}; for (const k of CAMPOS) s[k] = $("c_" + k).value; try { localStorage.setItem("meupainel", JSON.stringify(s)); } catch (e) {} }
+carregar();
+for (const k of CAMPOS) $("c_" + k).addEventListener("change", salvar);
+// 📁 pastas que o índice varre (config.json do índice). Áudio só aparece na instalação (no PC do editor ele varre os discos à parte).
+function lerCfgIndice() { const c = cfg(); try { return JSON.parse(fs.readFileSync(arqConfigIndice(c), "utf8")); } catch (e) { return {}; } }
+function gravarCfgIndice(ci) { const arq = arqConfigIndice(cfg()); fs.mkdirSync(path.dirname(arq), { recursive: true }); fs.writeFileSync(arq, JSON.stringify(ci, null, 2), "utf8"); }
+function desenhaPastas() {
+  const c = cfg(), ci = lerCfgIndice(), msg = $("pastasMsg");
+  const semIA = !c.python || !c.indice;
+  $("addPastaVid").disabled = $("addPastaAud").disabled = semIA;
+  msg.textContent = semIA ? IA_AUSENTE : "";
+  $("blocoPastasAud").style.display = PORTATIL || Array.isArray(ci.pastasAudio) ? "" : "none";
+  if (document.activeElement !== $("pastasIgnorar")) $("pastasIgnorar").value = (ci.ignorar || ["referencias", "refs"]).join("\n");
+  for (const [id, chave] of [["pastasVid", "pastas"], ["pastasAud", "pastasAudio"]]) {
+    const box = $(id); box.innerHTML = ""; const lista = ci[chave] || [];
+    if (!lista.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nenhuma pasta ainda."; box.appendChild(v); }
+    lista.forEach((p, i) => {
+      const d = document.createElement("div"); d.className = "pasta" + (fs.existsSync(p) ? "" : " falta"); d.title = fs.existsSync(p) ? p : "Pasta não encontrada: " + p;
+      const s = document.createElement("span"); s.textContent = p; d.appendChild(s);
+      const x = document.createElement("button"); x.className = "mini"; x.textContent = "✕"; x.title = "Tirar esta pasta da busca (os arquivos não são apagados)";
+      x.addEventListener("click", () => { const n = lerCfgIndice(); n[chave] = (n[chave] || []).filter((_, k) => k !== i); gravarCfgIndice(n); desenhaPastas(); });
+      d.appendChild(x); box.appendChild(d);
+    });
+  }
+}
+$("pastasIgnorar").addEventListener("change", () => { const n = lerCfgIndice(); n.ignorar = $("pastasIgnorar").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); gravarCfgIndice(n); log("Busca de b-roll vai ignorar: " + (n.ignorar.join(", ") || "nada") + ".", "ok"); });
+for (const [btn, chave, titulo] of [["addPastaVid", "pastas", "Pasta de vídeos e imagens"], ["addPastaAud", "pastasAudio", "Pasta de músicas e efeitos"]]) {
+  $(btn).addEventListener("click", () => {
+    const r = window.cep && window.cep.fs.showOpenDialog(false, true, titulo, null); const p = r && r.data && r.data[0];
+    if (!p) return;
+    const n = lerCfgIndice(); n[chave] = n[chave] || [];
+    if (n[chave].some((x) => path.resolve(x).toLowerCase() === path.resolve(p).toLowerCase())) return;
+    n[chave].push(path.resolve(p)); if (chave === "pastas" && n.processos == null) Object.assign(n, { processos: 4, lote: 400 });
+    gravarCfgIndice(n); desenhaPastas(); log("Pasta adicionada: " + p + ". Clique em 🔄 atualizar índice na aba Vídeos.", "ok");
+  });
+}
+setTimeout(() => { try { desenhaPastas(); } catch (e) {} }, 0);
+
+$("escolherPasta").addEventListener("click", () => {
+  const r = window.cep && window.cep.fs.showOpenDialog(false, true, "Pasta dos SFX", $("c_pastaSfx").value || null);
+  if (r && r.data && r.data[0]) { $("c_pastaSfx").value = r.data[0]; salvar(); }
+});
+
+function conferir(c, precisaWhisper) {
+  if (!c.pastaSfx || !fs.existsSync(c.pastaSfx)) throw new Error("Escolha a pasta dos SFX em Configurações.");
+  if (precisaWhisper) {
+    if (!fs.existsSync(c.whisper)) throw new Error("Não achei o whisper-cli em: " + c.whisper);
+    if (!fs.existsSync(c.modelo)) throw new Error("Não achei o modelo em: " + c.modelo);
+  }
+}
+let ocupado = false;
+async function tarefa(nome, fn) {
+  if (ocupado) { log("Espere a tarefa atual terminar.", "aviso"); return; }
+  ocupado = true; document.body.classList.add("ocupado"); log("— " + nome + " —", "titulo");
+  try { await fn(); } catch (e) { log("Erro: " + e.message, "erro"); }
+  ocupado = false; document.body.classList.remove("ocupado");
+}

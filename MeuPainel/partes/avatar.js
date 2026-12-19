@@ -1,0 +1,244 @@
+// partes/avatar.js — pintar a seleção e trechos do avatar
+// ---------- 🎨 pintar a seleção (cor que o painel consegue ler) ----------
+$("bPintarSel").addEventListener("click", () => tarefa("Pintar a seleção", async () => {
+  const cor = parseInt($("l_cor").value, 10), sel = await jsxJson("mp_selecaoTrechos()");
+  if (!sel.trechos.length) throw new Error("Nenhum clipe selecionado. Selecione os clipes na timeline (Ctrl+clique) e tente de novo.");
+  const fps = (await jsxJson("mp_info()")).fps || 30, q = (x) => Math.round(x * fps) / fps;
+  const tr = sel.trechos.map((t) => ({ ini: q(t.ini), fim: q(t.fim) })).filter((t) => t.fim > t.ini);
+  const r = await jsxJson("mp_pintarTrechos(" + str(JSON.stringify(tr)) + ", " + cor + ", -1)");
+  log(tr.length + " trecho(s) pintado(s) de " + (CORES_ROT[cor] || "cor " + cor) + " (" + r.pedacos + " pedaço(s) na V1/A1). Agora a legenda, o b-roll e a exportação por cor enxergam essa cor.", "ok");
+  for (const e of r.erros || []) log("  " + e, "aviso");
+}));
+
+// ---------- 🎭 trechos do avatar (HeyGen) ----------
+(function () { try { const v = localStorage.getItem("meupainel_avcob"); if (v) $("v_cob").value = v; } catch (e) {} })();
+$("v_cob").addEventListener("change", () => { try { localStorage.setItem("meupainel_avcob", $("v_cob").value); } catch (e) {} if (av) { marcaAv(); desenhaAv(); } });
+let av = null; // { palavras, secoes, blocos, lista, info, arq, E (vetores das frases p/ a IA) }
+// 🤖 sugestão aprendida com os seus criativos (avatar-modelo.json): "% avatar" ao lado de cada frase
+let avModelo = null;
+function aplicaIA() {
+  if (!av || !av.E || av.E.length !== av.lista.length || !avModelo) return;
+  const p = nucleo.probAvatar(av.lista, av.E, av.blocos, avModelo);
+  av.lista.forEach((x, i) => { x.ia = p[i]; });
+}
+// monta a lista e marca: pela IA quando ela está no ar; senão pelas regras
+function marcaAv(pelasRegras) {
+  const cobertura = parseFloat($("v_cob").value);
+  av.lista = nucleo.trechosAvatar(av.palavras, { secoes: av.secoes, blocos: av.blocos, cobertura });
+  av.pedacos = av.lista.map((x) => x.texto);   // o que a IA lê; a lista na tela mostra as frases inteiras
+  aplicaIA(); av.lista = nucleo.juntarPedacos(av.lista); av.porIA = !pelasRegras && nucleo.marcarPelaIA(av.lista, cobertura);
+}
+async function iaAvatar() {
+  if (!avModelo) avModelo = JSON.parse(fs.readFileSync(path.join(DIR, "avatar-modelo.json"), "utf8"));
+  const r = await pedir({ cmd: "frases", textos: av.pedacos });
+  av.E = r.vet; marcaAv();
+}
+function desenhaAv() {
+  const box = $("v_res"); box.innerHTML = "";
+  if (!av) { $("v_acoes").style.display = "none"; return; }
+  const segs = nucleo.segmentosAvatar(av.lista, { blocos: av.blocos }), durAv = segs.reduce((a, x) => a + x.fim - x.ini, 0);
+  const r = document.createElement("div"); r.className = "resumo";
+  r.textContent = segs.length + " trecho(s) de avatar · " + durAv.toFixed(1) + " s" + (av.blocos.length > 1 ? " · " + av.blocos.length + " criativos" : "");
+  box.appendChild(r);
+  if (av.lista.some((x) => x.ia != null)) {
+    const ri = document.createElement("small"); ri.className = "desc";
+    ri.textContent = av.porIA ? "🤖 Marcado pela IA treinada nos seus criativos (ela acerta mais que as regras, mas erra também: passe o olho). O % é a chance de cada frase ser avatar." : "📏 Marcado pelas regras (fala de si, fala com você, chamada). O % é a opinião da IA.";
+    const bi = document.createElement("button"); bi.textContent = av.porIA ? "📏 Marcar pelas regras" : "🤖 Marcar pela IA"; bi.style.marginTop = "4px";
+    bi.addEventListener("click", () => { marcaAv(av.porIA); desenhaAv(); });
+    box.appendChild(ri); box.appendChild(bi);
+  }
+  let ultimo = "";
+  av.lista.forEach((x) => {
+    const cab = (av.blocos.length > 1 ? "Criativo " + (x.bloco + 1) + " · " : "") + (x.secao || "");
+    if (cab && cab !== ultimo) { const h = document.createElement("small"); h.className = "desc"; h.style.marginTop = "6px"; h.style.color = "#c8b1ff"; h.textContent = cab; box.appendChild(h); ultimo = cab; }
+    const d = document.createElement("label"); d.className = "check take";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcado;
+    cb.addEventListener("change", () => { x.marcado = cb.checked; desenhaAv(); });
+    const sp = document.createElement("span"); sp.textContent = x.ini.toFixed(1) + "s  " + x.texto + (x.motivo ? "  · " + x.motivo : "");
+    if (x.marcado) sp.style.color = "#ff9ad5";
+    if (x.ia != null) { const b = document.createElement("b"); b.textContent = "  🤖 " + Math.round(100 * x.ia) + "%"; b.style.fontWeight = "600"; b.style.color = x.ia >= 0.5 ? "#ff9ad5" : "#9a92b0"; b.title = "Chance de ser avatar, pelo que a IA aprendeu dos seus criativos"; sp.appendChild(b); }
+    sp.addEventListener("click", (e) => { e.preventDefault(); jsx("mp_irPara(" + x.ini + ")"); });
+    d.appendChild(cb); d.appendChild(sp); box.appendChild(d);
+  });
+  $("v_acoes").style.display = segs.length ? "block" : "none";
+}
+const fazEscolherAvatar = async () => {
+  const c = cfg();
+  const { info, arq, palavras } = await falaDaSequencia(c);
+  const { clipes } = await jsxJson("mp_clipes()");
+  const blocos = nucleo.blocosDeClipes(clipes);
+  let secoes = [], pal = palavras;
+  const arqSec = arq.replace(/\.json$/, ".secoes.json");
+  if (fs.existsSync(arqSec)) secoes = JSON.parse(fs.readFileSync(arqSec, "utf8"));
+  else {
+    // sequência sem corte: as marcações ainda estão na fala; usa e tira elas das frases
+    const mk = nucleo.marcasDeSecao(palavras);
+    secoes = mk.map((m) => ({ secao: m.secao, t: m.f }));
+    pal = palavras.filter((p) => !mk.some((m) => p.t >= m.t - 0.01 && p.f <= m.f + 0.01));
+  }
+  if (secoes.length) log("Partes: " + secoes.map((x) => x.secao + " em " + fmt(x.t)).join(", "));
+  av = { info, palavras: pal, secoes, blocos, clipes };
+  marcaAv();
+  desenhaAv(); $("caixaAvatar").open = true;
+  try { await iaAvatar(); desenhaAv(); }
+  catch (e) { log("🤖 IA do avatar indisponível agora (" + String(e.message || e).slice(0, 120) + "): marquei pelas regras.", "fraco"); }
+  log(nucleo.segmentosAvatar(av.lista, { blocos: av.blocos }).length + " trecho(s) de avatar escolhidos " + (av.porIA ? "pela IA" : "pelas regras") + ". Revise na lista: clique no texto pra ir até lá.", "ok");
+};
+$("bAvAnalisar").addEventListener("click", () => tarefa("Escolher trechos do avatar", fazEscolherAvatar));
+const segsAv = async () => {
+  if (!av) throw new Error("Clique em Escolher os trechos primeiro.");
+  const fps = (await jsxJson("mp_info()")).fps || 30, q = (x) => Math.round(x * fps) / fps;
+  if (!av.sil) { av.sil = []; try { for (const cl of av.clipes || []) if (cl.midia && fs.existsSync(cl.midia)) av.sil.push(...await nucleo.detectarSilencios(cl, cfg())); } catch (e) { log("  Não medi as pausas do áudio (" + String(e.message || e).slice(0, 80) + ")."); } }
+  const pontas = (x) => { const b = av.blocos && av.blocos[x.bloco]; return b ? { ini: x.ini <= b.ini + 0.001, fim: x.fim >= b.fim - 0.001 } : {}; };   // começo e fim do criativo ficam onde estão
+  const brutos = nucleo.segmentosAvatar(av.lista, { blocos: av.blocos });
+  return nucleo.encaixarNoSilencio(brutos.map((x, i) => ({ ...x, i })), av.sil).map(({ i, ...x }) => ({ ...x, ...(pontas(brutos[i]).ini ? { ini: brutos[i].ini } : {}), ...(pontas(brutos[i]).fim ? { fim: brutos[i].fim } : {}) })).map((x) => ({ ...x, ini: q(x.ini), fim: q(x.fim) })).filter((x) => x.fim > x.ini);
+};
+// trechos reservados pro avatar, por sequência: b-roll, legenda e Revisor sabem que ali vai entrar avatar, mesmo com a V1 ainda vazia
+const avReservas = () => { try { return JSON.parse(localStorage.getItem("meupainel_avreserva") || "{}"); } catch (e) { return {}; } };
+const avReserva = (nome) => avReservas()[nome] || [];
+function guardaReserva(nome, segs) {
+  const o = avReservas(); delete o[nome]; if (segs && segs.length) o[nome] = segs.map((x) => ({ ini: x.ini, fim: x.fim }));
+  const ks = Object.keys(o); for (const k of ks.slice(0, Math.max(0, ks.length - 30))) delete o[k];
+  try { localStorage.setItem("meupainel_avreserva", JSON.stringify(o)); } catch (e) {}
+}
+// pinta de verdade (também usado pelo corte de silêncios, pra levar as cores pra sequência nova)
+async function pintaSegs(info, segs, cor) {
+  const chaveAntes = arqTransc(info, (await jsxJson("mp_clipes()")).clipes);
+  const corResto = cor === 5 ? 3 : 5;
+  // pintado antes e agora fora da lista: perde a cor, senão seria exportado junto
+  const velhos = (await clipesDaCor(cor, "a", 0)).clipes.map((x) => [x.inicio, x.fim]);
+  const sobras = nucleo.subtrair(velhos, segs.map((x) => [x.ini, x.fim])).filter(([a, b]) => b - a > 0.05).map(([ini, fim]) => ({ ini, fim }));
+  if (sobras.length) { const l = await jsxJson("mp_pintarTrechos(" + str(JSON.stringify(sobras)) + ", " + corResto + ", -1)"); log("  " + l.trechos + " trecho(s) de antes saíram da lista: tirei a cor deles."); for (const e of l.erros || []) log("  " + e, "aviso"); }
+  const r = await jsxJson("mp_pintarTrechos(" + str(JSON.stringify(segs.map((x) => ({ ini: x.ini, fim: x.fim })))) + ", " + cor + ", " + corResto + ")");
+  // pintar divide os clipes: a transcrição guardada (com as suas correções) continua valendo, sem transcrever de novo
+  try {
+    const depois = arqTransc(await jsxJson("mp_info()"), (await jsxJson("mp_clipes()")).clipes);
+    for (const ext of [".json", ".wav", ".secoes.json"]) { const de = chaveAntes.replace(/\.json$/, ext), para = depois.replace(/\.json$/, ext); if (de !== para && fs.existsSync(de)) fs.copyFileSync(de, para); }
+  } catch (e) { log("  Não consegui reaproveitar a transcrição (" + e.message + ").", "fraco"); }
+  guardaReserva(info.nome, segs);
+  return r;
+}
+const fazPintarAvatar = async () => {
+  const segs = await segsAv(), cor = parseInt($("v_cor").value, 10);
+  if (!segs.length) throw new Error("Nenhuma frase marcada. Marque pelo menos uma na lista.");
+  const info = await jsxJson("mp_info()");
+  if (info.nome !== av.info.nome) throw new Error("A lista é da sequência \"" + av.info.nome + "\" e a aberta é \"" + info.nome + "\". Abra a certa ou clique em Escolher os trechos de novo.");
+  const r = await pintaSegs(info, segs, cor);
+  log(r.trechos + " trecho(s) de avatar na cor " + CORES_ROT[cor] + " (" + r.pedacos + " pedaço(s) na V1/A1, bin \"Avatar (trechos)\").", "ok");
+  for (const e of r.erros || []) log("  " + e, "aviso");
+  return segs;
+};
+$("bAvPintar").addEventListener("click", () => tarefa("Pintar trechos do avatar", fazPintarAvatar));
+const fazAvatarTudo = async () => { await fazPintarAvatar(); await fazExportarCor({ tc: { tipo: "a", idx: 0 }, etq: etqAvatar() }); };
+$("bAvTudo").addEventListener("click", () => tarefa("Pintar e exportar o avatar", fazAvatarTudo));
+(function () { try { const o = JSON.parse(localStorage.getItem("meupainel_avexp") || "{}"); if (o.junto != null) $("v_junto").checked = o.junto; if (o.pausa != null) $("v_pausa").value = o.pausa;
+  if (o.primeiro != null) $("v_primeiro").value = o.primeiro; if (o.sufixo != null) $("v_sufixo").value = o.sufixo; if (o.pasta != null) $("v_pasta").value = o.pasta;
+  if (o.cor != null) $("v_cor").value = o.cor; if (o.trilha != null) $("v_trilha").value = o.trilha; if (o.etiqueta != null) $("v_etiqueta").value = o.etiqueta; } catch (e) {} })();
+const CORES_ROT = ["Violeta","Íris","Caribe","Lavanda","Cerúleo","Floresta","Rosa","Manga","Roxo","Azul","Verde-azulado","Magenta","Bronzeado","Verde","Marrom","Amarelo"];
+const pintaSelCor = () => { const o = $("v_cor").selectedOptions[0]; $("v_cor").style.color = o ? o.style.color : ""; };
+const etiquetaAv = () => ($("v_etiqueta").value.trim() || ($("v_cor").value === "6" ? "avatar" : CORES_ROT[+$("v_cor").value].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")));
+// nome dos arquivos: "C175" + complemento; os criativos seguintes vão numerando (C176, C177...)
+const nomeAv = () => {
+  const txt = ($("v_primeiro").value || $("e_primeiro").value || "C1").trim(), m = /^(.*?)(\d+)$/.exec(txt);
+  return { pre: m ? m[1] : txt + "_", num0: m ? parseInt(m[2], 10) : 1, suf: $("v_sufixo").value.trim() };
+};
+const etqAvatar = () => $("v_etiqueta").value.trim() || "avatar";   // na etapa do avatar o nome diz "avatar", seja qual for a cor
+const exemploAv = () => { const n = nomeAv(), ex = (e) => "Ex.: " + n.pre + n.num0 + n.suf + "_" + e + ".mp3, " + n.pre + (n.num0 + 1) + n.suf + "_" + e + ".mp3…"; $("v_exemplo").textContent = ex(etiquetaAv()); $("v_exemploAv").textContent = ex(etqAvatar()); };
+const salvaAv = () => { try { localStorage.setItem("meupainel_avexp", JSON.stringify({ junto: $("v_junto").checked, pausa: $("v_pausa").value, primeiro: $("v_primeiro").value, sufixo: $("v_sufixo").value, pasta: $("v_pasta").value,
+  cor: $("v_cor").value, trilha: $("v_trilha").value, etiqueta: $("v_etiqueta").value })); } catch (e) {} };
+for (const k of ["v_junto", "v_pausa", "v_primeiro", "v_sufixo", "v_pasta", "v_cor", "v_trilha", "v_etiqueta"]) $(k).addEventListener("change", () => { pintaSelCor(); exemploAv(); salvaAv(); });
+$("v_etiqueta").addEventListener("input", exemploAv);
+pintaSelCor();
+const trilhaCor = () => { const v = $("v_trilha").value; return { tipo: v[0], idx: parseInt(v.slice(1), 10) || 0 }; };
+$("bCores").addEventListener("click", () => tarefa("Cores usadas", async () => {
+  const t = trilhaCor(), r = await clipesDaCor(-99, t.tipo, t.idx);
+  const cont = {}; for (const c of r.todos) cont[c.rot] = (cont[c.rot] || 0) + 1;
+  const txt = Object.keys(cont).map(Number).sort((a, b) => cont[b] - cont[a]).map((k) => (CORES_ROT[k] || "sem cor") + ": " + cont[k]).join(" · ");
+  $("v_coresUsadas").textContent = "Na " + r.fonte + ": " + (txt || "nada");
+  log("Cores na " + r.fonte + ": " + (txt || "nada"));
+}));
+$("v_pastaBtn").addEventListener("click", () => {
+  const r = window.cep && window.cep.fs.showOpenDialog(false, true, "Pasta dos áudios do avatar", $("v_pasta").value || null);
+  if (r && r.data && r.data[0]) { $("v_pasta").value = r.data[0]; salvaAv(); log("Áudios do avatar vão pra: " + r.data[0], "ok"); }
+});
+$("v_abrir").addEventListener("click", () => { const p = $("v_pasta").value.trim(); if (p && fs.existsSync(p)) require("child_process").exec('explorer "' + p + '"'); else log("Escolha uma pasta que exista (📁).", "aviso"); });
+for (const k of ["v_primeiro", "v_sufixo"]) $(k).addEventListener("input", exemploAv);
+exemploAv();
+// cor e código também aparecem na aba Corte, do lado da lista: são os mesmos campos da aba Exportar
+$("v_corAv").innerHTML = $("v_cor").innerHTML;
+for (const [a, b] of [["v_corAv", "v_cor"], ["v_codAv", "v_primeiro"]]) {
+  $(a).value = $(b).value;
+  const copia = (de, para) => () => { if ($(para).value !== $(de).value) { $(para).value = $(de).value; $(para).dispatchEvent(new Event("input")); $(para).dispatchEvent(new Event("change")); } };
+  for (const ev of ["input", "change"]) { $(a).addEventListener(ev, copia(a, b)); $(b).addEventListener(ev, copia(b, a)); }
+}
+const fazExportarCor = async (op = {}) => {
+  const c = cfg(), info = await jsxJson("mp_info()");
+  const corN = parseInt($("v_cor").value, 10), corNome = CORES_ROT[corN], tc = op.tc || trilhaCor(), etq = op.etq || etiquetaAv();
+  const r = await clipesDaCor(corN, tc.tipo, tc.idx);
+  if (!r.clipes.length) throw new Error("Não achei clipes " + corNome + " na " + r.fonte + ". Clique em 🔍 pra ver as cores dessa trilha.");
+  const blocos = nucleo.blocosRosa(r.clipes).filter((b) => b.fim - b.ini > 0.2);   // lasca de 1 quadro não vira arquivo
+  const criativos = nucleo.blocosDeClipes(r.todos);   // criativos = grupos de clipes separados por espaço vazio
+  // partes (H1/H2/corpo) guardadas no corte, se houver
+  let secoes = [];
+  try { const arq = arqTransc(info, (await jsxJson("mp_clipes()")).clipes).replace(/\.json$/, ".secoes.json"); if (fs.existsSync(arq)) secoes = JSON.parse(fs.readFileSync(arq, "utf8")); } catch (e) {}
+  const secaoEm = (t) => { let sc = "corpo"; for (const x of [...secoes].sort((a, b) => a.t - b.t)) if (x.t <= t + 0.05) sc = x.secao; return sc; };
+  const { pre, num0, suf } = nomeAv();
+  const raiz = info.projeto ? path.dirname(info.projeto) : path.join(require("os").homedir(), "Documents");
+  const escolhida = $("v_pasta").value.trim();
+  const pasta = escolhida ? escolhida : path.join(raiz, "Trechos por cor", info.nome.replace(/[\\/:*?"<>|]/g, "_") + "-" + carimbo());
+  fs.mkdirSync(pasta, { recursive: true });
+  log(r.clipes.length + " pedaço(s) " + corNome + " na " + r.fonte + " → " + blocos.length + " bloco(s)" + (criativos.length > 1 ? " em " + criativos.length + " criativos" : ""));
+  const cont = {}, linhas = [];
+  const criDe0 = (b) => Math.max(0, criativos.findIndex((cr) => b.ini >= cr.ini - 0.05 && b.ini < cr.fim + 0.05));
+  {
+    const previstos = new Set(), cnt = {};
+    for (const b of blocos) {
+      if ($("v_junto").checked) previstos.add(pre + (num0 + criDe0(b)) + suf + "_" + etq + ".mp3");
+      else { const ch = pre + (num0 + criDe0(b)) + suf + "_" + secaoEm(b.ini); cnt[ch] = (cnt[ch] || 0) + 1; previstos.add(ch + "_" + etq + "_" + cnt[ch] + ".mp3"); }
+    }
+    const ja = [...previstos].filter((n) => fs.existsSync(path.join(pasta, n)));
+    if (ja.length && !window.confirm("Já existem nesta pasta:\n" + ja.join("\n") + "\n\nSubstituir?")) { log("Exportação cancelada (os arquivos já existiam em " + pasta + ").", "aviso"); return; }
+  }
+  const criDe = (b) => Math.max(0, criativos.findIndex((cr) => b.ini >= cr.ini - 0.05 && b.ini < cr.fim + 0.05));
+  if ($("v_junto").checked) {
+    // um .mp3 por criativo: todos os blocos rosa dele em ordem, com uma pausa curta entre eles
+    const pausa = parseFloat($("v_pausa").value) || 0, porCri = {};
+    for (const b of blocos) (porCri[criDe(b)] = porCri[criDe(b)] || []).push(b);
+    for (const k of Object.keys(porCri).map(Number).sort((a, b) => a - b)) {
+      const nome = pre + (num0 + k) + suf + "_" + etq + ".mp3", pedacos = [], marcas = [];
+      let cursor = 0;
+      porCri[k].forEach((b, j) => {
+        if (j > 0) cursor += pausa;
+        marcas.push("  bloco " + (j + 1) + ": começa em " + cursor.toFixed(2) + " s do .mp3  (na timeline: " + fmt(b.ini) + " – " + fmt(b.fim) + ", " + secaoEm(b.ini) + ")");
+        b.clipes.forEach((i, q) => {
+          const cl = r.clipes[i]; if (!cl.midia) return;
+          pedacos.push({ clipe: i, ini: cl.entrada, fim: cl.saida, t: q === 0 ? cursor : undefined });
+          cursor += cl.saida - cl.entrada;
+        });
+      });
+      if (!pedacos.length) { log("  " + nome + ": mídia não encontrada", "aviso"); continue; }
+      const dur = await nucleo.audioDosPedacos(pedacos, r.clipes, path.join(pasta, nome), c);
+      linhas.push(nome + "  (" + porCri[k].length + " bloco(s), " + dur.toFixed(1) + " s)", ...marcas, "");
+      log("  " + nome + " · " + porCri[k].length + " bloco(s) · " + dur.toFixed(1) + " s");
+    }
+    fs.writeFileSync(path.join(pasta, escolhida ? "trechos-" + etq + "-" + carimbo() + ".txt" : "trechos.txt"), linhas.join("\r\n"), "utf8");
+    log(Object.keys(porCri).length + " .mp3 (um por criativo) em " + pasta, "ok");
+    try { require("child_process").exec('explorer "' + pasta + '"'); } catch (e) {}
+    return;
+  }
+  for (const b of blocos) {
+    const k = criDe(b);
+    const chave = pre + (num0 + k) + suf + "_" + secaoEm(b.ini);
+    cont[chave] = (cont[chave] || 0) + 1;
+    const nome = chave + "_" + etq + "_" + cont[chave] + ".mp3";
+    const pedacos = b.clipes.map((i) => ({ clipe: i, ini: r.clipes[i].entrada, fim: r.clipes[i].saida })).filter((p) => r.clipes[p.clipe].midia);
+    if (!pedacos.length) { log("  " + nome + ": mídia não encontrada", "aviso"); continue; }
+    const dur = await nucleo.audioDosPedacos(pedacos, r.clipes, path.join(pasta, nome), c);
+    linhas.push(nome + "  (" + fmt(b.ini) + " – " + fmt(b.fim) + ", " + dur.toFixed(1) + " s, " + b.clipes.length + " pedaço(s))");
+    log("  " + nome + " · " + dur.toFixed(1) + " s");
+  }
+  fs.writeFileSync(path.join(pasta, escolhida ? "trechos-" + etq + "-" + carimbo() + ".txt" : "trechos.txt"), linhas.join("\r\n"), "utf8");
+  log(linhas.length + " .mp3 (" + corNome + ") em " + pasta, "ok");
+  try { require("child_process").exec('explorer "' + pasta + '"'); } catch (e) {}
+};
+$("bAvExportar").addEventListener("click", () => tarefa("Exportar trechos por cor (.mp3)", () => fazExportarCor()));

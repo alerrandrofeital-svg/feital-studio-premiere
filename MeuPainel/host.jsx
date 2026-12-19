@@ -711,15 +711,18 @@ function mp_pintarTrechos(trechosJson, corSim, corNao) {
         var T = tracks[b], partes = [];
         for (var c = 0; c < T.tr.clips.numItems; c++) {
           var cl = T.tr.clips[c], x = Math.max(trs[i].ini, cl.start.seconds), y = Math.min(trs[i].fim, cl.end.seconds);
-          if (y - x > 0.03) partes.push({ pi: cl.projectItem, mi: cl.inPoint.seconds + (x - cl.start.seconds), mf: cl.inPoint.seconds + (y - cl.start.seconds), x: x, nome: cl.name });
+          if (y - x > 0.05) partes.push({ dur: y - x, pi: cl.projectItem,   // 1 quadro não: o Premiere ignora o tamanho e insere a mídia inteira
+            mi: cl.inPoint.seconds + (x - cl.start.seconds), mf: cl.inPoint.seconds + (y - cl.start.seconds), x: x, nome: cl.name });
         }
         for (var p = 0; p < partes.length; p++) {
           var P = partes[p];
           try {
-            var sub = P.pi.createSubClip("avatar " + n + (partes.length > 1 ? "." + (p + 1) : "") + " - " + P.nome, mp_tempo(P.mi), mp_tempo(P.mf), 0, T.video ? 1 : 0, T.video ? 0 : 1);
+            var sub = P.pi.createSubClip("avatar " + n + (partes.length > 1 ? "." + (p + 1) : "") + " - " + P.nome, mp_tempo(P.mi + 0.001), mp_tempo(P.mf + 0.001), 0, T.video ? 1 : 0, T.video ? 0 : 1);   // +1 ms: sem isso o arredondamento pra baixo come 1 quadro
             try { sub.moveBin(bin); } catch (e1) {}
             try { sub.setColorLabel(corSim); } catch (e2) {}
             T.tr.overwriteClip(sub, mp_tempo(P.x)); feitos++;
+            // confere o tamanho que entrou de verdade
+            for (var z = 0; z < T.tr.clips.numItems; z++) { var cz = T.tr.clips[z]; if (Math.abs(cz.start.seconds - P.x) < 0.01) { if (Math.abs(cz.end.seconds - cz.start.seconds - P.dur) > 0.1) erros.push((T.video ? "V1 " : "A1 ") + P.x.toFixed(2) + "s: o pedaço entrou com tamanho errado. Desfaça com Ctrl+Z e me avise"); break; } }
           } catch (e3) { erros.push((T.video ? "V1 " : "A1 ") + P.x.toFixed(2) + "s: " + e3); }
         }
       }
