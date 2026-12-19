@@ -93,7 +93,7 @@ function htmlPrevia(estilo, perso = {}, palavras = []) {
     ' if (d.toca === true && !toca) { toca = true; t0 = performance.now(); laco(); } if (d.toca === false) { toca = false; vai(parado); } else if (!toca) vai(parado); });' +
     ' vai(parado); })();</script></body></html>';
 }
-async function renderizarLegenda({ palavras, estilo, largura, altura, fps, dur, pasta, cfg, log, previa = false, progresso = null, perso = null, leve = "completo", limites = null, escurecer = false, ajusteEstilo = null, rotulo = null }) {
+async function renderizarLegenda({ palavras, estilo, largura, altura, fps, dur, pasta, cfg, log, previa = false, progresso = null, perso = null, leve = "completo", limites = null, escurecer = false, ajusteEstilo = null, rotulo = null, janelas = null, base = null, raiz = null }) {
   const dirMotor = path.join(PAINEL, "legendas");
   const job = path.join(pasta, previa ? "render-previa-" + estilo : "render"); fs.mkdirSync(job, { recursive: true });
   const E = Object.assign(JSON.parse(fs.readFileSync(path.join(dirMotor, "estilos", estilo + ".json"), "utf8")), ajusteEstilo || {});
@@ -115,7 +115,10 @@ async function renderizarLegenda({ palavras, estilo, largura, altura, fps, dur, 
   // legenda não precisa de 60 fps: acima de 30, renderiza na metade
   const fpsR = fps > 31 ? fps / 2 : fps;
   const taxa = Math.abs(fpsR - 29.97) < 0.02 ? "30000/1001" : Math.abs(fpsR - 23.976) < 0.02 ? "24000/1001" : Math.abs(fpsR - 59.94) < 0.02 ? "60000/1001" : String(Math.round(fpsR));
-  const trechos = previa ? [{ ini: 0, dur, off: 0 }] : trechosDeFala(palavras, fpsR, 0.15, 0.95, 0.7, dur, limites);
+  const trechos = previa ? [{ ini: 0, dur, off: 0 }] : janelas ? janelas.reduce((l, j) => { const u = l[l.length - 1]; l.push({ ...j, off: u ? +(u.off + u.dur).toFixed(4) : 0 }); return l; }, [])   // legenda por frase: só estes pedaços
+    : trechosDeFala(palavras, fpsR, 0.15, 0.95, 0.7, dur, limites);
+  // o escurecido só entra e sai na beirada do trecho original; num pedaço do meio ele já está cheio
+  const inteiros = base || trechos, beira = (t) => { const o = inteiros.find((x) => t.ini >= x.ini - 0.01 && t.ini + t.dur <= x.ini + x.dur + 0.01) || t; return [Math.abs(o.ini - t.ini) < 0.02, Math.abs(o.ini + o.dur - t.ini - t.dur) < 0.02]; };
   const D = Math.max(1 / fpsR, +trechos.reduce((s, t) => s + t.dur, 0).toFixed(4));
   fs.copyFileSync(path.join(dirMotor, "motor.js"), path.join(job, "motor.js"));
   fs.writeFileSync(path.join(job, "dados.js"), "window.LEG = " + JSON.stringify({ dur: D, estilo: E, palavras, trechos, topoPx }) + ";");
@@ -135,7 +138,7 @@ ${css}
 </style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${D}" data-width="${W}" data-height="${H}">${escurecer ? '<div id="dim" style="position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 95% 70% at 50% ' + Math.round((E.posY != null ? E.posY : 0.6) * 100) + '%, rgba(0,0,0,.9), rgba(0,0,0,.78))"></div>' : ""}<div id="leg" data-layout-allow-overflow></div></div>
 <script src="dados.js"></script><script src="motor.js"></script>
-<script>window.__timelines = window.__timelines || {}; const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: ${D} }, 0);${escurecer ? trechos.map((t) => `tl.fromTo("#dim", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out", immediateRender: false }, ${t.off.toFixed(3)}); tl.to("#dim", { opacity: 0, duration: 0.25, ease: "power2.in" }, ${Math.max(t.off + 0.25, t.off + t.dur - 0.25).toFixed(3)});`).join(" ") : ""} window.__timelines["main"] = tl;</script>
+<script>window.__timelines = window.__timelines || {}; const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: ${D} }, 0);${escurecer ? trechos.map((t) => (beira(t)[0] ? `tl.fromTo("#dim", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out", immediateRender: false }, ${t.off.toFixed(3)});` : `tl.set("#dim", { opacity: 1 }, ${t.off.toFixed(3)});`) + (!beira(t)[1] ? "" : ` tl.to("#dim", { opacity: 0, duration: 0.25, ease: "power2.in" }, ${Math.max(t.off + 0.25, t.off + t.dur - 0.25).toFixed(3)});`)).join(" ") : ""} window.__timelines["main"] = tl;</script>
 </body></html>`);
   const id = Date.now().toString(36);
   const nomeL = rotulo || estilo, bruto = path.join(pasta, previa ? estilo + ".mp4" : "legenda-" + nomeL + "-" + id + "-tudo.mov");
@@ -153,9 +156,12 @@ ${css}
   for (const [i, t] of trechos.entries()) {
     const arq = path.join(pasta, `legenda-${nomeL}-${id}-${String(i + 1).padStart(3, "0")}.mov`);
     await cortarQuadros(bruto, arq, t.off, t.dur, fpsR, cfg.ffmpeg);
-    pecas.push({ arquivo: arq, t: t.ini, ajuste });
+    pecas.push({ arquivo: arq, t: t.ini, dur: t.dur, ajuste });
   }
   try { fs.unlinkSync(bruto); } catch (e) { /* ok */ }
+  // cada arquivo lembra o próprio texto e estilo: é o que deixa corrigir uma frase depois sem refazer tudo
+  const cid = nomeL + "-" + id;
+  require("./frases.js").gravaManifesto(pasta, cid, { raiz: raiz || cid, estilo, perso, leve, escurecer, ajusteEstilo, rotulo, fps: fpsR, trechos: inteiros.map(({ ini, dur }) => ({ ini, dur })), palavras }, pecas);
   return pecas;
 }
 // ✨ destaques automáticos: uma palavra forte por frase (número, ou a palavra de conteúdo mais longa) vira "chave" (colorida)

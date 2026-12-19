@@ -238,6 +238,22 @@ function mp_colocarVideos(listaJson, trilha, nomeBin, juntar) {
   } catch (e) { return mp_erro(e); }
 }
 
+// pedaços da legenda animada que estão na timeline (com a posição e a escala que eles têm agora)
+function mp_legendas() {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var out = [];
+    for (var t = 0; t < s.videoTracks.numTracks; t++) for (var k = 0; k < s.videoTracks[t].clips.numItems; k++) {
+      var c = s.videoTracks[t].clips[k], m = ""; try { m = c.projectItem.getMediaPath(); } catch (e1) {}
+      if (!/[\\\/]legenda-[^\\\/]+-\d{3}\.mov$/i.test(m)) continue;
+      var aj = null;
+      try { for (var i = 0; i < c.components.numItems; i++) if (c.components[i].matchName === "AE.ADBE Motion") { var p = c.components[i].properties; if (!p[0].isTimeVarying() && !p[1].isTimeVarying()) { var xy = p[0].getValue(); aj = { x: xy[0], y: xy[1], escala: p[1].getValue() }; } } } catch (e2) {}
+      out.push({ tr: t, ini: c.start.seconds, fim: c.end.seconds, entrada: c.inPoint.seconds, midia: m, ajuste: aj });
+    }
+    return mp_ok({ clipes: out });
+  } catch (e) { return mp_erro(e); }
+}
+
 // Move a agulha (playhead) da sequência para um tempo em segundos
 function mp_irPara(seg) {
   try {

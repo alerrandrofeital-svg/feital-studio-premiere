@@ -6,6 +6,7 @@ module.exports = Object.assign({},
   require("./nucleo/sons.js"),        // efeitos sonoros: regras, biblioteca, kit e sons das transições
   require("./nucleo/audio.js"),       // nível da voz e trilha (ganho fixo)
   require("./nucleo/legenda.js"),     // legendas: preparar texto, estilos e render
+  require("./nucleo/frases.js"),      // legenda por frase: corrigir e refazer só o pedaço
   require("./nucleo/broll.js"),       // b-roll automático: trechos, buscas (Qwen/palavras), texto na imagem
   require("./nucleo/material.js"),    // material deste bloco: casa uma pasta com as frases
   require("./nucleo/corte.js"),       // corte de silêncio e de takes repetidos

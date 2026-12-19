@@ -106,6 +106,10 @@
     .previa video { width: 100%; height: 100%; object-fit: cover; display: block; }
     .previa #previaMsg { position: absolute; inset: auto 0 8px 0; text-align: center; color: #d8d8d8; font-size: 11px; }
     .editor { margin: 6px 0; max-height: 260px; overflow: auto; padding: 6px; background: #161616; border: 1px solid var(--borda); border-radius: 6px; line-height: 2; }
+    .lfLista { margin: 6px 0; max-height: 380px; overflow: auto; } .lfFrase { border: 1px solid var(--borda); border-radius: 6px; margin-bottom: 4px; } .lfFrase.aberta { border-color: var(--destaque); } .lfFrase.mudou { border-left: 3px solid #3ecf8e; }
+    .lfCab { display: flex; gap: 8px; padding: 5px 8px; cursor: pointer; font-size: 12px; line-height: 1.35; } .lfCab b { flex: none; min-width: 34px; color: #b89cff; font-weight: 600; } .lfCab:hover { background: rgba(255, 255, 255, 0.05); }
+    .lfCorpo { display: flex; gap: 8px; padding: 0 8px 8px; } .lfEsq { flex: 1; min-width: 0; } .lfEsq textarea { width: 100%; box-sizing: border-box; resize: vertical; } .lfTela { flex: 0 0 96px; height: 170px; border-radius: 6px; overflow: hidden; } .lfTela iframe { width: 100%; height: 100%; border: 0; }
+    .lfChips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .lfChips .lfPal { width: auto; margin: 0; padding: 2px 7px; font-size: 11px; } .lfChips .lfPal.on { border-color: #b89cff; color: #cdbbff; }
     .frase { margin-bottom: 4px; }
     .chip { display: inline-flex; align-items: center; margin: 0 3px 3px 0; border: 1px solid var(--borda); border-radius: 4px; background: #262626; }
     .chip input { width: auto; border: 0; background: transparent; padding: 1px 4px; color: #fff; }
@@ -278,8 +282,17 @@
     </div>
     <button id="bLegAnim" style="margin-top:8px">✨ Gerar legenda animada<small>Transcreve, renderiza com fundo transparente e coloca na linha do tempo</small></button>
   </details>
+  <details id="caixaFrases" open>
+    <summary>🔎 Corrigir por frase</summary>
+    <small class="desc">Com a legenda já na timeline: ache a frase, corrija ou destaque uma palavra, e o painel refaz só aquele pedaço.</small>
+    <div class="linha" style="margin-top:6px"><input id="lf_busca" placeholder="buscar uma palavra ou frase" /><button id="bLfLer" style="flex:none;width:auto;margin:0;padding:6px 12px">📂 Ler as frases</button></div>
+    <div class="linha" id="lf_trocaLinha" style="margin-top:6px;display:none"><input id="lf_por" placeholder="trocar por…" /><button id="bLfTodas" style="flex:none;width:auto;margin:0;padding:6px 12px" title="Troca a palavra buscada em todas as frases. Depois é só clicar em Refazer">Trocar em todas</button></div>
+    <div class="linha" style="margin-top:6px;align-items:center"><span class="fraco" style="flex:none">som ao destacar:</span><select id="lf_som" title="Som na hora em que a palavra destacada é dita"><option value="">nenhum</option><option value="pop">pop</option><option value="ding">ding</option><option value="tick">tick</option><option value="whoosh">whoosh</option></select></div>
+    <div id="lf_lista" class="lfLista"></div>
+    <button id="bLfAplicar" style="display:none"><span id="lf_aplTxt">✅ Refazer</span><small>Renderiza só o pedaço que mudou e troca na timeline</small></button>
+  </details>
   <details id="caixaTexto">
-    <summary>📝 Texto da legenda</summary>
+    <summary>📝 Texto inteiro (antes de gerar, ou pra refazer tudo)</summary>
     <small class="desc">Clique numa palavra pra levar a agulha até ela. Corrija direto no campo; apague o texto pra tirar a palavra; ★ liga/desliga o destaque.</small>
     <button id="bEdConferir" style="margin-top:6px">📝 Conferir o texto antes de gerar<small>Só transcreve (rápido, sem render). Corrija aqui e o ✨ Gerar legenda já usa o texto certo</small></button>
     <div class="linha" style="margin-top:6px"><button id="bEdCarregar">📂 Abrir a última</button><button id="bEdSalvar">💾 Salvar</button></div>
@@ -590,6 +603,7 @@
   <script src="partes/base.js"></script>
   <script src="partes/sons.js"></script>
   <script src="partes/legenda.js"></script>
+  <script src="partes/legenda-frases.js"></script>
   <script src="partes/broll-busca.js"></script>
   <script src="partes/broll-material.js"></script>
   <script src="partes/broll-auto.js"></script>
