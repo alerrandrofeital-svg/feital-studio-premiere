@@ -24,6 +24,13 @@ async function analisaRevisor(palavras) {
   }
   const r = nucleo.revisarTimeline(mapa, palavras, { dims, textos, textoForte, verdes, verdeForte, trans: revTransTipos, transCada: revTransCada, maxPlano: parseFloat($("rv_ritmo").value) || 4.5, gancho, maxGancho: 3, chaves,
     tipos: { transicoes: $("rv_trans").checked, ritmo: $("rv_ritmoOn").checked, selos: $("rv_selos").checked, problemas: $("rv_prob").checked } });
+  // avatar que ainda não chegou (trechos reservados): a entrada e a saída dele também ganham transição, como no plano.
+  // Só flash/luz, que são clipes por cima; os outros tipos precisam do clipe do avatar na timeline.
+  const res = avReserva(mapa.nome);
+  if (res.length && $("rv_trans").checked) {
+    const t = nucleo.revisarTimeline(nucleo.mapaComAvatar(mapa, res), palavras, { trans: revTransTipos, transCada: revTransCada, tipos: { transicoes: true, ritmo: false, selos: false, problemas: false } }).sug.filter((x) => x.tipo === "transicao");
+    if (t.every((x) => x.trans === "flash" || x.trans === "luz")) r.sug = [...r.sug.filter((x) => x.tipo !== "transicao"), ...t].sort((a, b) => a.t - b.t);
+  }
   const feitos = new Set(revFeitos()[mapa.nome] || []);
   r.sug = r.sug.filter((x) => !feitos.has(chaveSug(x)));
   // tela preta que é o lugar do avatar (HeyGen ainda não chegou): avisa, mas não tapa com b-roll

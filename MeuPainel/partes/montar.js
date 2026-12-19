@@ -14,10 +14,10 @@ const ESTILOS_MONTAR = {
   for (const [id, e] of Object.entries(ESTILOS_MONTAR)) { const o = document.createElement("option"); o.value = id; o.textContent = e.nome; sel.appendChild(o); }
   let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_montar") || "{}"); } catch (e) {}
   if (s.estilo && ESTILOS_MONTAR[s.estilo]) sel.value = s.estilo;
-  for (const k of ["mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens"]) if (s[k] != null) $(k).checked = s[k];
+  for (const k of ["mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) if (s[k] != null) $(k).checked = s[k];
   const desc = () => { $("mx_desc").textContent = ESTILOS_MONTAR[sel.value].desc; };
-  const salva = () => { const o = { estilo: sel.value }; for (const k of ["mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
-  for (const k of ["mx_estilo", "mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens"]) $(k).addEventListener("change", salva);
+  const salva = () => { const o = { estilo: sel.value }; for (const k of ["mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
+  for (const k of ["mx_estilo", "mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) $(k).addEventListener("change", salva);
   desc();
 })();
 function aplicaEstiloMontar(id) {
@@ -28,131 +28,270 @@ function aplicaEstiloMontar(id) {
     el.dispatchEvent(new Event("change"));   // cada aba guarda o ajuste do jeito dela
   }
   if (e.campos.l_estilo) { try { desenhaEstilos(); carregaPerso(); } catch (er) {} }
-  revTransTipos = e.trans && e.trans.length ? e.trans : null; revSomNivel = e.somNivel || "cheio"; revTransDur = e.dur || 0.3; revTransCada = e.cada || 6;
+  varsEstilo(e);
 }
-let montarPend = null;
+function varsEstilo(e) { revTransTipos = e.trans && e.trans.length ? e.trans : null; revSomNivel = e.somNivel || "cheio"; revTransDur = e.dur || 0.3; revTransCada = e.cada || 6; }
+let montarPend = null;   // a montagem em andamento (também guardada no PC, pra continuar depois de fechar o Premiere)
+const MX_CHAVE = "meupainel_montagem";
+const valorDe = (el) => (el.type === "checkbox" ? el.checked : el.value);
+function guardaMontagem() {
+  // os ajustes do estilo (com o que você mudou) vão junto: nem toda aba guarda os dela ao fechar o Premiere
+  if (montarPend) { montarPend.campos = {}; for (const k of Object.keys(ESTILOS_MONTAR[montarPend.id].campos)) if ($(k)) montarPend.campos[k] = valorDe($(k)); }
+  try { if (montarPend) localStorage.setItem(MX_CHAVE, JSON.stringify(montarPend)); else localStorage.removeItem(MX_CHAVE); }
+  catch (e) { log("  Não consegui guardar o ponto da montagem (" + e.message + "). Se fechar o Premiere, ela não continua.", "aviso"); }
+}
+const noPlano = () => !!(montarPend && montarPend.atual === "broll" && montarPend.fase === "escolha");
+const elM = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+const caixaMontar = (mostra) => { const b = $("mx_planoBox"); b.innerHTML = ""; b.style.display = mostra ? "block" : "none"; return b; };
+// parou pra você decidir: leva a tela até o quadro
+const mostraCaixa = () => { if (window.mpAbrirAba) window.mpAbrirAba("cor"); const b = $("mx_planoBox"); if (b.scrollIntoView) b.scrollIntoView({ block: "start" }); };
+const nomeEt = (k) => nucleo.etapaInfo(k).nome;
+// a montagem trabalha sempre na mesma sequência: se outra estiver aberta, abre a certa
+async function mesmaSequencia(st) {
+  const info = await jsxJson("mp_info()");
+  if (st.projeto && info.projeto && info.projeto.toLowerCase() !== st.projeto.toLowerCase()) throw new Error("Esta montagem é do projeto \"" + path.basename(st.projeto) + "\". Abra ele e clique de novo.");
+  if (info.id !== st.seqId) { const r = await jsxJson("mp_abrirSeq(" + str(st.seqId) + ", " + str(st.seqNome) + ")"); log("Abri a sequência \"" + r.nome + "\", que é a da montagem.", "aviso"); st.seqId = r.id; st.seqNome = r.nome; }
+}
+// antes de cada etapa: cópia da sequência + o que o painel sabia. É dela que sai o "Refazer".
+async function guardaPonto(st, k) {
+  const sn = { avatar: st.avatar, som: st.som, selosPostos: st.selosPostos, feitos: revFeitos()[st.seqNome] || [], reserva: avReserva(st.seqNome) };
+  if (k === "corte") Object.assign(sn, { id: st.seqId, nome: st.seqNome, original: true });   // o corte já cria uma sequência nova: o ponto é a original
+  else { const r = await jsxJson("mp_pontoEtapa(" + str("cópia antes " + nucleo.etapaInfo(k).de) + ")"); Object.assign(sn, { id: r.id, nome: r.nome }); st.copias.push(r.id); }
+  st.snap[k] = sn; guardaMontagem();
+}
+// um passo dentro da etapa: se falhar, anota (a etapa para pra você ver)
+async function passo(st, nome, fn) {
+  log("▶ " + nome, "titulo");
+  try { await fn(); st.feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); st.erros.push(nome + ": " + e.message); return false; }
+}
+const v1Vazia = async () => { try { return !((await jsxJson("mp_mapaTimeline()")).video || []).some((v) => v.tr === 0 && !v.extra); } catch (e) { return false; } };
+function poeFeitos(nome, lista) { const f = revFeitos(); if (lista.length) f[nome] = lista; else delete f[nome]; try { localStorage.setItem("meupainel_rev_feitos", JSON.stringify(f)); } catch (e) {} }
+
+// ---------- as etapas ----------
+async function etCorte(st) {
+  if (!await passo(st, "Cortar pausas", async () => { await fazAnalisarCorte(); await fazCortar(); })) return;
+  const i = await jsxJson("mp_info()"); st.seqNome = i.nome; st.seqId = i.id;   // a montagem passa pra sequência cortada
+  poeFeitos(st.seqNome, []);   // ela é nova: esquece o que o Revisor "já fez" numa antiga com o mesmo nome
+  await passo(st, "Nivelar a voz", fazNivelarVoz);
+}
+async function etAvatar(st, modo) {
+  const ok = await passo(st, modo === "tudo" ? "Pintar e exportar o avatar" : "Pintar o avatar", modo === "tudo" ? fazAvatarTudo : fazPintarAvatar);
+  st.avatar = avReserva(st.seqNome).length > 0;
+  if (ok) await passo(st, "Nivelar a voz de novo (pintar recria os clipes)", fazNivelarVoz);
+}
+// trilha e SFX da fala: uma vez só, antes da primeira etapa que vem depois do avatar
+async function garanteSom(st) {
+  if (st.som) return;
+  st.som = true;
+  if (ESTILOS_MONTAR[st.id].campos.p_sfx) await passo(st, "SFX pela fala", fazSfxFala);
+  await passo(st, "Trilha", () => fazTrilha(cfg()));
+}
+async function escolheBroll(st) {
+  const ok = await passo(st, "Escolher b-rolls pela fala", () => sugereBroll({ avatar: st.avatar }));
+  if (ok) st.auto = auto;
+  return ok;
+}
+async function etBroll(st) { if (auto.some((t) => t.marcado && t.escolha)) await passo(st, "Colocar b-rolls", fazColocarBroll); else log("Nenhum b-roll marcado: segui sem.", "aviso"); }
+// selos que valem: os da timeline de agora, menos os que você tirou no plano
+async function selosDaVez(st) {
+  if (!$("mx_rev").checked || !$("rv_selos").checked) return [];
+  try { return (await previsaoPlano({ pronta: true })).selos.filter((x) => !(st.selosFora || []).some((t) => Math.abs(t - x.t) < 0.3)); }
+  catch (e) { log("  Não consegui prever os selos (" + e.message + ").", "aviso"); return []; }
+}
+async function aplicaRevisor(escolhe) {
+  const copia0 = $("rv_copia").checked; $("rv_copia").checked = false;   // a cópia da etapa já foi guardada
+  try {
+    let palavras = []; try { palavras = (await falaDaSequencia(cfg())).palavras || []; } catch (e) { log("  Sem a fala: selos ficam de fora.", "aviso"); }
+    await analisaRevisor(palavras);
+    for (const x of rev.sug) x.marcado = escolhe(x);
+    const n = rev.sug.filter((x) => x.marcado).length; log("  " + n + " sugestão(ões) do Revisor pra aplicar.");
+    if (n) await fazRevAplicar();
+  } finally { $("rv_copia").checked = copia0; }
+}
+const temSelo = (selos, x) => x.tipo === "selo" && selos.some((s) => Math.abs(s.t - x.t) < 0.3);
+async function etLegenda(st) {
+  const selos = await selosDaVez(st);
+  let ok; legBloqueios = selos.map(janelaSelo);
+  try { ok = await passo(st, "Legenda animada", async () => { $("l_trilha").value = "-2"; await fazLegenda(); }); } finally { legBloqueios = null; }
+  // os selos entram junto: a legenda acabou de abrir espaço pra eles
+  if (ok && selos.length) st.selosPostos = await passo(st, "Selos", () => aplicaRevisor((x) => temSelo(selos, x)));
+}
+async function etAcabamento(st) {
+  st.aviso = "";
+  // narração sem avatar ainda (HeyGen): não é erro, a câmera só não tem em quem mexer
+  if ($("mx_cam").checked && await v1Vazia()) { st.aviso = "A câmera no rosto ficou pra depois: a V1 ainda está vazia. Quando o avatar entrar, use 🎥 Aplicar câmera no rosto, na aba 🔎 Revisor."; log("  " + st.aviso, "aviso"); }
+  else if ($("mx_cam").checked) await passo(st, "Câmera no rosto", () => fazCamera({ soV1: true }));
+  if ($("mx_rev").checked) {
+    const selos = st.selosPostos ? [] : await selosDaVez(st);
+    await passo(st, "Revisor (transições, telas pretas, enquadramento" + (selos.length ? ", selos" : "") + ")", () => aplicaRevisor((x) => (x.tipo === "selo" ? temSelo(selos, x) : true)));
+  }
+}
+
+// ---------- o andamento: rodar, parar, voltar, continuar ----------
+const paraEm = (st, id) => !st.direto && $(id).checked;
 const fazMontar = async () => {
-  const id = $("mx_estilo").value, E = ESTILOS_MONTAR[id], t0 = Date.now(), feito = [], falhou = [];
-  const etapa = async (nome, fn) => {
-    log("▶ " + nome, "titulo");
-    try { await fn(); feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); falhou.push(nome); return false; }
-  };
+  const id = $("mx_estilo").value, E = ESTILOS_MONTAR[id], info = await jsxJson("mp_info()");
+  const liga = { corte: $("mx_corte").checked, avatar: $("mx_avatar").checked, broll: $("mx_broll").checked, legenda: $("mx_leg").checked, acabamento: $("mx_cam").checked || $("mx_rev").checked };
+  const ordem = nucleo.ordemEtapas(liga); if (!ordem.length) throw new Error("Marque pelo menos uma etapa.");
+  if (montarPend && montarPend.fase !== "fim") log("Comecei uma montagem nova; a anterior (\"" + montarPend.seqNome + "\") ficou como estava.", "aviso");
   aplicaEstiloMontar(id);
   log("Estilo " + E.nome + ": ajustei as opções das abas (corte, legenda, b-roll, câmera, Revisor) pra esse estilo.");
-  if (montarPend) { montarPend = null; $("mx_planoBox").style.display = "none"; }
-  const revisar0 = $("p_revisar").checked, corte0 = $("p_corte").checked, leg0 = $("p_leg").checked, broll0 = $("p_broll").checked, sfx0 = $("p_sfx").checked;
-  const devolve = () => { $("p_revisar").checked = revisar0; $("p_corte").checked = corte0; $("p_leg").checked = leg0; $("p_broll").checked = broll0; $("p_sfx").checked = sfx0; };
-  try {
-    // 1) primeiro corte: pausas, nível da voz, SFX (se o estilo usa), trilha, legenda, b-roll pela fala, tudo sem parar pra revisar
-    $("p_corte").checked = $("mx_corte").checked; $("p_leg").checked = $("mx_leg").checked; $("p_broll").checked = $("mx_broll").checked; $("p_revisar").checked = false;
-    // mesma receita do ⚡ Primeiro corte, mas o b-roll entra ANTES da legenda (a legenda fica na trilha de cima, sem roubar a do b-roll)
-    if ($("mx_corte").checked) {
-      const ok = await etapa("Cortar pausas", async () => { await fazAnalisarCorte(); await fazCortar(); });
-      if (!ok) { log("Parei aqui: sem o corte, as outras etapas ficariam fora do lugar.", "aviso"); return; }
-    }
-    // sequência cortada é nova: esquece o que o Revisor "já fez" numa sequência antiga com o mesmo nome
-    try { const nm = (await jsxJson("mp_info()")).nome, f = revFeitos(); if (f[nm]) { delete f[nm]; localStorage.setItem("meupainel_rev_feitos", JSON.stringify(f)); } } catch (e) {}
-    await etapa("Nivelar a voz", fazNivelarVoz);
-  } finally { devolve(); }
-  const st = { id, E, t0, feito, falhou, seqNome: "" }; try { st.seqNome = (await jsxJson("mp_info()")).nome; } catch (e) {}
-  // 🎭 avatar antes do b-roll: escolhe, para pra você revisar e exportar, e só depois procura b-roll (fora desses trechos)
-  if ($("mx_avatar").checked && await etapa("Escolher os trechos do avatar", fazEscolherAvatar)) { montarPend = st; desenhaPausaAvatar(); return; }
-  await fazMontarMeio(st);
+  const st = montarPend = { v: 1, id, ordem, atual: "", fase: "rodando", seqNome: info.nome, seqId: info.id, projeto: info.projeto || "", estado: {}, snap: {}, copias: [], feito: [], erros: [], selosFora: [], auto: null, avatar: avReserva(info.nome).length > 0, som: false, selosPostos: false, direto: false };
+  if (!liga.corte) await passo(st, "Nivelar a voz", fazNivelarVoz);
+  await segueMontagem(st);
 };
-// a sequência tem que ser a mesma de quando a montagem parou
-async function mesmaSequencia(st) { const nm = (await jsxJson("mp_info()")).nome; if (st.seqNome && nm !== st.seqNome) throw new Error("A sequência ativa mudou: abra \"" + st.seqNome + "\" e clique de novo."); }
-function desenhaPausaAvatar() {
-  const box = $("mx_planoBox"), el = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
-  box.innerHTML = ""; box.style.display = "block";
-  box.appendChild(el("div", "font-weight:700;margin:2px 0 4px", "🎭 Confira o avatar antes do b-roll"));
-  box.appendChild(el("small", "display:block;opacity:.8;margin-bottom:6px", "As frases marcadas estão em \"Trechos do avatar\", logo abaixo. Ajuste o que quiser. Os trechos escolhidos ficam sem b-roll."));
-  const bot = (txt, sub, nome, fn) => { const b = el("button", "margin-top:4px", txt); b.appendChild(el("small", "", sub)); b.addEventListener("click", () => tarefa(nome, async () => { const st = montarPend; if (!st) throw new Error("Esta montagem já terminou ou foi parada."); await mesmaSequencia(st); await fn(); st.avatar = st.avatar || fn !== nada; montarPend = null; box.style.display = "none"; box.innerHTML = ""; await fazMontarMeio(st); })); box.appendChild(b); };
-  const nada = async () => {};
-  bot("💾 Pintar, exportar e seguir", "Vai usar o HeyGen: salva os .mp3 dos trechos e continua", "🪄 Avatar + continuar", fazAvatarTudo);
-  bot("🎨 Só pintar e seguir", "O avatar já está na V1 (Dream Face): nada de b-roll em cima dos melhores trechos", "🪄 Avatar + continuar", fazPintarAvatar);
-  bot("⏭ Seguir sem avatar", "Não pinta nada; o b-roll pode entrar em qualquer lugar", "🪄 Continuar montagem", nada);
-  const p = el("button", "margin-top:4px", "✖ Parar aqui"); p.addEventListener("click", () => { montarPend = null; box.style.display = "none"; box.innerHTML = ""; log("Montagem parada depois do corte. A lista do avatar continua aí embaixo.", "aviso"); }); box.appendChild(p);
-  $("caixaAvatar").open = true; if (window.mpAbrirAba) window.mpAbrirAba("cor");
+// começa a próxima etapa (ou a `qual`)
+async function segueMontagem(st, qual) {
+  const k = qual || nucleo.proximaEtapa(st.ordem, st.atual);
+  if (k === "fim") return fimMontagem(st);
+  await mesmaSequencia(st);
+  Object.assign(st, { atual: k, fase: "rodando", erros: [] }); caixaMontar(false);
+  log("━━ Etapa " + (st.ordem.indexOf(k) + 1) + " de " + st.ordem.length + ": " + nomeEt(k), "titulo");
+  if (k !== "corte" && k !== "avatar") await garanteSom(st);
+  if (!st.snap[k]) await guardaPonto(st, k);
+  if (k === "avatar") {
+    const ok = await passo(st, "Escolher os trechos do avatar", fazEscolherAvatar);
+    if (ok && paraEm(st, "mx_p_avatar")) { st.fase = "escolha"; guardaMontagem(); desenhaPausaAvatar(st); return mostraCaixa(); }
+    if (ok) await etAvatar(st, (await v1Vazia()) ? "tudo" : "pintar");
+  } else if (k === "broll") {
+    // voltou pra trocar b-roll: a lista que você já tinha continua valendo
+    let ok = true; if (st.auto && st.auto.length) { auto = st.auto; desenhaAuto(); } else ok = await escolheBroll(st);
+    if (ok && paraEm(st, "mx_plano")) {
+      st.fase = "escolha"; guardaMontagem();
+      try { await desenhaPlano(); mostraCaixa(); log("📋 Plano pronto. Troque o que quiser e clique em \"Colocar os b-rolls\".", "ok"); return; }
+      catch (e) { log("Não consegui montar o plano (" + e.message + "); sigo direto.", "aviso"); st.fase = "rodando"; }
+    }
+    if (ok) await etBroll(st);
+  } else await { corte: etCorte, legenda: etLegenda, acabamento: etAcabamento }[k](st);
+  await depoisDaEtapa(st);
 }
-// parte do meio: som e escolha dos b-rolls
-async function fazMontarMeio(st) {
-  const { id, E, t0, feito, falhou } = st;
-  const etapa = async (nome, fn) => {
-    log("▶ " + nome, "titulo");
-    try { await fn(); feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); falhou.push(nome); return false; }
-  };
-  aplicaEstiloMontar(id);
-  const corAntes = ["r_cor_on", "r_cor_modo", "r_cor", "r_cor_tri", "r_freq"].map((k) => [k, k === "r_cor_on" ? "checked" : "value", $(k)[k === "r_cor_on" ? "checked" : "value"]]);
-  try {
-    if (st.avatar) {
-      await etapa("Nivelar a voz de novo (pintar recria os clipes)", fazNivelarVoz);
-      $("r_cor_on").checked = true; $("r_cor_modo").value = "fora"; $("r_cor").value = $("v_cor").value; $("r_cor_tri").value = "a0";
-    }
-    if (E.campos.p_sfx) await etapa("SFX pela fala", fazSfxFala);
-    await etapa("Trilha", () => fazTrilha(cfg()));
-    if ($("mx_broll").checked) {
-      // V1 vazia (só narração): sem b-roll ali ficaria tela preta, então todo espaço fora do avatar recebe um
-      let vazia = false; try { vazia = !((await jsxJson("mp_mapaTimeline()")).video || []).some((v) => v.tr === 0 && !v.extra); } catch (e) {}
-      if (vazia) $("r_freq").value = "1";
-      await etapa("Escolher b-rolls pela fala", async () => { await fazSugerirBroll(); if (vazia) for (const t of auto) if (t.escolha) t.marcado = true; });
-    }
-  } finally { for (const [k, campo, v] of corAntes) $(k)[campo] = v; }
-  montarPend = st;
-  // 📋 plano: para aqui e mostra o que vai entrar; o resto só roda no "Continuar"
-  if ($("mx_plano").checked) {
-    try { await desenhaPlano(); log("📋 Plano pronto (" + Math.round((Date.now() - t0) / 1000) + " s). Confira os b-rolls, troque o que quiser e clique em \"Continuar montagem\".", "ok"); return; }
-    catch (e) { log("Não consegui montar o plano (" + e.message + "); sigo direto.", "aviso"); }
-  }
-  await fazMontar2();
+// terminou uma etapa: para pra você aprovar (sempre para se algo falhou) ou segue
+async function depoisDaEtapa(st) {
+  const k = st.atual, ruim = st.erros.length > 0;
+  st.estado[k] = ruim ? "falhou" : "ok";
+  if (nucleo.proximaEtapa(st.ordem, k) === "fim" && !ruim) return fimMontagem(st);
+  const id = { corte: "mx_p_corte", broll: "mx_p_broll", legenda: "mx_p_leg" }[k];   // o avatar já foi revisado na escolha
+  if (!ruim && !(id && paraEm(st, id))) return segueMontagem(st);
+  st.fase = "pausa"; guardaMontagem(); desenhaPausa(st); mostraCaixa();
+  log("⏸ " + nomeEt(k) + (ruim ? " teve problema." : " " + (nucleo.etapaInfo(k).pronto || "pronto") + ".") + " Confira na timeline e escolha no quadro do Montar.", ruim ? "aviso" : "ok");
 }
-// fase 2: coloca b-roll, legenda, câmera e Revisor (depois do plano aprovado)
-const fazMontar2 = async () => {
-  const st = montarPend; if (!st) throw new Error("Não tem montagem pendente. Clique em 🪄 Montar edição.");
-  const { E, feito, falhou } = st, t1 = Date.now();
-  try { const nm = (await jsxJson("mp_info()")).nome; if (st.seqNome && nm !== st.seqNome) throw new Error("A sequência ativa mudou: abra \"" + st.seqNome + "\" e clique em Continuar de novo."); } catch (e) { if (/sequência ativa/.test(e.message)) throw e; }
-  montarPend = null; $("mx_planoBox").style.display = "none"; $("mx_planoBox").innerHTML = "";
-  aplicaEstiloMontar(st.id);
-  const etapa = async (nome, fn) => {
-    log("▶ " + nome, "titulo");
-    try { await fn(); feito.push(nome); return true; } catch (e) { log("  " + nome + " falhou: " + e.message, "erro"); falhou.push(nome); return false; }
-  };
-  const copia0 = $("rv_copia").checked;
-  // selos combinados ANTES dos b-rolls entrarem (a previsão põe os b-rolls de mentira em cima da timeline)
-  let selosPlano = [];
-  if ($("mx_rev").checked && $("rv_selos").checked) {
-    try { const P = st.P || await previsaoPlano(); selosPlano = P.selos.filter((x) => !(st.selosFora || []).some((t) => Math.abs(t - x.t) < 0.3)); } catch (e) { log("  Não consegui prever os selos (" + e.message + ").", "aviso"); }
+// volta pra antes da etapa k: a cópia guardada vira a sequência da montagem; a versão de agora fica guardada no projeto
+async function voltaPara(st, k) {
+  const sn = st.snap[k]; if (!sn) throw new Error("Não tenho o ponto de antes desta etapa.");
+  await mesmaSequencia(st);
+  const n = nucleo.estadoVoltando(st, k);
+  if (sn.original) { const r = await jsxJson("mp_abrirSeq(" + str(sn.id) + ", " + str(sn.nome) + ")"); n.seqId = r.id; n.seqNome = r.nome; }
+  else {
+    const r = await jsxJson("mp_voltarEtapa(" + str(st.seqId) + ", " + str(sn.id) + ", " + str("cópia descartada " + nucleo.etapaInfo(k).de) + ")");
+    log("Voltei pra antes " + nucleo.etapaInfo(k).de + ". A versão de agora ficou guardada como \"" + r.descartada + "\".", "aviso");
+    n.copias = n.copias.filter((x) => x !== sn.id).concat(r.idDescartada); n.seqId = r.id; n.seqNome = r.nome;
   }
-  const doPlano = (x) => selosPlano.some((s) => Math.abs(s.t - x.t) < 0.3);
-  try {
-    if ($("mx_broll").checked && auto.some((t) => t.marcado && t.escolha)) await etapa("Colocar b-rolls", fazColocarBroll);
-    legBloqueios = selosPlano.map(janelaSelo);
-    try { if ($("mx_leg").checked) await etapa("Legenda animada", async () => { $("l_trilha").value = "-2"; await fazLegenda(); }); } finally { legBloqueios = null; }
-    // 2) câmera no rosto nos clipes da V1 (avatar / pessoa falando)
-    if ($("mx_cam").checked) await etapa("Câmera no rosto (" + $("cm_modo").selectedOptions[0].textContent.split(":")[0].split("(")[0].trim() + ")", () => fazCamera({ soV1: true }));
-    // 3) Revisor: telas pretas viram b-roll, transições, selos, punch-in, b-roll com texto; aplica tudo o que ele sugerir
-    if ($("mx_rev").checked) {
-      $("rv_copia").checked = false;
-      await etapa("Revisor (transições, selos, telas pretas, enquadramento)", async () => {
-        let palavras = []; try { palavras = (await falaDaSequencia(cfg())).palavras || []; } catch (e) { log("  Sem a fala: selos ficam de fora.", "aviso"); }
-        const r = await analisaRevisor(palavras);
-        for (const x of rev.sug) x.marcado = x.tipo === "selo" ? doPlano(x) : true;   // só os selos do plano: a legenda já abriu espaço pra eles
-        log("  " + r.sug.length + " sugestão(ões); aplicando " + rev.sug.filter((x) => x.marcado).length + ".");
-        if (rev.sug.some((x) => x.marcado)) await fazRevAplicar();
-      });
-    }
-  } finally { $("rv_copia").checked = copia0; }
-  // 4) o que sobrou pro pente fino
-  let resto = [];
-  try { const r = await analisaRevisor(rev ? rev.palavras : []); resto = r.sug; } catch (e) {}
-  log("🪄 Edição montada no estilo " + E.nome + " (" + Math.round((Date.now() - t1) / 1000) + " s depois do plano). Feito: " + feito.join(" · ") + (falhou.length ? ". Falhou: " + falhou.join(", ") : "") + ".", falhou.length ? "aviso" : "ok");
-  if (resto.length) { log("Pro pente fino (" + resto.length + "): " + resto.slice(0, 8).map((x) => fmt(x.t) + " " + x.titulo).join(" · ") + (resto.length > 8 ? " …" : ""), "aviso"); if (window.mpAbrirAba) window.mpAbrirAba("rev"); }
+  poeFeitos(n.seqNome, sn.feitos || []); guardaReserva(n.seqNome, sn.reserva || []);
+  delete n.snap[k]; montarPend = n; guardaMontagem();
+  return n;
+}
+const refazEtapa = async (st, k) => segueMontagem(await voltaPara(st, k), k);
+const acaoMontar = (nome, fn) => tarefa(nome, async () => { if (!montarPend) throw new Error("Esta montagem já terminou ou foi parada."); await fn(montarPend); });
+const botaoM = (txt, sub, fn) => { const b = elM("button", "margin:4px 0 0", txt); if (sub) b.appendChild(elM("small", "", sub)); b.addEventListener("click", fn); return b; };
+// linha das etapas: ✓ feita (clique = refazer), ● agora, ○ falta
+function linhaEtapas(st) {
+  const l = elM("div", "display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px");
+  for (const k of st.ordem) {
+    const e = st.estado[k], aqui = k === st.atual && st.fase !== "fim", pode = nucleo.podeVoltar(st, k) && !aqui;
+    const b = elM(pode ? "button" : "span", "width:auto;margin:0;padding:3px 8px;font-size:11px;border-radius:10px;border:1px solid " + (aqui ? "#8C51FF;background:rgba(140,81,255,.3)" : "#4a4a52") + (e || aqui ? "" : ";opacity:.5"), (e === "ok" ? "✓ " : e === "falhou" ? "⚠ " : e === "pulou" ? "⏭ " : aqui ? "● " : "○ ") + nomeEt(k));
+    if (pode) { b.title = "Voltar e refazer " + nomeEt(k) + " (o que veio depois também é refeito)"; b.addEventListener("click", () => acaoMontar("Refazer " + nomeEt(k), (s) => refazEtapa(s, k))); }
+    l.appendChild(b);
+  }
+  return l;
+}
+function paraMontagem() { const st = montarPend; montarPend = null; guardaMontagem(); caixaMontar(false); if (st) log("Montagem parada. A sequência \"" + st.seqNome + "\" fica como está" + (st.copias.length ? "; as cópias das etapas estão no bin \"Montar (cópias das etapas)\"" : "") + ".", "aviso"); }
+const botaoParar = () => botaoM("✖ Parar a montagem", "", paraMontagem);
+const DICA_REFAZ = { corte: "Mude as opções de corte antes, se quiser", avatar: "Escolhe os trechos de novo", broll: "Volta pra lista, com as suas escolhas, pra trocar o que quiser", legenda: "Mude o estilo ou o texto na aba 💬 antes, se quiser", acabamento: "Mude a câmera ou as opções do 🔎 Revisor antes, se quiser" };
+const OLHE = { corte: "Dê play: as pausas e os respiros ficaram bons?", avatar: "Veja os trechos pintados na timeline.", broll: "Dê play e veja os b-rolls no lugar.", legenda: "Dê play: texto, tempo e selos estão certos?", acabamento: "Veja câmera, transições e enquadramento." };
+const tituloM = (t) => elM("div", "font-weight:700;margin:2px 0 4px", t), textoM = (t) => elM("small", "display:block;opacity:.8;margin-bottom:6px", t);
+function desenhaPausa(st) {
+  const k = st.atual, ruim = st.erros.length > 0, prox = nucleo.proximaEtapa(st.ordem, k), box = caixaMontar(true);
+  box.appendChild(linhaEtapas(st));
+  box.appendChild(tituloM((ruim ? "⚠ " : "⏸ ") + nomeEt(k) + (ruim ? ": algo não deu certo" : " " + (nucleo.etapaInfo(k).pronto || "pronto") + ". Confere?")));
+  if (ruim) for (const e of st.erros) box.appendChild(elM("small", "display:block;color:#ffb547;margin-bottom:4px", e));
+  else box.appendChild(textoM(OLHE[k] + " Pode ajustar à mão também: eu sigo do jeito que estiver. (Se depois refizer esta etapa, o ajuste à mão dela fica só na cópia guardada.)"));
+  box.appendChild(botaoM(prox === "fim" ? "✅ Aprovar e terminar" : (ruim ? "➡ Seguir mesmo assim: " : "✅ Aprovar e seguir: ") + nomeEt(prox), "", () => acaoMontar("Montar: " + (prox === "fim" ? "terminar" : nomeEt(prox)), (s) => segueMontagem(s))));
+  if (st.snap[k]) box.appendChild(botaoM("🔁 Refazer " + nomeEt(k), DICA_REFAZ[k], () => acaoMontar("Refazer " + nomeEt(k), (s) => refazEtapa(s, k))));
+  if (prox === "legenda") box.appendChild(botaoTexto());
+  if (prox !== "fim") {
+    box.appendChild(botaoM("⏭ Pular " + nomeEt(prox), "", () => acaoMontar("Pular " + nomeEt(prox), pulaProxima)));
+    box.appendChild(botaoM("⏩ Seguir sem parar até o fim", "Só para se algo der errado", () => acaoMontar("Montar até o fim", (s) => { s.direto = true; return segueMontagem(s); })));
+  }
+  box.appendChild(botaoParar());
+}
+async function pulaProxima(st) {
+  const p = nucleo.proximaEtapa(st.ordem, st.atual); st.estado[p] = "pulou"; st.atual = p; st.erros = []; log("⏭ Pulei " + nomeEt(p) + ".");
+  await segueMontagem(st);
+}
+function desenhaPausaAvatar(st) {
+  const box = caixaMontar(true);
+  box.appendChild(linhaEtapas(st));
+  box.appendChild(tituloM("🎭 Confira o avatar antes do b-roll"));
+  box.appendChild(textoM("As frases marcadas estão em \"Trechos do avatar\", logo abaixo. Ajuste o que quiser. Os trechos escolhidos ficam sem b-roll."));
+  const bot = (txt, sub, nome, modo) => box.appendChild(botaoM(txt, sub, () => acaoMontar(nome, async (s) => {
+    await mesmaSequencia(s); s.erros = [];
+    if (modo) { s.fase = "rodando"; guardaMontagem(); caixaMontar(false); await etAvatar(s, modo); return depoisDaEtapa(s); }
+    s.estado.avatar = "pulou"; await segueMontagem(s);
+  })));
+  bot("💾 Pintar, exportar e seguir", "Vai usar o HeyGen: salva os .mp3 dos trechos e continua", "Montar: avatar", "tudo");
+  bot("🎨 Só pintar e seguir", "O avatar já está na V1 (Dream Face): nada de b-roll em cima dos melhores trechos", "Montar: avatar", "pintar");
+  bot("⏭ Seguir sem avatar", "Não pinta nada; o b-roll pode entrar em qualquer lugar", "Montar: seguir sem avatar", "");
+  box.appendChild(botaoParar());
+  $("caixaAvatar").open = true;
+}
+async function fimMontagem(st) {
+  st.fase = "fim"; guardaMontagem();
+  log("🪄 Edição montada no estilo " + ESTILOS_MONTAR[st.id].nome + ". Feito: " + [...new Set(st.feito)].join(" · ") + ".", "ok");
+  // o que sobrou pro pente fino
+  let resto = []; try { let pal = []; try { pal = (await falaDaSequencia(cfg())).palavras || []; } catch (e) {} resto = (await analisaRevisor(pal)).sug; } catch (e) {}
+  if (resto.length) log("Pro pente fino (" + resto.length + "): " + resto.slice(0, 8).map((x) => fmt(x.t) + " " + x.titulo).join(" · ") + (resto.length > 8 ? " …" : ""), "aviso");
   else log("O Revisor não achou mais nada pra arrumar. Agora é com você: pente fino. ✂️", "ok");
-};
+  st.resto = resto.length; guardaMontagem(); desenhaFim(st); mostraCaixa();
+}
+function desenhaFim(st) {
+  const box = caixaMontar(true), ult = [...st.ordem].reverse().find((k) => nucleo.podeVoltar(st, k));
+  box.appendChild(linhaEtapas(st));
+  box.appendChild(tituloM("🎉 Montagem pronta: \"" + st.seqNome + "\""));
+  box.appendChild(textoM((st.resto ? st.resto + " sugestão(ões) pro pente fino na aba 🔎 Revisor. " : "") + "Quer mudar algo? Clique numa etapa ali em cima pra refazer a partir dela. O que você mexeu à mão depois dela fica só na cópia guardada."));
+  if (st.aviso) box.appendChild(elM("small", "display:block;color:#ffb547;margin-bottom:4px", st.aviso));
+  if (ult) box.appendChild(botaoM("🔁 Refazer " + nomeEt(ult), DICA_REFAZ[ult], () => acaoMontar("Refazer " + nomeEt(ult), (s) => refazEtapa(s, ult))));
+  box.appendChild(botaoM("✅ Concluir", "Fecha este quadro; as cópias das etapas ficam no projeto", () => { montarPend = null; guardaMontagem(); caixaMontar(false); }));
+  if (st.copias.length) box.appendChild(botaoM("🧹 Concluir e apagar as cópias das etapas (" + st.copias.length + ")", "Só as que o Montar criou nesta montagem; depois não dá mais pra refazer", () => acaoMontar("Apagar cópias das etapas", async (s) => {
+    if (!window.confirm("Apagar " + s.copias.length + " cópia(s) que o Montar criou nesta montagem? Não dá pra desfazer.\n\nA sequência \"" + s.seqNome + "\" e a original ficam.")) return;
+    const r = await jsxJson("mp_apagarCopias(" + str(JSON.stringify(s.copias)) + ", " + str(s.seqId) + ")"); log(r.apagadas + " cópia(s) apagada(s).", "ok"); montarPend = null; guardaMontagem(); caixaMontar(false);
+  })));
+}
+// abriu o painel de novo com uma montagem no meio: mostra onde parou
+function retomaMontagem() {
+  let st = null; try { st = JSON.parse(localStorage.getItem(MX_CHAVE) || "null"); } catch (e) {}
+  if (!st || st.v !== 1 || !ESTILOS_MONTAR[st.id] || !Array.isArray(st.ordem)) return;
+  montarPend = st; varsEstilo(ESTILOS_MONTAR[st.id]);
+  for (const [k, v] of Object.entries(st.campos || {})) { const el = $(k); if (el) { if (el.type === "checkbox") el.checked = v; else el.value = v; } }
+  try { desenhaEstilos(); carregaPerso(); } catch (e) {}
+  if (st.auto && st.auto.length) auto = st.auto;
+  if (st.fase === "fim") return desenhaFim(st);
+  if (st.fase === "pausa") return desenhaPausa(st);
+  const box = caixaMontar(true), k = st.atual || st.ordem[0];
+  box.appendChild(linhaEtapas(st));
+  box.appendChild(tituloM("⏸ Montagem no meio: " + nomeEt(k)));
+  box.appendChild(textoM("Sequência \"" + st.seqNome + "\". " + (st.fase === "escolha" ? "Faltava você conferir a escolha." : "O painel fechou no meio desta etapa; ela começa de novo, do ponto guardado.")));
+  box.appendChild(botaoM("▶ Continuar de onde parei", "", () => acaoMontar("Continuar a montagem", (s) => (s.fase === "rodando" && s.snap[k] ? refazEtapa(s, k) : segueMontagem(s, k)))));
+  box.appendChild(botaoParar());
+}
+function botaoTexto() {
+  return botaoM(ed && ed.previa ? "📝 Texto conferido ✓" : "📝 Conferir o texto da legenda", "Corrija o que o whisper errou antes da legenda ser gerada", () => tarefa("Conferir o texto", async () => { if (montarPend) await mesmaSequencia(montarPend); await conferirTexto(); log("Corrigiu? Volte na aba ✂️ Corte e siga a montagem.", "aviso"); }));
+}
 // 📋 previsão do plano: põe os b-rolls escolhidos numa cópia do mapa e roda as mesmas regras (cenas, destaques, transições, selos)
-async function previsaoPlano() {
+// pronta = os b-rolls já estão na timeline (nada de mentira)
+async function previsaoPlano({ pronta } = {}) {
   const bruto = await jsxJson("mp_mapaTimeline()"), c = cfg(), mapa = nucleo.mapaComAvatar(bruto, avReserva(bruto.nome));
   const cortes = (mapa.video || []).filter((v) => v.tr === 0 && !v.extra).flatMap((v) => [v.ini, v.fim]);
-  const marc = blocosBroll().map((b) => Object.assign({}, b.tr, { dur: b.dur }));   // cenas emendadas = um b-roll só
+  const marc = pronta ? [] : blocosBroll().map((b) => Object.assign({}, b.tr, { dur: b.dur }));   // cenas emendadas = um b-roll só
   const g = nucleo.grudaNosCortes(marc.map((t, i) => ({ k: i, t: t.ini, dur: t.dur })), cortes);
   const tri = parseInt($("r_trilha").value, 10) || 1;
   const falsos = g.map((x, i) => ({ tr: tri, i: 900 + i, ini: x.t, fim: x.t + x.dur, midia: marc[x.k].escolha.caminho, nome: marc[x.k].escolha.caminho.split(/[\\/]/).pop(), fx: [], extra: false }));
@@ -171,27 +310,28 @@ async function previsaoPlano() {
 }
 async function desenhaPlano() {
   const st = montarPend, box = $("mx_planoBox"); if (!st) return;
-  const P = await previsaoPlano(); st.selosFora = st.selosFora || []; st.P = P;
+  const P = await previsaoPlano(); st.selosFora = st.selosFora || []; st.auto = auto; guardaMontagem();
   const pc = (t) => (100 * t / P.dur).toFixed(2) + "%", el = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
-  box.innerHTML = ""; box.style.display = "block";
-  box.appendChild(el("div", "font-weight:700;margin:2px 0 4px", "📋 Plano da montagem (" + st.E.nome + ")"));
+  box.innerHTML = ""; box.style.display = "block"; box.appendChild(linhaEtapas(st));
+  box.appendChild(el("div", "font-weight:700;margin:2px 0 4px", "📋 Escolha dos b-rolls (" + ESTILOS_MONTAR[st.id].nome + ")"));
   const nSel = P.selos.filter((x) => !st.selosFora.some((t) => Math.abs(t - x.t) < 0.3)).length;
   box.appendChild(el("small", "display:block;opacity:.8;margin-bottom:6px", P.marc.length + " b-roll(s) · " + P.trans.length + " transição(ões) (" + [...new Set(P.trans.map((x) => x.trans))].join(", ") + ") · " + nSel + " selo(s) · " + P.ds.length + " destaque(s) · legenda " + P.estAv + " no avatar e " + P.estBr + " no b-roll" + ($("mx_homens").checked ? " · 👴 b-roll só homens idosos" : "")));
   // régua do tempo: cinza = avatar, roxo = b-roll, laranja = destaque, branco = transição, azul = selo
   const bar = el("div", "position:relative;height:26px;border-radius:5px;background:#2a2a2e;overflow:hidden;margin-bottom:2px");
   for (const c of P.cenas) bar.appendChild(el("div", "position:absolute;top:0;bottom:0;left:" + pc(c.ini) + ";width:" + pc(c.fim - c.ini) + ";background:" + (c.tipo === "avatar" ? "#55555c" : "#8C51FF")));
+  for (const x of P.g) if (P.marc[x.k].escolha.material) bar.appendChild(el("div", "position:absolute;top:0;bottom:0;left:" + pc(x.t) + ";width:" + pc(x.dur) + ";background:#3ecf8e"));
   for (const d of P.ds) bar.appendChild(el("div", "position:absolute;bottom:0;height:7px;left:" + pc(d.ini) + ";width:" + pc(d.fim - d.ini) + ";background:#ff9a3c"));
   for (const t of P.trans) { const m = el("div", "position:absolute;top:0;bottom:0;width:2px;background:#fff;left:" + pc(t.t)); m.title = "Transição " + t.trans + " em " + fmt(t.t); bar.appendChild(m); }
   for (const s of P.selos) { const m = el("div", "position:absolute;top:2px;width:9px;height:9px;border-radius:50%;background:#55d6ff;left:calc(" + pc(s.t) + " - 4px)"); m.title = "Selo " + s.texto; bar.appendChild(m); }
   box.appendChild(bar);
-  box.appendChild(el("small", "display:block;opacity:.6;margin-bottom:6px", "cinza avatar · roxo b-roll · laranja destaque · branco transição · azul selo · 0 a " + fmt(P.dur)));
+  box.appendChild(el("small", "display:block;opacity:.6;margin-bottom:6px", "cinza avatar · roxo b-roll · verde material do bloco · laranja destaque · branco transição · azul selo · 0 a " + fmt(P.dur)));
   // b-rolls: miniatura (clique = galeria pra trocar), fala, liga/desliga
   auto.forEach((tr, i) => {
     if (!tr.escolha && !tr.marcado) return;
     const lin = el("div", "display:flex;gap:6px;align-items:center;margin:3px 0;" + (tr.marcado ? "" : "opacity:.45") + (tr.liga || (auto[i + 1] && auto[i + 1].liga) ? ";background:rgba(140,81,255,.12);border:1px solid #8C51FF;border-radius:6px;padding:2px 4px" : ""));
     const cb = el("input"); cb.type = "checkbox"; cb.checked = tr.marcado; cb.title = "Liga/desliga este b-roll";
     cb.addEventListener("change", () => { marcaGrupo(tr, cb.checked); redesenhaTudo(); });
-    const mini = tr.escolha ? quadroScrub(tr.escolha) : el("div", "", "—"); if (!tr.escolha) mini.className = "quadro";
+    const mini = tr.escolha ? quadroScrub(tr.escolha) : el("div", "", "—"); if (!tr.escolha) mini.className = "quadro"; else seloMat(mini, tr.escolha);
     mini.title = "Clique pra trocar este b-roll"; mini.addEventListener("click", () => abrirGaleria(tr));
     const tx = el("div", "flex:1;min-width:0;font-size:11px;line-height:1.3");
     tx.appendChild(el("b", "", fmt(tr.ini) + " · " + tr.dur.toFixed(1) + " s  ")); tx.appendChild(document.createTextNode(tr.texto));
@@ -214,16 +354,12 @@ async function desenhaPlano() {
     box.appendChild(l);
   }
   if (P.ds.length) box.appendChild(el("small", "display:block;margin-top:5px;opacity:.8", "Destaques (editorial no centro): " + P.ds.map((d) => fmt(d.ini) + " \"" + d.txt + "\"").join(" · ")));
-  const bt = el("div", "display:flex;gap:6px;margin-top:8px");
-  const ok = el("button", "flex:2;margin:0", "✅ Continuar montagem"); ok.addEventListener("click", () => tarefa("🪄 Continuar montagem", fazMontar2));
-  const nao = el("button", "flex:1;margin:0", "✖ Parar aqui"); nao.title = "A sequência fica cortada e com trilha; os b-rolls sugeridos continuam na aba Vídeos";
-  nao.addEventListener("click", () => { montarPend = null; box.style.display = "none"; box.innerHTML = ""; log("Montagem parada no plano. Os b-rolls sugeridos estão na aba 🎬 Vídeos.", "aviso"); });
-  if ($("mx_leg").checked) {
-    const tx = el("button", "flex:1.4;margin:0", ed && ed.previa ? "📝 Texto conferido ✓" : "📝 Conferir o texto");
-    tx.title = "Abre a transcrição na aba 💬 Legendas pra você corrigir antes da legenda ser gerada. Depois volte aqui e clique em Continuar.";
-    tx.addEventListener("click", () => tarefa("Conferir o texto", async () => { await conferirTexto(); log("Corrigiu? Volte na aba ✂️ Corte e clique em ✅ Continuar montagem.", "aviso"); }));
-    bt.appendChild(ok); bt.appendChild(tx); bt.appendChild(nao);
-  } else { bt.appendChild(ok); bt.appendChild(nao); }
+  const bt = el("div", "margin-top:8px");
+  bt.appendChild(botaoM("✅ Colocar os b-rolls", "", () => acaoMontar("Montar: b-roll", async (s2) => { await mesmaSequencia(s2); s2.auto = auto; Object.assign(s2, { fase: "rodando", erros: [] }); guardaMontagem(); caixaMontar(false); await etBroll(s2); await depoisDaEtapa(s2); })));
+  bt.appendChild(botaoM("🔎 Escolher tudo de novo", "Nova busca; as trocas que você fez aqui se perdem", () => acaoMontar("Montar: escolher b-rolls de novo", async (s2) => { await mesmaSequencia(s2); if (await escolheBroll(s2)) await desenhaPlano(); })));
+  bt.appendChild(botaoM("⏭ Seguir sem b-roll", "", () => acaoMontar("Montar: sem b-roll", async (s2) => { s2.estado.broll = "pulou"; await segueMontagem(s2); })));
+  if (st.ordem.includes("legenda")) bt.appendChild(botaoTexto());
+  bt.appendChild(botaoParar());
   box.appendChild(bt);
 }
 $("bMontar").addEventListener("click", () => tarefa("🪄 Montar edição", fazMontar));

@@ -363,6 +363,12 @@ def main():
                     out[cam] = round(float(Tt[k]), 4) if (Tt is not None and k is not None) else None
                     verde[cam] = round(float(c["G"][k]), 4) if (Tt is not None and k is not None) else None
                 responde({"id": pid, "ok": True, "texto": out, "forte": TXT_FORTE, "verde": verde, "verdeForte": VERDE_FORTE}); continue
+            if p["cmd"] == "material":
+                # 📁 material deste bloco: lê só os arquivos e pastas escolhidos e dá a nota de cada arquivo pra cada frase
+                import material
+                c = indice(); S = sig_vetores(c) if c else None
+                itens, ruins, notas = material.notas(p.get("fontes") or p["pasta"], p.get("buscas", []), sig, sig_texto, dev, S)
+                responde({"id": pid, "ok": True, "itens": [i | {"material": True} | (info_de(c, i["caminho"], k_de(c, i["caminho"])) if c else {}) for i in itens], "ruins": ruins, "notas": notas}); continue
             if p["cmd"] == "info":
                 c = indice()
                 responde({"id": pid, "ok": True, "info": {cam: info_de(c, cam, k_de(c, cam)) for cam in p.get("caminhos", [])}}); continue

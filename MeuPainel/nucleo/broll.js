@@ -116,11 +116,13 @@ function grudaNosCortes(lista, cortes, raio = 0.5) {
 // 🧠 busca visual: o Qwen local (Ollama) lê o roteiro inteiro e escreve, pra cada trecho, uma CENA filmável em inglês
 // ("ele age como um ladrão" → "masked thief breaking into house at night"). Em blocos de 10, conferindo o número de cada um.
 // Devolve um array do tamanho de `trechos` (null onde não deu). Sem Ollama: lança erro (o painel volta pra busca pelas palavras).
-function ollamaGerar(url, corpo, ms = 240000) {
+const ollamaGerar = (url, corpo, ms) => ollamaPede(url, "/api/generate", corpo, (j) => j.response || "", ms);
+const ollamaChat = (url, corpo, ms) => ollamaPede(url, "/api/chat", corpo, (j) => (j.message || {}).content || "", ms);
+function ollamaPede(url, rota, corpo, le, ms = 240000) {
   return new Promise((ok, falha) => {
-    const u = new URL(url + "/api/generate"), dados = Buffer.from(JSON.stringify(corpo));
+    const u = new URL(url + rota), dados = Buffer.from(JSON.stringify(corpo));
     const req = require("http").request({ hostname: u.hostname, port: u.port, path: u.pathname, method: "POST", headers: { "Content-Type": "application/json", "Content-Length": dados.length } }, (res) => {
-      let b = ""; res.on("data", (d) => (b += d)); res.on("end", () => { try { const j = JSON.parse(b); j.error ? falha(new Error(j.error)) : ok(j.response || ""); } catch (e) { falha(new Error("resposta estranha do Ollama")); } });
+      let b = ""; res.on("data", (d) => (b += d)); res.on("end", () => { try { const j = JSON.parse(b); j.error ? falha(new Error(j.error)) : ok(le(j)); } catch (e) { falha(new Error("resposta estranha do Ollama")); } });
     });
     req.on("error", (e) => falha(new Error("Ollama não respondeu (" + e.code + ")"))); req.setTimeout(ms, () => req.destroy(new Error("Ollama demorou demais")));
     req.end(dados);
@@ -145,4 +147,4 @@ Responda só JSON: {"buscas":[{"i":${ids[0]},"q":"..."}, ...]} com exatamente es
   return out;
 }
 
-module.exports = { trechosBroll, consultaDe, lerIdeias, ideiaPara, textoNoVideo, grudaNosCortes, buscasVisuais };
+module.exports = { trechosBroll, consultaDe, lerIdeias, ideiaPara, textoNoVideo, grudaNosCortes, buscasVisuais, ollamaGerar, ollamaChat };

@@ -29,6 +29,13 @@
     .tamLinha { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fraco); } .tamLinha input { flex: 1; padding: 0; }
     .selo { position: absolute; z-index: 4; font-size: 9px; line-height: 1.3; padding: 0 4px; border-radius: 3px; pointer-events: none; }
     .selo.ap { left: 3px; bottom: 3px; background: rgba(var(--c1), 0.92); color: #fff; }
+    .selo.mat, .trecho .op .selo.mat { left: auto; right: 3px; top: 3px; bottom: auto; background: rgba(62, 207, 142, 0.95); color: #04150d; font-weight: 700; }
+    .gop .selo.mat { top: auto; bottom: 3px; }
+    .matBox { margin: 8px 0; padding: 7px 8px; border: 1px dashed rgba(62, 207, 142, 0.55); border-radius: 6px; }
+    .matLinha { display: flex; gap: 6px; } .matLinha button { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .matLinha .matX { flex: 0 0 30px; }
+    .matLista { max-height: 132px; overflow-y: auto; margin: 6px 0 2px; } .matLista div { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 20px; } .matLista span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .matLista .falta { opacity: 0.5; text-decoration: line-through; }
+    .matLista button { width: 22px; flex: 0 0 22px; margin: 0; padding: 0; line-height: 16px; text-align: center; } .matBox .matRefaz { margin: 8px 0 0; }
+    .regua { position: relative; height: 20px; border-radius: 5px; overflow: hidden; margin: 4px 0 2px; } .regua div { position: absolute; top: 0; bottom: 0; border-right: 1px solid rgba(0, 0, 0, 0.45); box-sizing: border-box; }
     .selo.us { left: 3px; top: 3px; background: rgba(255, 196, 107, 0.92); color: #000; }
     .trecho .op .selo { font-size: 8px; padding: 0 3px; }
     .btnEtq { position: absolute; z-index: 5; right: 3px; bottom: 3px; width: 22px !important; height: 20px; margin: 0 !important; padding: 0 !important; font-size: 11px; line-height: 18px; text-align: center !important; border-radius: 5px !important; background: rgba(0, 0, 0, 0.65) !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; box-shadow: none !important; opacity: 0; }
@@ -147,7 +154,7 @@
     (function () { let t = "vitral"; try { t = localStorage.getItem("meupainel_tema") || "vitral"; } catch (e) {}
       document.documentElement.setAttribute("data-tema", t); if (t === "classico") document.getElementById("cssVidro").disabled = true; })();
   </script>
-<style>#mx_planoBox .quadro{width:54px;height:72px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;background:#222}#mx_planoBox .quadro img,#mx_planoBox .quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#mx_planoBox .quadro .barra{display:none}</style>
+<style>#mx_planoBox{scroll-margin-top:52px}#mx_planoBox .quadro{width:54px;height:72px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;background:#222}#mx_planoBox .quadro img,#mx_planoBox .quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#mx_planoBox .quadro .barra{display:none}</style>
 </head>
 <body>
   <nav class="abas">
@@ -167,9 +174,17 @@
         <label class="check"><input type="checkbox" id="mx_cam" checked /> câmera no rosto</label>
         <label class="check"><input type="checkbox" id="mx_rev" checked /> Revisor</label>
       </div>
-      <label class="check" title="Corta, nivela, põe a trilha e escolhe os b-rolls; aí para e mostra o plano (b-rolls, cenas, transições, selos, destaques) pra você conferir antes de colocar o resto"><input type="checkbox" id="mx_plano" checked /> mostrar o plano antes de colocar</label>
+      <small class="desc" style="display:block;margin-top:6px">⏸ Parar pra eu aprovar:</small>
+      <div class="cores" style="gap:10px">
+        <label class="check" title="Depois de cortar as pausas"><input type="checkbox" id="mx_p_corte" checked /> corte</label>
+        <label class="check" title="Mostra as frases escolhidas antes de pintar e exportar. Desligado: só narração = pinta e exporta; avatar já na V1 = só pinta"><input type="checkbox" id="mx_p_avatar" checked /> trechos do avatar</label>
+        <label class="check" title="Mostra as miniaturas dos b-rolls antes de colocar, pra você trocar"><input type="checkbox" id="mx_plano" checked /> escolha dos b-rolls</label>
+        <label class="check" title="Depois que os b-rolls entraram na timeline"><input type="checkbox" id="mx_p_broll" checked /> b-rolls na timeline</label>
+        <label class="check" title="Depois da legenda e dos selos"><input type="checkbox" id="mx_p_leg" checked /> legenda</label>
+      </div>
       <label class="check" title="Para vídeos de próstata / saúde masculina: a escolha de b-roll descarta clipes com mulher, jovem ou criança em cena. Não mexe no avatar (ele vem da sua timeline). Comida, objetos, 3D e paisagens continuam valendo."><input type="checkbox" id="mx_homens" /> b-roll só homens idosos (sem mulher nem jovem)</label>
       <button id="bMontar" style="margin-top:8px">🪄 Montar edição<small>Leva alguns minutos (legenda e selos são renderizados). Use as opções de cada aba pra ajustar o resto (música, trilhas, destaques)</small></button>
+      <div class="matBox"></div>
       <div id="mx_planoBox" style="display:none;margin-top:8px;padding:8px;border:1px solid rgba(140,81,255,.5);border-radius:8px"></div>
     </details>
     <details id="caixaPrimeiro" open>
@@ -282,9 +297,13 @@
       <select id="r_freq" title="Quantos trechos ganham b-roll"><option value="2">1 a cada 2</option><option value="1">todos os trechos</option><option value="3">1 a cada 3</option></select>
       <select id="r_tam" title="Tamanho de cada trecho"><option value="curto">trechos curtos (2–3,5 s)</option><option value="medio">médios (2–4,5 s)</option><option value="longo">longos (3–6 s)</option></select>
     </div>
+    <div class="matBox"></div>
+    <label class="check" title="Trechos da A1 pintados com a cor do avatar ficam sem b-roll. Se a V1 estiver vazia (só narração), todo o resto ganha b-roll pra não ficar tela preta. É a mesma escolha do botão Montar."><input type="checkbox" id="r_igual" checked /> pular os trechos do avatar e não deixar tela preta (igual ao Montar)</label>
     <label class="check"><input type="checkbox" id="r_whoosh" checked /> whoosh na entrada de cada b-roll (na trilha dos SFX)</label>
     <label class="check" title="Tira da busca os vídeos com legenda de TikTok, título ou chamada escrita na imagem (vale também pra busca manual e pro Revisor)"><input type="checkbox" id="r_semtexto" checked /> evitar vídeos com texto na tela ou fundo verde (legenda de TikTok, títulos, chroma key)</label>
     <label class="check" title="Olha as outras sequências deste projeto (as variações do bloco: H1, H2, corpo...) e não repete os b-rolls que já estão nelas. Rodadas anteriores do mesmo vídeo ('(cortada N)') não contam."><input type="checkbox" id="r_variar" checked /> não repetir b-roll das outras sequências do projeto (variações do bloco)</label>
+    <label class="check" title="Vale pros vídeos da biblioteca. O mesmo b-roll só volta se combinar bem mais que os outros e com pelo menos 15 s de distância da outra vez."><input type="checkbox" id="r_repete" /> ♻️ pode repetir b-roll no mesmo vídeo quando combinar bem mais que os outros</label>
+    <label class="check" title="Colocou, mudou de ideia e colocou de novo? Onde já tem b-roll posto pelo painel, sai o antigo e entra o novo. O que você pôs à mão nunca é mexido."><input type="checkbox" id="r_troca" checked /> ao colocar de novo, trocar os b-rolls que o painel já tinha posto</label>
     <label class="check" title="Tira da escolha os clipes com frasco de suplemento, caixa de remédio ou embalagem em destaque (regra: produto não aparece). Frasco pequeno no canto pode passar: confira no pente fino."><input type="checkbox" id="r_semproduto" checked /> evitar frasco / embalagem em destaque (produto não aparece)</label>
     <label class="check"><input type="checkbox" id="r_cor_on" /> só pôr b-roll onde o rótulo da fala for:</label>
     <div class="linha" style="margin:4px 0 0 22px">
@@ -527,7 +546,7 @@
     <div class="info" id="g_info"></div>
     <div class="tamLinha" style="margin-bottom:6px">Tamanho <input type="range" id="g_tam" min="120" max="360" step="10" /></div>
     <div class="grade" id="g_grade"></div>
-    <div class="rodape"><button id="g_mais">➕ Carregar mais opções</button></div>
+    <div class="rodape"><button id="g_mat" style="display:none"></button><button id="g_mais">➕ Carregar mais opções</button></div>
   </div>
   <div class="linha acoesLog"><button id="bCopiar">📋 Copiar log</button><button id="bLimpar">🧹 Limpar</button></div>
   <div id="log"></div>
@@ -572,6 +591,7 @@
   <script src="partes/sons.js"></script>
   <script src="partes/legenda.js"></script>
   <script src="partes/broll-busca.js"></script>
+  <script src="partes/broll-material.js"></script>
   <script src="partes/broll-auto.js"></script>
   <script src="partes/musica.js"></script>
   <script src="partes/corte.js"></script>

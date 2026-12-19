@@ -7,6 +7,7 @@ module.exports = Object.assign({},
   require("./nucleo/audio.js"),       // nível da voz e trilha (ganho fixo)
   require("./nucleo/legenda.js"),     // legendas: preparar texto, estilos e render
   require("./nucleo/broll.js"),       // b-roll automático: trechos, buscas (Qwen/palavras), texto na imagem
+  require("./nucleo/material.js"),    // material deste bloco: casa uma pasta com as frases
   require("./nucleo/corte.js"),       // corte de silêncio e de takes repetidos
   require("./nucleo/avatar.js"),      // trechos do avatar: regras e % aprendido
   require("./nucleo/camera.js"),      // punch-in, câmera no rosto e enquadramento
@@ -14,4 +15,5 @@ module.exports = Object.assign({},
   require("./nucleo/transicoes.js"),  // vídeos das transições (flash e luz)
   require("./nucleo/revisor.js"),     // Revisor: sugestões sobre a timeline
   require("./nucleo/selos.js"),       // selos animados
+  require("./nucleo/etapas.js"),      // ordem das etapas do Montar
 );

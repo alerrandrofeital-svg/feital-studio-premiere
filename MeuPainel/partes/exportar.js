@@ -22,7 +22,7 @@ async function presetCerto() {
   for (const n of nomes) { const p = path.join("C:/Program Files/Adobe", n, "MediaIO/systempresets/4E49434B_48323634", $("e_qual").value); if (fs.existsSync(p)) return p.replace(/\\/g, "/"); }
   throw new Error("Não achei a predefinição H.264 do Premiere " + ano + ". Escolha \"minha predefinição\" e aponte um .epr.");
 }
-$("e_pastaBtn").addEventListener("click", () => { const r = window.cep && window.cep.fs.showOpenDialog(false, true, "Pasta de saída", $("e_pasta").value || null); if (r && r.data && r.data[0]) { $("e_pasta").value = r.data[0]; salvaExp(); } });
+$("e_pastaBtn").addEventListener("click", async () => { const p = await escolhePasta("Pasta de saída", $("e_pasta").value); if (p) { $("e_pasta").value = p; salvaExp(); } });
 $("e_presetBtn").addEventListener("click", () => { const r = window.cep && window.cep.fs.showOpenDialog(false, false, "Predefinição (.epr)", null, ["epr"]); if (r && r.data && r.data[0]) { $("e_preset").value = r.data[0]; salvaExp(); } });
 
 let exp = null; // { pecas:[{ini, fim, nome, link, exportar, manual}], versoes:[{nome, partes, marcada}] }

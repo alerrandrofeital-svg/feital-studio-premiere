@@ -23,7 +23,7 @@ async function trilhaComDucking({ clipes, musica, dur, saida, cfg, volume = 0.22
   // 1) monta a voz-guia num arquivo e mede o volume médio dela
   const guiaArq = saida.replace(/\.wav$/i, "") + "-guia.wav";
   await rodar(ff, ["-hide_banner", "-loglevel", "error", "-y", ...midias.flatMap((m) => ["-i", m]), "-filter_complex",
-    fc + voz.join("") + "amix=inputs=" + voz.length + ":normalize=0:dropout_transition=0,apad,atrim=0:" + dur.toFixed(3) + "[g]", "-map", "[g]", "-c:a", "pcm_s16le", guiaArq]);
+    fc + voz.join("") + "amix=inputs=" + voz.length + ":normalize=0:dropout_transition=0,apad=whole_dur=" + dur.toFixed(3) + ",atrim=0:" + dur.toFixed(3) + "[g]", "-map", "[g]", "-c:a", "pcm_s16le", guiaArq]);
   const med = await new Promise((ok) => {
     const p = require("child_process").spawn(ff, ["-hide_banner", "-i", guiaArq, "-af", "volumedetect", "-f", "null", "-"]);
     let t = ""; p.stderr.on("data", (d) => (t += d)); p.on("close", () => { const m = /mean_volume:\s*(-?[\d.]+)/.exec(t); ok(m ? parseFloat(m[1]) : -20); });

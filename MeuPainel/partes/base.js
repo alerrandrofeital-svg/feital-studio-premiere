@@ -21,6 +21,30 @@ const jsxJson = async (codigo) => {
 };
 const str = (s) => JSON.stringify(String(s));
 
+// ---------- escolher pasta ----------
+// Abre a janela do Explorador (escolher.ps1): entra em atalhos, tem Acesso rápido e barra de endereço. Devolve "" se cancelar.
+// ver: mostra também os vídeos e fotos de dentro. lugares: pastas fixadas na lateral. Se falhar, usa a janela antiga do Premiere.
+// varios: escolhe arquivos em vez de pasta (inicial vale só na primeira vez; depois a janela lembra onde você parou).
+let escolhendo = false;
+const escolhePasta = async (titulo, inicial, op) => (await abreJanela(titulo, inicial, op))[0] || "";
+const escolheArquivos = (titulo, inicial) => abreJanela(titulo, inicial, { varios: true });
+async function abreJanela(titulo, inicial, { ver, lugares, varios } = {}) {
+  if (escolhendo) return [];
+  escolhendo = true;
+  try {
+    const args = ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", path.join(DIR, "escolher.ps1"), "-Titulo", titulo];
+    if (inicial) args.push("-Inicial", path.resolve(inicial));
+    if (lugares && lugares.length) args.push("-Lugares", lugares.join("|"));
+    if (ver) args.push("-Ver");
+    if (varios) args.push("-Varios", "-Botao", "Usar estes arquivos");
+    const r = String(await nucleo.rodar(path.join(process.env.SystemRoot || "C:/Windows", "System32/WindowsPowerShell/v1.0/powershell.exe"), args));
+    return r.split(/\r?\n/).map((x) => x.trim().replace(/\\/g, "/")).filter(Boolean);
+  } catch (e) {
+    log("A janela nova não abriu (" + String(e.message || e).slice(0, 120) + "); usei a antiga.", "aviso");
+    const r = window.cep && window.cep.fs.showOpenDialog(!!varios, !varios, titulo, inicial || null); return (r && r.data) || [];
+  } finally { escolhendo = false; }
+}
+
 // ---------- configurações ----------
 const PADRAO = {
   ffmpeg: "ffmpeg",
@@ -93,8 +117,8 @@ function desenhaPastas() {
 }
 $("pastasIgnorar").addEventListener("change", () => { const n = lerCfgIndice(); n.ignorar = $("pastasIgnorar").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean); gravarCfgIndice(n); log("Busca de b-roll vai ignorar: " + (n.ignorar.join(", ") || "nada") + ".", "ok"); });
 for (const [btn, chave, titulo] of [["addPastaVid", "pastas", "Pasta de vídeos e imagens"], ["addPastaAud", "pastasAudio", "Pasta de músicas e efeitos"]]) {
-  $(btn).addEventListener("click", () => {
-    const r = window.cep && window.cep.fs.showOpenDialog(false, true, titulo, null); const p = r && r.data && r.data[0];
+  $(btn).addEventListener("click", async () => {
+    const p = await escolhePasta(titulo, "", { ver: chave === "pastas" });
     if (!p) return;
     const n = lerCfgIndice(); n[chave] = n[chave] || [];
     if (n[chave].some((x) => path.resolve(x).toLowerCase() === path.resolve(p).toLowerCase())) return;
@@ -104,9 +128,9 @@ for (const [btn, chave, titulo] of [["addPastaVid", "pastas", "Pasta de vídeos 
 }
 setTimeout(() => { try { desenhaPastas(); } catch (e) {} }, 0);
 
-$("escolherPasta").addEventListener("click", () => {
-  const r = window.cep && window.cep.fs.showOpenDialog(false, true, "Pasta dos SFX", $("c_pastaSfx").value || null);
-  if (r && r.data && r.data[0]) { $("c_pastaSfx").value = r.data[0]; salvar(); }
+$("escolherPasta").addEventListener("click", async () => {
+  const p = await escolhePasta("Pasta dos SFX", $("c_pastaSfx").value);
+  if (p) { $("c_pastaSfx").value = p; salvar(); }
 });
 
 function conferir(c, precisaWhisper) {

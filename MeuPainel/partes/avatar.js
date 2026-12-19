@@ -157,9 +157,9 @@ $("bCores").addEventListener("click", () => tarefa("Cores usadas", async () => {
   $("v_coresUsadas").textContent = "Na " + r.fonte + ": " + (txt || "nada");
   log("Cores na " + r.fonte + ": " + (txt || "nada"));
 }));
-$("v_pastaBtn").addEventListener("click", () => {
-  const r = window.cep && window.cep.fs.showOpenDialog(false, true, "Pasta dos áudios do avatar", $("v_pasta").value || null);
-  if (r && r.data && r.data[0]) { $("v_pasta").value = r.data[0]; salvaAv(); log("Áudios do avatar vão pra: " + r.data[0], "ok"); }
+$("v_pastaBtn").addEventListener("click", async () => {
+  const p = await escolhePasta("Pasta dos áudios do avatar", $("v_pasta").value);
+  if (p) { $("v_pasta").value = p; salvaAv(); log("Áudios do avatar vão pra: " + p, "ok"); }
 });
 $("v_abrir").addEventListener("click", () => { const p = $("v_pasta").value.trim(); if (p && fs.existsSync(p)) require("child_process").exec('explorer "' + p + '"'); else log("Escolha uma pasta que exista (📁).", "aviso"); });
 for (const k of ["v_primeiro", "v_sufixo"]) $(k).addEventListener("input", exemploAv);

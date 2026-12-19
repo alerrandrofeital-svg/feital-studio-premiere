@@ -10,3 +10,4 @@ $("bCopiar").addEventListener("click", () => {
 $("bLimpar").addEventListener("click", () => { logEl.innerHTML = ""; });
 
 log("Feital Studio carregado. Comece por \"Testar conexão\".");
+retomaMontagem();   // 🪄 ficou uma montagem no meio? mostra onde parou (por último: todas as abas já carregaram os ajustes delas)

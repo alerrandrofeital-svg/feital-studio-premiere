@@ -11,11 +11,17 @@ $("r_semtexto").addEventListener("change", () => { try { localStorage.setItem("m
 $("r_semproduto").addEventListener("change", () => { try { localStorage.setItem("meupainel_semproduto", $("r_semproduto").checked ? "1" : "0"); } catch (e) {} });
 (function () { try { const v = localStorage.getItem("meupainel_variar"); if (v != null) $("r_variar").checked = v === "1"; } catch (e) {} })();
 $("r_variar").addEventListener("change", () => { try { localStorage.setItem("meupainel_variar", $("r_variar").checked ? "1" : "0"); } catch (e) {} });
+(function () { try { const v = localStorage.getItem("meupainel_igual"); if (v != null) $("r_igual").checked = v === "1"; } catch (e) {} })();
+$("r_igual").addEventListener("change", () => { try { localStorage.setItem("meupainel_igual", $("r_igual").checked ? "1" : "0"); } catch (e) {} });
 // b-rolls das outras sequências do projeto (variações do bloco): nome do arquivo → sequências onde está
 let doBloco = new Map();
 async function atualizaBloco() {
   doBloco = new Map(); if (!$("r_variar").checked) return 0;
   try { const r = await jsxJson("mp_midiasDoBloco()"); for (const [c, seqs] of Object.entries(r.midias || {})) doBloco.set(norm(c), seqs); return r.nseq || 0; } catch (e) { return 0; }
+}
+for (const [id, chave] of [["r_repete", "meupainel_repete"], ["r_troca", "meupainel_troca"]]) {
+  try { const v = localStorage.getItem(chave); if (v != null) $(id).checked = v === "1"; } catch (e) {}
+  $(id).addEventListener("change", () => { try { localStorage.setItem(chave, $(id).checked ? "1" : "0"); } catch (e) {} });
 }
 const jaNoBloco = (c) => doBloco.has(norm(c));
 const TAMANHOS = { curto: { min: 2, max: 3.5 }, medio: { min: 2, max: 4.5 }, longo: { min: 3, max: 6 } };
@@ -75,13 +81,26 @@ const evitarRe = () => { const t = $("r_evitar").value.split(",").map((s) => s.t
 async function opcoesPara(tr, usados, n = 40) {
   const ev = evitarRe();
   const r = await pedir({ cmd: "buscar", q: tr.q, n, tipo: "video", maxdur: 60, semTexto: $("r_semtexto").checked, soHomensIdosos: $("mx_homens").checked, semProduto: $("r_semproduto").checked });
-  const ok = r.resultados.filter((x) => !ev(x.caminho) && (x.duracao || 0) >= tr.dur + 0.2);
+  const doMat = new Set((tr.matTodos || []).map((x) => norm(x.caminho)));   // o material do bloco aparece pela pasta, não duas vezes
+  const ok = r.resultados.filter((x) => !ev(x.caminho) && (x.duracao || 0) >= tr.dur + 0.2 && !doMat.has(norm(x.caminho)));
   tr.n = n; tr.fim = r.resultados.length < n;   // fim = o índice não tem mais nada pra essa busca
   // pasta preferida (do dicionário de ideias) sobe na lista, sem esconder o resto
   const pf = (tr.pasta || "").toLowerCase(), daPasta = (x) => pf && x.caminho.toLowerCase().includes(pf);
   const ord = pf ? [...ok.filter(daPasta), ...ok.filter((x) => !daPasta(x))] : ok;
   const livre = (x) => !usados.has(x.caminho) && !jaNoBloco(x.caminho);   // o que já está nas variações do bloco vai pro fim da lista
-  return [...ord.filter(livre), ...ord.filter((x) => !livre(x))];
+  return juntaOps(tr, [...ord.filter(livre), ...ord.filter((x) => !livre(x))]);
+}
+function juntaOps(tr, bib) {
+  const mat = tr.q === tr.q0 ? tr.mat || [] : [];   // mudou a busca à mão: vale só a biblioteca
+  return tr.par && mat.length ? [...mat, ...bib] : [...bib.slice(0, 1), ...mat, ...bib.slice(1)];   // 📁 casou com a frase: primeiro; senão, fica de sugestão do lado
+}
+// ♻️ repetir da biblioteca no mesmo vídeo: só se o já usado combina bem mais que o melhor livre, e longe da outra vez
+const FOLGA_REPETE = 0.35;   // a nota da busca é em "desvios"
+function repetida(bib, usados, tr, feitos) {
+  if (!$("r_repete").checked) return null;
+  const nota = (o) => (o && o.nota) || 0, usada = bib.filter((o) => usados.has(o.caminho) && !jaNoBloco(o.caminho)).sort((a, b) => nota(b) - nota(a))[0], livre = bib.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho));
+  if (!usada || (livre && nota(usada) - nota(livre) < FOLGA_REPETE)) return null;
+  return feitos.every((t) => !t.marcado || !t.escolha || t.escolha.caminho !== usada.caminho || Math.abs(t.ini - tr.ini) >= nucleo.LONGE) ? usada : null;
 }
 const iniDo = (op, dur) => Math.max(0, Math.min(1.0, ((op.duracao || dur) - dur) / 3));
 
@@ -90,8 +109,8 @@ const fimTr = (x) => x.ini + x.dur;   // (tr.fim é usado pela busca como "acaba
 const cabecaDe = (i) => { while (i > 0 && auto[i].liga) i--; return i; };
 const membrosDe = (h) => { const m = [auto[h]]; for (let k = h + 1; k < auto.length && auto[k].liga; k++) m.push(auto[k]); return m; };
 const grupoDe = (tr) => membrosDe(cabecaDe(auto.indexOf(tr)));
-function escolheNoGrupo(tr, op) { for (const x of grupoDe(tr)) { x.escolha = op; x.marcado = true; } }
-function marcaGrupo(tr, on) { for (const x of grupoDe(tr)) x.marcado = on; }
+function escolheNoGrupo(tr, op) { for (const x of grupoDe(tr)) { x.escolha = op; x.marcado = true; x.manual = true; } }
+function marcaGrupo(tr, on) { for (const x of grupoDe(tr)) { x.marcado = on; x.manual = true; } }   // manual = você mexeu: o "encaixar de novo" respeita
 function ligar(i, on) {
   const tr = auto[i]; if (!tr || i <= 0) return;
   if (on) {
@@ -130,13 +149,14 @@ function avisoGrupo(i) {
 }
 
 function desenhaAuto() {
-  const box = $("r_lista"); box.innerHTML = "";
+  const box = $("r_lista"); box.innerHTML = ""; desenhaMaterial();
   $("r_acoes").style.display = auto.length ? "flex" : "none";
+  if (auto.length) desenhaRegua(box);
   auto.forEach((tr, i) => {
     const emGrupo = tr.liga || (auto[i + 1] && auto[i + 1].liga);
     const d = document.createElement("div"); d.className = "trecho" + (tr.marcado ? "" : " off") + (tr.liga ? " ligada" : "") + (emGrupo ? " grupo" : "");
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = tr.marcado;
-    cb.addEventListener("change", () => { if (emGrupo) { marcaGrupo(tr, cb.checked); redesenhaTudo(); } else { tr.marcado = cb.checked; d.classList.toggle("off", !cb.checked); } });
+    cb.addEventListener("change", () => { if (emGrupo) { marcaGrupo(tr, cb.checked); redesenhaTudo(); } else { tr.marcado = cb.checked; tr.manual = true; d.classList.toggle("off", !cb.checked); } });
     const corpo = document.createElement("div"); corpo.className = "corpo";
     const fala = document.createElement("div"); fala.className = "fala"; fala.title = "Clique pra levar a agulha até aqui";
     const b = document.createElement("b"); b.textContent = `${tr.ini.toFixed(1)}s · ${tr.dur.toFixed(1)}s`; fala.appendChild(b); fala.appendChild(document.createTextNode(tr.texto));
@@ -144,7 +164,7 @@ function desenhaAuto() {
     const q = document.createElement("input"); q.className = "q" + (tr.ideia ? " ideia" : ""); q.value = tr.q; q.title = "Busca usada. Edite e aperte Enter pra buscar de novo.";
     q.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; tarefa("Buscar de novo", async () => {
       tr.q = q.value.trim(); const usados = new Set(auto.filter((x, k) => k !== i && x.escolha).map((x) => x.escolha.caminho));
-      tr.ops = await opcoesPara(tr, usados); tr.ver = 6; tr.escolha = tr.ops[0] || null; tr.padrao = tr.escolha ? tr.escolha.caminho : null; if (emGrupo && tr.escolha) escolheNoGrupo(tr, tr.escolha); desenhaAuto(); log(`Trecho ${tr.ini.toFixed(1)}s: ${tr.ops.length} opções pra "${tr.q}"`);
+      tr.ops = await opcoesPara(tr, usados); tr.ver = 6; tr.escolha = tr.ops[0] || null; tr.padrao = tr.escolha ? tr.escolha.caminho : null; tr.manual = true; if (emGrupo && tr.escolha) escolheNoGrupo(tr, tr.escolha); desenhaAuto(); log(`Trecho ${tr.ini.toFixed(1)}s: ${tr.ops.length} opções pra "${tr.q}"`);
     }); });
     const ops = document.createElement("div"); ops.className = "ops";
     if (!tr.ops.length) { const v = document.createElement("div"); v.className = "vazio"; v.textContent = "Nada bom achado. Mude a busca acima."; ops.appendChild(v); }
@@ -154,8 +174,8 @@ function desenhaAuto() {
     for (const op of ver) {
       const o = document.createElement("div"); o.className = "op" + (ehEsc(op) ? " sel" : ""); o.title = op.caminho;
       o.addEventListener("click", () => { escolheNoGrupo(tr, op); redesenhaTudo(); });
-      const du = document.createElement("span"); du.textContent = Math.round(op.duracao || 0) + "s";
-      const qo = quadroScrub(op); selos(qo, op, true); o.appendChild(qo); o.appendChild(du); ops.appendChild(o);
+      const du = document.createElement("span"); du.textContent = durTxt(op);
+      const qo = quadroScrub(op); selos(qo, op, true); seloMat(qo, op); o.appendChild(qo); o.appendChild(du); ops.appendChild(o);
     }
     if (tr.ops.length > (tr.ver || 6) || (!tr.fim && tr.ops.length)) {
       const mais = document.createElement("div"); mais.className = "op mais"; mais.textContent = "➕ mais"; mais.title = "Mostrar outros vídeos pra esta busca";
@@ -176,8 +196,8 @@ function desenhaAuto() {
 let galTr = null, galVideo = null;
 const pastaDe = (p) => { const partes = String(p).split(/[\\/]/); return partes.slice(-2, -1)[0] || ""; };
 function paraVideo() { if (galVideo) { try { galVideo.pause(); galVideo.removeAttribute("src"); galVideo.load(); galVideo.remove(); } catch (e) {} galVideo = null; } }
-function redesenhaTudo() { desenhaAuto(); if (montarPend && $("mx_planoBox").style.display !== "none") tarefa("Atualizar plano", desenhaPlano); }
-function fecharGaleria() { paraVideo(); $("galeria").style.display = "none"; galTr = null; desenhaAuto(); if (montarPend && $("mx_planoBox").style.display !== "none") tarefa("Atualizar plano", desenhaPlano); }
+function redesenhaTudo() { desenhaAuto(); if (noPlano()) tarefa("Atualizar plano", desenhaPlano); }
+function fecharGaleria() { paraVideo(); $("galeria").style.display = "none"; galTr = null; desenhaAuto(); if (noPlano()) tarefa("Atualizar plano", desenhaPlano); }
 function desenhaGaleria() {
   const tr = galTr; if (!tr) return;
   const grade = $("g_grade"); paraVideo(); grade.innerHTML = "";
@@ -185,12 +205,15 @@ function desenhaGaleria() {
   $("g_fala").innerHTML = ""; const b = document.createElement("b"); b.textContent = tr.ini.toFixed(1) + "s · " + tr.dur.toFixed(1) + "s"; $("g_fala").appendChild(b); $("g_fala").appendChild(document.createTextNode(tr.texto));
   $("g_info").textContent = tr.ops.length + " opção(ões) · passe o mouse pra ver o vídeo · clique pra escolher" + (tr.fim ? " · não tem mais nada pra essa busca" : "");
   $("g_mais").style.display = tr.fim || (tr.n || 40) >= 200 ? "none" : "block";
-  for (const op of tr.ops) {
+  const temMat = (tr.matTodos || []).length; if (!temMat) matSoGaleria = false;
+  $("g_mat").style.display = temMat ? "" : "none"; $("g_mat").textContent = matSoGaleria ? "🔎 Ver a biblioteca" : "📁 Só o material do bloco (" + temMat + ")";
+  if (matSoGaleria) { $("g_mais").style.display = "none"; $("g_info").textContent = temMat + " arquivo(s) da pasta do bloco, do que mais combina pro que menos combina · clique pra escolher"; }
+  for (const op of matSoGaleria ? tr.matTodos : tr.ops) {
     const d = document.createElement("div"); d.className = "gop" + (tr.escolha === op ? " sel" : ""); d.title = op.caminho;
     const q = quadroScrub(op);
-    const du = document.createElement("span"); du.className = "dur"; du.textContent = Math.round(op.duracao || 0) + "s"; q.appendChild(du);
+    const du = document.createElement("span"); du.className = "dur"; du.textContent = durTxt(op); q.appendChild(du);
     if (usados.has(op.caminho)) usadosSeq.add(norm(op.caminho));
-    selos(q, op); botaoEtq(q, op);
+    selos(q, op); seloMat(q, op); botaoEtq(q, op);
     const nm = document.createElement("div"); nm.className = "nome"; nm.textContent = pastaDe(op.caminho) + " / " + op.caminho.split(/[\\/]/).pop();
     d.appendChild(q); d.appendChild(nm);
     d.addEventListener("click", () => { escolheNoGrupo(tr, op); log(`Trecho ${tr.ini.toFixed(1)}s: escolhido ${op.caminho.split(/[\\/]/).pop()}`, "ok"); fecharGaleria(); });
@@ -206,7 +229,9 @@ async function galeriaBuscar(n) {
   desenhaGaleria();
   $("g_grade").scrollTop = rolagem;
 }
+$("g_mat").addEventListener("click", () => { matSoGaleria = !matSoGaleria; desenhaGaleria(); });
 function abrirGaleria(tr) {
+  matSoGaleria = false;
   atualizaUsadosSeq().then(() => { if (galTr === tr) desenhaGaleria(); });
   galTr = tr; $("g_q").value = tr.q; $("galeria").style.display = "flex"; desenhaGaleria();
   if ((tr.n || 40) < 60 && !tr.fim) tarefa("Galeria de b-roll", () => galeriaBuscar(60));
@@ -225,7 +250,42 @@ const pintaRcor = () => { const o = $("r_cor").selectedOptions[0]; $("r_cor").st
 for (const k of ["r_cor_on", "r_cor_modo", "r_cor", "r_cor_tri"]) $(k).addEventListener("change", () => { pintaRcor(); try { localStorage.setItem("meupainel_rcor", JSON.stringify({ on: $("r_cor_on").checked, modo: $("r_cor_modo").value, cor: $("r_cor").value, tri: $("r_cor_tri").value })); } catch (e) {} });
 pintaRcor();
 
-const fazSugerirBroll = async () => {
+// régua: o que aparece na tela em cada momento
+let autoCtx = null;    // { id da sequência, freq, tudo } da última análise: o "encaixar de novo" usa as mesmas regras
+let autoInfo = null;   // { dur, vazia, avatar: [[ini, fim]] }
+function desenhaRegua(box) {
+  const dur = Math.max((autoInfo && autoInfo.dur) || 0, fimTr(auto[auto.length - 1])), pc = (t) => (100 * t / dur).toFixed(2) + "%", vazia = autoInfo && autoInfo.vazia;
+  const bar = document.createElement("div"); bar.className = "regua"; bar.style.background = vazia ? "#2a2a2e" : "#55555c";
+  const poe = (a, b, cor, dica) => { const m = document.createElement("div"); m.style.cssText = "left:" + pc(a) + ";width:" + pc(b - a) + ";background:" + cor; m.title = dica; bar.appendChild(m); };
+  for (const [a, b] of (autoInfo && autoInfo.avatar) || []) poe(a, b, "#55555c", "avatar");
+  const bl = blocosBroll(); for (const b of bl) poe(b.ini, b.ini + b.dur, b.tr.escolha.material ? "#3ecf8e" : "#8C51FF", fmt(b.ini) + " " + b.tr.escolha.caminho.split(/[\\/]/).pop());
+  const nm = bl.filter((b) => b.tr.escolha.material).length, s = document.createElement("small"); s.className = "desc";
+  s.textContent = bl.length + " b-roll(s)" + (nm ? ", " + nm + " do material do bloco" : "") + " · roxo biblioteca" + (nm ? " · verde material do bloco" : "") + " · cinza avatar" + (vazia ? " · preto tela vazia" : "");
+  box.appendChild(bar); box.appendChild(s);
+}
+// a mesma escolha nos dois lugares (botão Montar e esta aba): pula os trechos do avatar e, com a V1 vazia, cobre tudo que sobrar
+async function sugereBroll({ avatar } = {}) {
+  const campos = ["r_cor_on", "r_cor_modo", "r_cor", "r_cor_tri", "r_freq"].map((k) => [k, k === "r_cor_on" ? "checked" : "value"]), antes = campos.map(([k, c]) => $(k)[c]);
+  try {
+    const vazia = await v1Vazia(), iv = [];
+    if (avatar) {
+      const cor = $("v_cor").value; iv.push(...(await clipesDaCor(parseInt(cor, 10), "a", 0)).clipes.map((c) => [c.inicio, c.fim]));
+      $("r_cor_on").checked = true; $("r_cor_modo").value = "fora"; $("r_cor").value = cor; $("r_cor_tri").value = "a0";
+    }
+    if (vazia) $("r_freq").value = "1";   // só narração: sem b-roll ali ficaria tela preta
+    autoInfo = { dur: (await jsxJson("mp_info()")).duracao || 0, vazia, avatar: iv };
+    await fazSugerirBroll({ tudo: vazia });
+  } finally { campos.forEach(([k, c], i) => { $(k)[c] = antes[i]; }); }
+}
+// aba B-roll: descobre sozinha se há trechos do avatar pintados. O filtro de cor que você ligou à mão continua mandando
+async function sugerirNaAba() {
+  if (!$("r_igual").checked || $("r_cor_on").checked) { autoInfo = null; return fazSugerirBroll(); }
+  let avatar = false;
+  try { const rc = await clipesDaCor(parseInt($("v_cor").value, 10), "a", 0); avatar = rc.clipes.length > 0 && rc.clipes.length < rc.todos.length; if (avatar) log("🧑 " + rc.clipes.length + " trecho(s) pintados pro avatar na A1: não ponho b-roll neles."); } catch (e) {}
+  await sugereBroll({ avatar });
+}
+
+const fazSugerirBroll = async ({ tudo } = {}) => {
   const c = cfg();
   const { info, palavras } = await falaDaSequencia(c);
   if (!palavras.length) throw new Error("Não achei fala na V1/A1.");
@@ -249,7 +309,7 @@ const fazSugerirBroll = async () => {
   }
   log(`${palavras.length} palavras → ${trechos.length} trechos. Buscando b-rolls…`);
   if (!srv) log("Carregando a IA de busca (só na primeira vez, uns segundos)…");
-  const freq = parseInt($("r_freq").value, 10) || 1, usados = new Set();
+  const freq = parseInt($("r_freq").value, 10) || 1, usados = new Set(); autoCtx = { id: info.id, freq, tudo: !!tudo };
   const ideias = nucleo.lerIdeias(c.ideias); if (ideias.length) log(`${ideias.length} ideia(s) no dicionário de b-roll`);
   let ant = ""; auto = []; await atualizaUsadosSeq();
   const nBloco = await atualizaBloco(); if (doBloco.size) log(`🔁 ${doBloco.size} b-roll(s) já usados em ${nBloco} outra(s) sequência(s) do projeto ficam de fora`);
@@ -260,15 +320,24 @@ const fazSugerirBroll = async () => {
     vis = await nucleo.buscasVisuais(trechos, { publico: $("mx_homens") && $("mx_homens").checked ? "homem idoso" : "" }, (k, n) => log("  " + k + "/" + n + " trechos", "fraco"));
     log("🧠 " + vis.filter(Boolean).length + " de " + trechos.length + " buscas escritas pela IA (" + Math.round((Date.now() - t0) / 1000) + " s). Dá pra editar qualquer uma na lista.", "ok");
   } catch (e) { log("🧠 IA do roteiro indisponível (" + String(e.message || e).slice(0, 100) + "): buscando pelas palavras da fala. Abra o Ollama pra usar.", "aviso"); }
+  let nMat = 0; try { nMat = await casaMaterialDoBloco(trechos, vis, { podeNoComeco: tudo }); } catch (e) { log("📁 Não consegui usar o material do bloco: " + String(e.message || e).slice(0, 200) + ". Segui com a biblioteca.", "aviso"); }
+  const marca = nMat ? nucleo.marcaFrequencia(trechos.length, freq, trechos.map((t, i) => (t.par ? i : -1)).filter((i) => i >= 0), (i) => tudo || trechos[i].ini >= 1.5) : null;
   for (const [i, t] of trechos.entries()) {
     const base = nucleo.consultaDe(t.texto), ideia = vis[i] ? null : nucleo.ideiaPara(t.texto, ideias, i);
     const q = vis[i] || (ideia ? ideia.q : (base.split(" ").length < 3 ? (ant + " " + base).trim() : base)); ant = base;   // IA do roteiro > dicionário de ideias > frase > contexto da anterior
-    const tr = { ...t, q, ideia: !!ideia, ia: !!vis[i], pasta: ideia ? ideia.pasta : "", marcado: i % freq === 0 && t.ini >= 1.5, ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
-    tr.ops = await opcoesPara(tr, usados); tr.escolha = tr.ops.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || tr.ops.find((o) => !usados.has(o.caminho)) || tr.ops[0] || null;
+    const tr = { ...t, q, q0: q, ideia: !!ideia, ia: !!vis[i], pasta: ideia ? ideia.pasta : "", marcado: marca ? marca[i] : tudo || (i % freq === 0 && t.ini >= 1.5), ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
+    tr.ops = await opcoesPara(tr, usados); const bib = tr.ops.filter((o) => !o.material);   // material que não casou com esta frase só entra se você clicar
+    tr.escolha = (tr.par && tr.ops.find((o) => o.caminho === tr.par)) || repetida(bib, usados, tr, auto) || bib.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || bib.find((o) => !usados.has(o.caminho)) || bib[0] || null;
+    if (!tr.escolha) tr.marcado = false;
     tr.padrao = tr.escolha ? tr.escolha.caminho : null;
     if (tr.escolha && tr.marcado) usados.add(tr.escolha.caminho);
     auto.push(tr);
   }
+  await tiraTexto(usados);
+  desenhaAuto(); $("caixaAuto").open = true;
+  log(`Pronto: ${auto.filter((x) => x.marcado).length} trechos marcados em "${info.nome}". Revise e clique em "Colocar os marcados".`, "ok");
+};
+async function tiraTexto(usados) {
   // 🔤 b-roll com texto escrito na imagem (letreiro, legenda, título) sai: troca pela próxima opção limpa (OCR do Windows)
   try {
     const comTexto = new Set(); let trocados = 0;
@@ -281,7 +350,7 @@ const fazSugerirBroll = async () => {
         const x = r[t.escolha.caminho];
         if (!x || (!x.tem && !(x.verde > 0.3))) { t.escolha.semTextoOk = true; continue; }
         comTexto.add(t.escolha.caminho); usados.delete(t.escolha.caminho);
-        const nova = t.ops.find((o) => !usados.has(o.caminho) && !comTexto.has(o.caminho) && !jaNoBloco(o.caminho) && o.caminho !== t.escolha.caminho);
+        const nova = t.ops.find((o) => !o.material && !usados.has(o.caminho) && !comTexto.has(o.caminho) && !jaNoBloco(o.caminho) && o.caminho !== t.escolha.caminho);
         if (nova) { t.escolha = nova; t.padrao = nova.caminho; usados.add(nova.caminho); trocados++; }
         else { t.marcado = false; t.escolha = null; }
       }
@@ -290,15 +359,43 @@ const fazSugerirBroll = async () => {
     for (const t of auto) if (t.marcado && t.escolha && !t.escolha.semTextoOk) { t.marcado = false; t.escolha = null; }
     if (comTexto.size) log("🔤 " + comTexto.size + " b-roll(s) com texto na imagem ou fundo verde ficaram de fora" + (trocados ? " (" + trocados + " troca(s) por outro limpo)" : "") + ".");
   } catch (e) { log("Não consegui ler o texto dos b-rolls (" + e.message + "); segui sem essa checagem.", "aviso"); }
-  desenhaAuto(); $("caixaAuto").open = true;
-  log(`Pronto: ${auto.filter((x) => x.marcado).length} trechos marcados em "${info.nome}". Revise e clique em "Colocar os marcados".`, "ok");
-};
-$("bAuto").addEventListener("click", () => tarefa("B-roll automático pela fala", fazSugerirBroll));
+}
+// 🔄 você pôs ou tirou material depois da análise: casa tudo de novo, quantas vezes quiser. Não refaz a transcrição nem as buscas,
+// e o que você trocou, marcou, desmarcou ou emendou à mão fica como está
+async function encaixaDeNovo() {
+  await atualizaMaterial(); const info = await jsxJson("mp_info()");
+  if (!auto.length || (autoCtx && autoCtx.id !== info.id)) {
+    if (noPlano()) throw new Error("Esta escolha é de outra sequência. Abra a sequência da montagem e tente de novo.");
+    log("A lista era de outra sequência: analisando \"" + info.nome + "\" do começo."); return sugerirNaAba();
+  }
+  if (!autoCtx) { const tudo = await v1Vazia(); autoCtx = { id: info.id, freq: tudo ? 1 : parseInt($("r_freq").value, 10) || 1, tudo }; }
+  const { freq, tudo } = autoCtx;
+  await atualizaUsadosSeq(); await atualizaBloco();
+  const preso = auto.map((t, i) => !!(t.manual || t.liga || (auto[i + 1] && auto[i + 1].liga))), antes = auto.map((t) => (t.marcado && t.escolha ? t.escolha.caminho : ""));
+  await casaMaterialDoBloco(auto, auto.map((t) => t.q0 || t.q), { podeNoComeco: tudo, preso });
+  const certos = auto.map((t, i) => (t.par || (preso[i] && t.marcado) ? i : -1)).filter((i) => i >= 0);
+  const marca = nucleo.marcaFrequencia(auto.length, freq, certos, (i) => !preso[i] && (tudo || auto[i].ini >= 1.5));
+  const usados = new Set(auto.filter((t, i) => t.marcado && t.escolha && (preso[i] || !t.escolha.material)).map((t) => t.escolha.caminho));
+  auto.forEach((t, i) => {
+    const bib = t.ops.filter((o) => !o.material); t.ops = juntaOps(t, bib); if (preso[i]) return;
+    if (t.par) t.escolha = t.ops.find((o) => o.caminho === t.par) || null;
+    else if (!t.escolha || t.escolha.material) t.escolha = bib.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || bib.find((o) => !usados.has(o.caminho)) || bib[0] || null;
+    t.marcado = !!t.escolha && (!!t.par || marca[i]); t.padrao = t.escolha ? t.escolha.caminho : null;
+    if (t.marcado) usados.add(t.escolha.caminho);
+  });
+  await tiraTexto(usados);
+  desenhaAuto(); if (noPlano()) await desenhaPlano();
+  const n = auto.filter((t, i) => (t.marcado && t.escolha ? t.escolha.caminho : "") !== antes[i]).length, p = preso.filter(Boolean).length;
+  log("🔄 Encaixei de novo: " + n + " trecho(s) mudaram" + (p ? "; " + p + " que você mexeu à mão ficaram como estavam" : "") + ".", "ok");
+}
+$("bAuto").addEventListener("click", () => tarefa("B-roll automático pela fala", sugerirNaAba));
 
-$("bAutoNada").addEventListener("click", () => { auto.forEach((t) => (t.marcado = false)); desenhaAuto(); });
+$("bAutoNada").addEventListener("click", () => { auto.forEach((t) => { t.marcado = false; t.manual = false; }); desenhaAuto(); });
 const fazColocarBroll = async () => {
   const infoQ = await jsxJson("mp_info()"), cQ = cfg();
-  const blocos = blocosBroll();
+  // arquivo que mudou de lugar depois da análise: o Premiere abriria um aviso e travaria o painel
+  const todos = blocosBroll(), blocos = todos.filter((b) => fs.existsSync(b.tr.escolha.caminho));
+  for (const b of todos) if (!blocos.includes(b)) log("  ⚠ " + fmt(b.ini) + ": não achei mais o arquivo " + path.basename(b.tr.escolha.caminho) + ", ficou sem b-roll.", "aviso");
   const lista = blocos.map(({ tr: t, dur }) => ({ arquivo: t.escolha.caminho, t: t.ini, dur, ini: iniDo(t.escolha, dur), escala: nucleo.escalaCobre(nucleo.dimensoesVideo(t.escolha.caminho, cQ), infoQ.largura, infoQ.altura) }));
   if (!lista.length) throw new Error("Nenhum trecho marcado com b-roll escolhido.");
   const emendas = blocos.filter((b) => b.g.length > 1);
@@ -312,21 +409,21 @@ const fazColocarBroll = async () => {
   } catch (e) {}
   const tri = parseInt($("r_trilha").value, 10);
   log(`Colocando ${lista.length} b-roll(s) na V${tri + 1}…`);
-  const r = await jsxJson(`mp_colocarBrolls(${str(JSON.stringify(lista))}, ${tri})`);
-  log(`Pronto: ${r.colocados} b-roll(s) na V${r.trilha}${r.pulados ? `, ${r.pulados} pulado(s) porque já tinha clipe ali` : ""} (bin "B-roll automático")`, "ok");
+  const r = await jsxJson(`mp_colocarBrolls(${str(JSON.stringify(lista))}, ${tri}, ${$("r_troca").checked})`);
+  log(`Pronto: ${r.colocados} b-roll(s) na V${r.trilha}${r.trocados ? `, no lugar de ${r.trocados} que o painel tinha posto antes` : ""}${r.iguais ? `, ${r.iguais} já estava(m) no lugar` : ""}${r.pulados ? `, ${r.pulados} pulado(s) porque já tinha clipe ali` : ""} (bin "B-roll automático")`, "ok");
   if (r.audioTirado) log(`Tirei o áudio que veio junto com os b-rolls (${r.audioTirado}) e recoloquei ${r.restaurados} áudio(s) que ele tinha apagado.`, "aviso");
   for (const e of r.erros || []) log("  " + e, "aviso");
   {
-    const feitos = blocosBroll().map((b) => b.tr), itens = [];
+    const feitos = blocos.map((b) => b.tr), itens = [];
     let trocas = 0;
     for (const t of feitos) {
-      const trocou = t.padrao && t.escolha.caminho !== t.padrao;
+      const trocou = t.padrao && t.escolha.caminho !== t.padrao && !t.escolha.material;   // o material é só deste bloco: não ensina a biblioteca
       // só aprende o que VOCÊ trocou: gravar a sugestão automática fazia ela voltar sempre (vídeos "coringa")
       if (trocou) {
         itens.push({ caminho: t.escolha.caminho, q: t.q, w: 1 });
         trocas++;
         const i = t.ops.findIndex((o) => o.caminho === t.escolha.caminho);
-        for (const o of t.ops.slice(0, Math.min(Math.max(i, 0), 3))) if (o.caminho !== t.escolha.caminho) itens.push({ caminho: o.caminho, q: t.q, w: -0.25 });
+        for (const o of t.ops.slice(0, Math.min(Math.max(i, 0), 3))) if (!o.material && o.caminho !== t.escolha.caminho) itens.push({ caminho: o.caminho, q: t.q, w: -0.25 });
       }
     }
     if (itens.length) await aprende(itens, "✨ Aprendi com " + trocas + " troca(s) suas. As próximas buscas parecidas já vêm com elas no topo.");

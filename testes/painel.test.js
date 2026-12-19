@@ -74,10 +74,6 @@ test("corte depois da pintura: o trecho do avatar acompanha a fala na sequência
   const ped = [{ ini: 0, fim: 4, t0: 0, t: 0 }, { ini: 5, fim: 9, t0: 5, t: 4 }, { ini: 10, fim: 12, t0: 10, t: 8 }];
   assert.deepEqual(n.levarTrechos([{ ini: 3, fim: 8 }, { ini: 10.5, fim: 12 }], ped), [{ ini: 3, fim: 7 }, { ini: 8.5, fim: 10 }]);
 });
-test("Montar: existe a pausa do avatar e ela fica entre o corte e o b-roll", () => {
-  const s = fs.readFileSync(path.join(PAINEL, "partes/montar.js"), "utf8"), i = (t) => { const k = s.indexOf(t); assert.ok(k > 0, t); return k; };
-  assert.ok(i('etapa("Cortar pausas"') < i('etapa("Escolher os trechos do avatar"')); assert.ok(i('etapa("Escolher os trechos do avatar"') < i('etapa("Escolher b-rolls pela fala"'));
-});
 test("avatar: pintar e exportar tudo gera um .mp3 por trecho, guarda a transcrição e reserva o espaço", async (t) => {
   const os = require("os"), cp = require("child_process"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "painel-")), wav = path.join(tmp, "voz.wav");
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

@@ -22,7 +22,7 @@ function mp_info() {
     if (!s) return mp_erro("Nenhuma sequência aberta. Abra uma sequência na linha do tempo.");
     var fps = 30; try { fps = 1 / s.getSettings().videoFrameRate.seconds; } catch (e1) {}
     var dur = 0; try { dur = parseFloat(s.end) / 254016000000; } catch (e2) {}
-    return mp_ok({ nome: s.name, video: s.videoTracks.numTracks, audio: s.audioTracks.numTracks, versao: app.version,
+    return mp_ok({ nome: s.name, id: s.sequenceID, video: s.videoTracks.numTracks, audio: s.audioTracks.numTracks, versao: app.version,
       largura: s.frameSizeHorizontal, altura: s.frameSizeVertical, fps: fps, duracao: dur, projeto: app.project.path || "" });
   } catch (e) { return mp_erro(e); }
 }
@@ -287,13 +287,16 @@ function mp_fotoAudio(s) {
 
 // B-roll automático: listaJson = '[{"arquivo":"C:/...mp4","t":12.3,"dur":3.1,"ini":1.0}, ...]'
 // Cada item vira um subclipe só de vídeo (ini → ini+dur) colocado em t. Não sobrescreve nada que já está na trilha.
-function mp_colocarBrolls(listaJson, trilha) {
+// trocar: onde já tem b-roll que o painel pôs, sai o antigo e entra o novo. Clipe que você pôs à mão nunca sai.
+function mp_brollMeu(c) {
+  try { var pi = c.projectItem; return !!pi && (/ @\d+(\.\d+)?s$/.test(pi.name) || String(pi.treePath).indexOf("\\B-roll autom") >= 0); } catch (e) { return false; }
+}
+function mp_colocarBrolls(listaJson, trilha, trocar) {
   try {
     var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
     var lista = eval("(" + listaJson + ")");
     if (trilha >= s.videoTracks.numTracks) return mp_erro("A sequência só tem " + s.videoTracks.numTracks + " trilhas de vídeo. Crie a V" + (trilha + 1) + ".");
-    var tr = s.videoTracks[trilha], ocupados = [];
-    for (var k = 0; k < tr.clips.numItems; k++) ocupados.push([tr.clips[k].start.seconds, tr.clips[k].end.seconds]);
+    var tr = s.videoTracks[trilha], postos = [], trocados = 0, iguais = 0;
     var bin = mp_bin("B-roll automático"), faltam = [], vistos = {};
     for (var i = 0; i < lista.length; i++) {
       var a = lista[i].arquivo; if (vistos[mp_normal(a)]) continue; vistos[mp_normal(a)] = true;
@@ -303,20 +306,36 @@ function mp_colocarBrolls(listaJson, trilha) {
     var ok = 0, erros = [], pulados = 0, tempos = [], criados = {};
     var antes = mp_fotoAudio(s);
     for (var j = 0; j < lista.length; j++) {
-      var L = lista[j], t0 = L.t, t1 = L.t + L.dur, bate = false;
-      for (var m = 0; m < ocupados.length; m++) if (t0 < ocupados[m][1] - 0.02 && t1 > ocupados[m][0] + 0.02) { bate = true; break; }
+      var L = lista[j], t0 = L.t, t1 = L.t + L.dur, bate = false, igual = false, sai = [];
+      for (var m = 0; m < postos.length; m++) if (t0 < postos[m][1] - 0.02 && t1 > postos[m][0] + 0.02) { bate = true; break; }
+      for (var m2 = 0; m2 < tr.clips.numItems && !bate; m2++) {
+        var vc = tr.clips[m2], va = vc.start.seconds, vb = vc.end.seconds;
+        if (t0 >= vb - 0.02 || t1 <= va + 0.02) continue;
+        if (!trocar || !mp_brollMeu(vc)) { bate = true; break; }
+        var vm = ""; try { vm = mp_normal(vc.projectItem.getMediaPath()); } catch (e11) {}
+        if (vm === mp_normal(L.arquivo) && Math.abs(va - t0) < 0.05 && Math.abs(vb - t1) < 0.1) { igual = true; break; }
+        var preso = false; for (var m4 = 0; m4 < postos.length; m4++) if (va < postos[m4][1] - 0.02 && vb > postos[m4][0] + 0.02) preso = true;
+        if (preso) { bate = true; break; }
+        sai.push({ c: vc, t: va });
+      }
       if (bate) { pulados++; continue; }
+      if (igual) { iguais++; postos.push([t0, t1]); continue; }
       var item = mp_achaNaBin(bin, L.arquivo);
       if (!item) { erros.push("não importou: " + L.arquivo); continue; }
       try {
         var ini = new Time(); ini.seconds = L.ini || 0;
         var fim = new Time(); fim.seconds = (L.ini || 0) + L.dur;
-        var sub = item.createSubClip(item.name + " @" + (Math.round(t0 * 10) / 10) + "s", ini, fim, 0, 1, 0) || item;
+        var foto = /\.(jpe?g|png|webp|bmp|tiff?)$/i.test(L.arquivo), sub = item;
+        // foto: o Premiere trata como um clipe de 12 horas e ignora o subclipe; marca a entrada/saída nela mesma
+        if (foto) { item.setInPoint(ini, 4); item.setOutPoint(fim, 4); }
+        else sub = item.createSubClip(item.name + " @" + (Math.round(t0 * 10) / 10) + "s", ini, fim, 0, 1, 0) || item;
         try { criados[sub.nodeId] = true; criados[item.nodeId] = true; } catch (e5) {}
+        var jaTinha = false;
+        for (var m3 = sai.length - 1; m3 >= 0; m3--) { if (Math.abs(sai[m3].t - t0) < 0.1) jaTinha = true; sai[m3].c.remove(0, 0); trocados++; }
         tr.overwriteClip(sub, mp_tempo(t0));
         // a mídia com outro fps às vezes perde 1 quadro no fim: estica até o fim pedido (o subclipe não tem limite rígido)
-        try { for (var z = 0; z < tr.clips.numItems; z++) { var pc = tr.clips[z]; if (Math.abs(pc.start.seconds - t0) < 0.02) { var fpsS = 30; try { fpsS = 1 / s.getSettings().videoFrameRate.seconds; } catch (e9) {} var t1q = Math.round(t1 * fpsS) / fpsS; if (pc.end.seconds < t1q - 0.001) { var tf = new Time(); tf.ticks = String(Math.round(t1q * 254016000000)); pc.end = tf; } if (L.escala) mp_poeEscala(pc, L.escala); break; } } } catch (e8) {}
-        ocupados.push([t0, t1]); ok++; tempos.push(t0);
+        try { for (var z = 0; z < tr.clips.numItems; z++) { var pc = tr.clips[z]; if (Math.abs(pc.start.seconds - t0) < 0.02) { var fpsS = 30; try { fpsS = 1 / s.getSettings().videoFrameRate.seconds; } catch (e9) {} var t1q = Math.round(t1 * fpsS) / fpsS; if (pc.end.seconds < t1q - 0.001) { var tf = new Time(); tf.ticks = String(Math.round(t1q * 254016000000)); pc.end = tf; } if (foto && pc.end.seconds > t1q + 0.001) { var tc = new Time(); tc.ticks = String(Math.round(t1q * 254016000000)); pc.end = tc; } if (L.escala) mp_poeEscala(pc, L.escala); break; } } } catch (e8) {}
+        postos.push([t0, t1]); ok++; if (!jaTinha) tempos.push(t0);   // onde já tinha b-roll, o whoosh já está lá
       } catch (e2) { erros.push(t0.toFixed(2) + "s: " + e2); }
     }
     // o Premiere às vezes traz o áudio do b-roll junto (mesmo pedindo só vídeo) e ele apaga o que
@@ -343,7 +362,7 @@ function mp_colocarBrolls(listaJson, trilha) {
       }
     }
     if (perdidos.length) erros.push("Não consegui recolocar estes áudios (confira, pode ter buraco): " + perdidos.join(", "));
-    return mp_ok({ trilha: trilha + 1, colocados: ok, pulados: pulados, importados: faltam.length, erros: erros, tempos: tempos, audioTirado: tirados, restaurados: restaurados });
+    return mp_ok({ trilha: trilha + 1, trocados: trocados, iguais: iguais, colocados: ok, pulados: pulados, importados: faltam.length, erros: erros, tempos: tempos, audioTirado: tirados, restaurados: restaurados });
   } catch (e) { return mp_erro(e); }
 }
 
@@ -1152,6 +1171,65 @@ function mp_copiaSeguranca() {
     try { nova.name = s.name + " (antes do Revisor " + hh + ")"; } catch (e1) {}
     try { app.project.openSequence(s.sequenceID); } catch (e2) {}
     return mp_ok({ nome: nova.name });
+  } catch (e) { return mp_erro(e); }
+}
+
+// ---------- 🪄 etapas do Montar: ponto de volta ----------
+var MP_BIN_ETAPAS = "Montar (cópias das etapas)";
+// "X (cortada)" + "cópia antes do b-roll" → "X (cortada) (cópia antes do b-roll)", com número se já existir
+function mp_nomeLivre(base, rotulo) {
+  var n = base + " (" + rotulo + ")", k = 2; while (mp_seqPorNome(n)) { n = base + " (" + rotulo + " " + k + ")"; k++; } return n;
+}
+function mp_abrirSeq(id, nome) {
+  try {
+    var s = mp_seqPorId(id) || mp_seqPorNome(nome); if (!s) return mp_erro("Não achei a sequência \"" + nome + "\" neste projeto.");
+    app.project.openSequence(s.sequenceID); app.project.activeSequence = s;
+    return mp_ok({ nome: s.name, id: s.sequenceID });
+  } catch (e) { return mp_erro(e); }
+}
+// cópia da sequência aberta; a aberta continua sendo a mesma
+function mp_pontoEtapa(rotulo) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var antes = {}, nova = null, i; for (i = 0; i < app.project.sequences.numSequences; i++) antes[app.project.sequences[i].sequenceID] = 1;
+    s.clone();
+    for (i = 0; i < app.project.sequences.numSequences; i++) if (!antes[app.project.sequences[i].sequenceID]) nova = app.project.sequences[i];
+    if (!nova) return mp_erro("O Premiere não criou a cópia da sequência.");
+    nova.name = mp_nomeLivre(s.name, rotulo);
+    try { nova.projectItem.moveBin(mp_bin(MP_BIN_ETAPAS)); } catch (e1) {}
+    app.project.openSequence(s.sequenceID); app.project.activeSequence = s;
+    return mp_ok({ nome: nova.name, id: nova.sequenceID });
+  } catch (e) { return mp_erro(e); }
+}
+function mp_binDe(item, bin) {
+  for (var i = 0; i < bin.children.numItems; i++) {
+    var f = bin.children[i]; if (f.nodeId === item.nodeId) return bin;
+    if (f.type === ProjectItemType.BIN) { var r = mp_binDe(item, f); if (r) return r; }
+  }
+  return null;
+}
+// troca: a cópia guardada assume o nome e o lugar da atual; a atual vira "descartada" (nada é apagado)
+function mp_voltarEtapa(idAtual, idCopia, rotulo) {
+  try {
+    var a = mp_seqPorId(idAtual), c = mp_seqPorId(idCopia);
+    if (!a) return mp_erro("Não achei a sequência da montagem.");
+    if (!c) return mp_erro("A cópia guardada não está mais no projeto. Sem ela não dá pra refazer esta etapa.");
+    var nome = a.name, lugar = null; try { lugar = mp_binDe(a.projectItem, app.project.rootItem); } catch (e1) {}
+    a.name = mp_nomeLivre(nome, rotulo); c.name = nome;
+    try { c.projectItem.moveBin(lugar || app.project.rootItem); a.projectItem.moveBin(mp_bin(MP_BIN_ETAPAS)); } catch (e2) {}
+    app.project.openSequence(c.sequenceID); app.project.activeSequence = c;
+    return mp_ok({ nome: c.name, id: c.sequenceID, descartada: a.name, idDescartada: a.sequenceID });
+  } catch (e) { return mp_erro(e); }
+}
+// apaga só as cópias da lista, e só as que ainda têm nome de cópia
+function mp_apagarCopias(idsJson, manter) {
+  try {
+    var ids = eval("(" + idsJson + ")"), n = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var s = mp_seqPorId(ids[i]); if (!s || s.sequenceID === manter || !/\(cópia (antes|descartada) d/.test(s.name)) continue;
+      if (app.project.deleteSequence(s)) n++;
+    }
+    return mp_ok({ apagadas: n });
   } catch (e) { return mp_erro(e); }
 }
 
