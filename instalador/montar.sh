@@ -27,7 +27,7 @@ cp -r "$(dirname "$HF")" "$PAC/painel/bin/hf/node_modules"
 # scripts da busca por IA (o Python e a IA vêm no Setup Feital Studio IA, opcional)
 # (copiados do índice do editor para indice/ no repositório, e de lá para o pacote)
 ORIG="$PREMIERE/../indice-assets"; mkdir -p "$PREMIERE/indice" "$PAC/painel/bin/indice"
-[ -d "$ORIG" ] && cp "$ORIG"/{servidor,indexar,indexar_siglip,indexar_audio,varrer_audio,varrer_projetos,duplicados,categorias,buscar}.py "$PREMIERE/indice/"
+[ -d "$ORIG" ] && cp "$ORIG"/{servidor,material,indexar,indexar_siglip,indexar_audio,varrer_audio,varrer_projetos,duplicados,categorias,buscar}.py "$PREMIERE/indice/"
 cp "$PREMIERE/indice"/*.py "$PAC/painel/bin/indice/"
 
 # dados: sons próprios (gerados pelo sfx.mjs), regras, correções e ideias de b-roll
