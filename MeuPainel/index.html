@@ -31,6 +31,7 @@
     .selo.ap { left: 3px; bottom: 3px; background: rgba(var(--c1), 0.92); color: #fff; }
     .selo.mat, .trecho .op .selo.mat { left: auto; right: 3px; top: 3px; bottom: auto; background: rgba(62, 207, 142, 0.95); color: #04150d; font-weight: 700; }
     .gop .selo.mat { top: auto; bottom: 3px; }
+    #gCfg { position: relative; } #gCfg .ponto { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #3ecf8e; box-shadow: 0 0 0 2px #111; }
     .matBox.arrasta { border-style: solid; background: rgba(62, 207, 142, 0.12); }
     .matBox { margin: 8px 0; padding: 7px 8px; border: 1px dashed rgba(62, 207, 142, 0.55); border-radius: 6px; }
     .matLinha { display: flex; gap: 6px; } .matLinha button { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .matLinha .matX { flex: 0 0 30px; }
@@ -181,7 +182,7 @@
     <span class="gVao"></span>
     <button id="gFerr" class="gIcone" title="Ferramentas avulsas" aria-label="Ferramentas avulsas"><svg class="i"><use href="#g-ferramenta"/></svg></button>
     <button id="gRev" class="gIcone" title="Abrir o Feital Revisor" aria-label="Abrir o Feital Revisor"><svg class="i"><use href="#g-olho"/></svg></button>
-    <button id="gCfg" class="gIcone" title="Ajustes" aria-label="Ajustes"><svg class="i"><use href="#g-ajustes"/></svg></button>
+    <button id="gCfg" class="gIcone" title="Ajustes" aria-label="Ajustes"><svg class="i"><use href="#g-ajustes"/></svg><span id="aba-cfg-ponto" class="ponto" style="display:none" title="Tem versão nova"></span></button>
   </header>
   <section class="aba" id="aba-ini">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -591,6 +592,12 @@
     </details>
   </section>
   <section class="aba" id="aba-cfg">
+  <details open id="caixaAtualiz">
+    <summary>🔄 Atualizações</summary>
+    <small class="desc" id="atu_versao"></small>
+    <button id="bAtualiz" style="margin-top:6px">🔄 Verificar atualização<small>Confere no GitHub se tem versão nova. O painel também confere sozinho uma vez por dia.</small></button>
+    <div id="atu_res"></div>
+  </details>
   <details open id="caixaPastas">
     <summary>📁 Pastas do b-roll</summary>
     <small class="desc">Onde a busca por IA procura os seus vídeos, imagens e áudios. Depois de mudar, clique em 🔄 atualizar índice (ferramenta B-roll).</small>
@@ -705,6 +712,7 @@
 <script src="partes/avatar.js"></script>
   <script src="partes/trilha.js"></script>
   <script src="partes/gaveta.js"></script>
+  <script src="partes/atualizar.js"></script>
   <script src="partes/rodape.js"></script>
 </body>
 </html>

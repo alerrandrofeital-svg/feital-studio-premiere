@@ -17,5 +17,6 @@ module.exports = Object.assign({},
   require("./nucleo/transicoes.js"),  // vídeos das transições (flash e luz)
   require("./nucleo/revisor.js"),     // Revisor: sugestões sobre a timeline
   require("./nucleo/selos.js"),       // selos animados
-  require("./nucleo/etapas.js"),      // ordem das etapas do Montar
+  require("./nucleo/etapas.js"),
+  require("./nucleo/atualizar.js"),   // verificar atualização no GitHub e baixar o instalador      // ordem das etapas do Montar
 );
