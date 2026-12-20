@@ -189,4 +189,50 @@ function encaixarNoSilencio(segs, silencios, perto = 0.35, margem = 0.05) {
   return segs.map((s) => ({ ...s, ini: cabe(s.ini), fim: cabe(s.fim) })).filter((s) => s.fim > s.ini);
 }
 
-module.exports = { encaixarNoSilencio, juntarPedacos, levarTrechos, separaReserva, marcarPelaIA, mapaComAvatar, trechosAvatar, segmentosAvatar, blocosRosa, limitarTrechos, probAvatar };
+// as pontas do trecho encostam no corte mais perto: nada de quadrinho verde (respiro) sobrando do lado do rosa, nem rosa invadindo
+// um tiquinho do pedaço vizinho. Nunca passa por cima de uma palavra. Pausa sem fala entre dois trechos rosa também vira rosa.
+function grudaNosPedacos(segs, clipes, palavras = [], { raio = 0.5, dentro = 0.12, junta = 1.0 } = {}) {
+  const cortes = [...new Set(clipes.flatMap((c) => [c.inicio, c.fim]))], meio = palavras.map((p) => (p.t + p.f) / 2);
+  const fala = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); return meio.some((m) => m > x && m < y); };
+  const gruda = (t, fora) => {   // fora = -1 no começo do trecho (pra trás), +1 no fim (pra frente)
+    let m = t, d = Infinity;
+    for (const c of cortes) { const dif = (c - t) * fora, ab = Math.abs(c - t); if (ab < d && (dif >= 0 ? ab <= raio : ab <= dentro) && !fala(c, t)) { m = c; d = ab; } }
+    return m;
+  };
+  const out = segs.map((s) => ({ ...s, ini: gruda(s.ini, -1), fim: gruda(s.fim, 1) })).filter((s) => s.fim > s.ini).sort((a, b) => a.ini - b.ini);
+  for (let i = 1; i < out.length; i++) {
+    const a = out[i - 1], b = out[i];
+    if (b.ini < a.fim) b.ini = a.fim; else if (b.ini - a.fim <= junta && !fala(a.fim, b.ini)) a.fim = b.ini;
+  }
+  return out.filter((s) => s.fim > s.ini);
+}
+// b-roll em TUDO que não é avatar: reparte os trechos pelos espaços livres ([[ini, fim]]) sem deixar buraco no começo, no meio ou no fim.
+// Sobra curta (menos de "min") entra no vizinho; trecho que esticou demais vira dois.
+function cobreLivres(trechos, livres, palavras = [], { min = 1.0, max = 6, fps = 0 } = {}) {
+  const q = (x) => +(fps ? Math.round(x * fps) / fps : x).toFixed(4), juntos = [], out = [];
+  for (const [a, b] of [...livres].sort((x, y) => x[0] - y[0])) { const u = juntos[juntos.length - 1]; if (u && a - u[1] <= 0.06) u[1] = Math.max(u[1], b); else juntos.push([a, b]); }
+  const dur = (x) => x.fim - x.ini;
+  for (const [a, b] of juntos) {
+    if (b - a < 0.3) continue;
+    let g = trechos.filter((t) => Math.min(t.fim, b) - Math.max(t.ini, a) > 0.02).map((t) => ({ ...t, de: t, ini: Math.max(t.ini, a), fim: Math.min(t.fim, b) })).sort((x, y) => x.ini - y.ini);
+    if (!g.length) { const m = (a + b) / 2, t = [...trechos].sort((x, y) => Math.abs((x.ini + x.fim) / 2 - m) - Math.abs((y.ini + y.fim) / 2 - m))[0]; if (!t) continue; g = [{ ...t, de: t }]; }
+    g[0].ini = a; g[g.length - 1].fim = b; for (let i = 0; i < g.length - 1; i++) g[i].fim = g[i + 1].ini;
+    for (let i = 0; i < g.length && g.length > 1;) {
+      if (dur(g[i]) >= min) { i++; continue; }
+      const e = g[i - 1], d = g[i + 1], praTras = e && (!d || dur(e) <= dur(d));
+      if (praTras) e.fim = g[i].fim; else d.ini = g[i].ini;
+      g.splice(i, 1); i = Math.max(0, i - 1);
+    }
+    for (const t of g) {
+      const n = Math.max(1, Math.ceil(dur(t) / max - 0.001)), passo = dur(t) / n;
+      for (let k = 0; k < n; k++) {
+        const ini = q(t.ini + k * passo), fim = q(k === n - 1 ? t.fim : t.ini + (k + 1) * passo), { de, ...x } = t;
+        const ws = palavras.filter((p) => (p.t + p.f) / 2 >= ini && (p.t + p.f) / 2 < fim).map((p) => p.bruto).join(" ").replace(/\s+/g, " ").trim();
+        out.push({ ...x, texto: ws || t.texto, ini, fim, dur: +(fim - ini).toFixed(4), cortado: ini > de.ini + 0.05 || fim < de.fim - 0.05 });
+      }
+    }
+  }
+  return out;
+}
+
+module.exports = { grudaNosPedacos, cobreLivres, encaixarNoSilencio, juntarPedacos, levarTrechos, separaReserva, marcarPelaIA, mapaComAvatar, trechosAvatar, segmentosAvatar, blocosRosa, limitarTrechos, probAvatar };

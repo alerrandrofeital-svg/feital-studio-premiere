@@ -91,7 +91,8 @@ const segsAv = async () => {
   if (!av.sil) { av.sil = []; try { for (const cl of av.clipes || []) if (cl.midia && fs.existsSync(cl.midia)) av.sil.push(...await nucleo.detectarSilencios(cl, cfg())); } catch (e) { log("  Não medi as pausas do áudio (" + String(e.message || e).slice(0, 80) + ")."); } }
   const pontas = (x) => { const b = av.blocos && av.blocos[x.bloco]; return b ? { ini: x.ini <= b.ini + 0.001, fim: x.fim >= b.fim - 0.001 } : {}; };   // começo e fim do criativo ficam onde estão
   const brutos = nucleo.segmentosAvatar(av.lista, { blocos: av.blocos });
-  return nucleo.encaixarNoSilencio(brutos.map((x, i) => ({ ...x, i })), av.sil).map(({ i, ...x }) => ({ ...x, ...(pontas(brutos[i]).ini ? { ini: brutos[i].ini } : {}), ...(pontas(brutos[i]).fim ? { fim: brutos[i].fim } : {}) })).map((x) => ({ ...x, ini: q(x.ini), fim: q(x.fim) })).filter((x) => x.fim > x.ini);
+  const { clipes } = await jsxJson("mp_clipes()");
+  return nucleo.grudaNosPedacos(nucleo.encaixarNoSilencio(brutos.map((x, i) => ({ ...x, i })), av.sil).map(({ i, ...x }) => ({ ...x, ...(pontas(brutos[i]).ini ? { ini: brutos[i].ini } : {}), ...(pontas(brutos[i]).fim ? { fim: brutos[i].fim } : {}) })), clipes, av.palavras).map((x) => ({ ...x, ini: q(x.ini), fim: q(x.fim) })).filter((x) => x.fim > x.ini);
 };
 // trechos reservados pro avatar, por sequência: b-roll, legenda e Revisor sabem que ali vai entrar avatar, mesmo com a V1 ainda vazia
 const avReservas = () => { try { return JSON.parse(localStorage.getItem("meupainel_avreserva") || "{}"); } catch (e) { return {}; } };

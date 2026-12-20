@@ -267,11 +267,14 @@ function desenhaRegua(box) {
 async function sugereBroll({ avatar } = {}) {
   const campos = ["r_cor_on", "r_cor_modo", "r_cor", "r_cor_tri", "r_freq"].map((k) => [k, k === "r_cor_on" ? "checked" : "value"]), antes = campos.map(([k, c]) => $(k)[c]);
   try {
-    const vazia = await v1Vazia(), iv = [];
+    const iv = [];
     if (avatar) {
       const cor = $("v_cor").value; iv.push(...(await clipesDaCor(parseInt(cor, 10), "a", 0)).clipes.map((c) => [c.inicio, c.fim]));
       $("r_cor_on").checked = true; $("r_cor_modo").value = "fora"; $("r_cor").value = cor; $("r_cor_tri").value = "a0";
     }
+    // tela preta: a V1 não tem imagem fora do avatar (vazia, ou só com os vídeos do avatar já encaixados)
+    const livres = nucleo.subtrair((await jsxJson("mp_clipes()")).clipes.map((c) => [c.inicio, c.fim]), iv), soma = (l) => l.reduce((s, [a, b]) => s + b - a, 0);
+    const v1 = ((await jsxJson("mp_mapaTimeline()")).video || []).filter((v) => v.tr === 0 && !v.extra).map((v) => [v.ini, v.fim]), vazia = soma(nucleo.subtrair(livres, v1)) > soma(livres) * 0.7;
     if (vazia) $("r_freq").value = "1";   // só narração: sem b-roll ali ficaria tela preta
     autoInfo = { dur: (await jsxJson("mp_info()")).duracao || 0, vazia, avatar: iv };
     await fazSugerirBroll({ tudo: vazia });
@@ -296,20 +299,23 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
     t.fim = prox ? (prox.ini - t.fim < 1.2 ? prox.ini : t.fim + 0.3) : Math.max(t.fim, Math.min(info.duracao || t.fim, t.fim + 1.5));
     t.dur = +(t.fim - t.ini).toFixed(3);
   });
+  const inteira = tudo || (parseInt($("r_freq").value, 10) || 1) === 1;   // "na sequência toda": nenhum pedaço livre pode ficar sem vídeo
+  let livres = null;
   // só onde o rótulo da fala for (ou não for) a cor escolhida
   if ($("r_cor_on").checked) {
     const corN = parseInt($("r_cor").value, 10), fora = $("r_cor_modo").value === "fora", tv = $("r_cor_tri").value;
     const rc = await clipesDaCor(-99, tv[0], parseInt(tv.slice(1), 10) || 0);
     const perm = rc.todos.filter((c) => (fora ? c.rot !== corN : c.rot === corN)).map((c) => [c.inicio, c.fim]);
     const antes = trechos.length;
-    trechos = nucleo.limitarTrechos(trechos, perm, 1.0);
+    livres = perm; trechos = inteira ? nucleo.cobreLivres(trechos, perm, palavras, { fps: info.fps }) : nucleo.limitarTrechos(trechos, perm, 1.0);
     const nomeCor = (typeof CORES_ROT !== "undefined" && CORES_ROT[corN]) || ("cor " + corN);
     log((fora ? "Fora do " : "Só no ") + nomeCor + " (" + rc.fonte + "): " + trechos.length + " de " + antes + " trechos ficaram" + (trechos.some((t) => t.cortado) ? " (alguns encurtados pra caber)" : "") + ".");
     if (!trechos.length) throw new Error("Nenhum trecho ficou dentro da cor escolhida. Confira a cor e a trilha (o 🔍 da aba Exportar mostra as cores usadas).");
   }
+  else if (inteira) { livres = (await jsxJson("mp_clipes()")).clipes.map((x) => [x.inicio, x.fim]); trechos = nucleo.cobreLivres(trechos, livres, palavras, { fps: info.fps }); }
   log(`${palavras.length} palavras → ${trechos.length} trechos. Buscando b-rolls…`);
   if (!srv) log("Carregando a IA de busca (só na primeira vez, uns segundos)…");
-  const freq = parseInt($("r_freq").value, 10) || 1, usados = new Set(); autoCtx = { id: info.id, freq, tudo: !!tudo };
+  const freq = parseInt($("r_freq").value, 10) || 1, usados = new Set(); autoCtx = { id: info.id, freq, tudo: !!tudo, livres: inteira ? livres : null };
   const ideias = nucleo.lerIdeias(c.ideias); if (ideias.length) log(`${ideias.length} ideia(s) no dicionário de b-roll`);
   let ant = ""; auto = []; await atualizaUsadosSeq();
   const nBloco = await atualizaBloco(); if (doBloco.size) log(`🔁 ${doBloco.size} b-roll(s) já usados em ${nBloco} outra(s) sequência(s) do projeto ficam de fora`);
@@ -337,10 +343,35 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
   desenhaAuto(); $("caixaAuto").open = true;
   log(`Pronto: ${auto.filter((x) => x.marcado).length} trechos marcados em "${info.nome}". Revise e clique em "Colocar os marcados".`, "ok");
 };
+// "na sequência toda": trecho que ficou sem vídeo (nada achado, ou tudo tinha texto escrito) procura mais fundo. Em último caso entra
+// o que mais combinava, com aviso: tela preta é pior
+async function preencheFaltas(usados, comTexto) {
+  const faltam = auto.filter((t) => !t.manual && !t.liga && (!t.marcado || !t.escolha) && (autoCtx.tudo || t.ini >= 1.5)); if (!faltam.length) return;
+  log("🔎 " + faltam.length + " trecho(s) ficaram sem vídeo: procurando outras opções…"); const ruins = [];
+  for (const t of faltam) {
+    const primeira = t.ops.find((o) => !o.material && !(comTexto.get(o.caminho) > 0.3)) || null, olhados = new Set(); let achei = null;
+    const tenta = async () => {
+      const i = auto.indexOf(t), lado = [auto[i - 1], auto[i + 1]].map((x) => x && x.escolha && x.escolha.caminho), peso = (o) => (usados.has(o.caminho) ? 2 : 0) + (jaNoBloco(o.caminho) ? 1 : 0);
+      const l = t.ops.filter((o) => !o.material && !comTexto.has(o.caminho) && !olhados.has(o.caminho) && !lado.includes(o.caminho) && fs.existsSync(o.caminho)).map((o, k) => [peso(o), k, o]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).slice(0, 20);
+      for (let k = 0; k < l.length && !achei; k += 4) {
+        const lote = l.slice(k, k + 4); let r = {}; try { r = await nucleo.textoNoVideo(lote.map((o) => o.caminho), cfg()); } catch (e) {}
+        for (const o of lote) { olhados.add(o.caminho); const x = r[o.caminho]; if (x && (x.tem || x.verde > 0.3)) comTexto.set(o.caminho, x.verde || 0); else if (!achei) achei = o; }
+      }
+    };
+    await tenta();
+    if (!achei) { t.ops = await opcoesPara(t, usados, 120); await tenta(); }
+    if (!achei) { const q = nucleo.consultaDe(t.texto); if (q && q !== t.q) { const ops = t.ops; t.ops = await opcoesPara({ ...t, q }, usados, 60); await tenta(); const ja = new Set(t.ops.map((o) => o.caminho)); t.ops = [...t.ops, ...ops.filter((o) => !ja.has(o.caminho))]; } }
+    if (!achei) { achei = primeira || t.ops.find((o) => !o.material && !(comTexto.get(o.caminho) > 0.3)) || null; if (achei) ruins.push(fmt(t.ini)); }
+    if (!achei) { log("  ⚠ " + fmt(t.ini) + ": não achei nenhum vídeo. Mude a busca deste trecho na lista.", "aviso"); continue; }
+    achei.semTextoOk = true; t.escolha = achei; t.padrao = achei.caminho; t.marcado = true; usados.add(achei.caminho);
+  }
+  if (ruins.length) log("  ⚠ Só achei vídeo com texto na imagem pra " + ruins.join(", ") + ". Coloquei mesmo assim pra não ficar preto: confira ou troque.", "aviso");
+}
 async function tiraTexto(usados) {
+  const comTexto = new Map();   // arquivo → quanto tem de fundo verde
   // 🔤 b-roll com texto escrito na imagem (letreiro, legenda, título) sai: troca pela próxima opção limpa (OCR do Windows)
   try {
-    const comTexto = new Set(); let trocados = 0;
+    let trocados = 0;
     for (let rodada = 0; rodada < 6; rodada++) {
       const alvo = auto.filter((t) => t.marcado && t.escolha && !t.escolha.semTextoOk);
       if (!alvo.length) break;
@@ -349,7 +380,7 @@ async function tiraTexto(usados) {
       for (const t of alvo) {
         const x = r[t.escolha.caminho];
         if (!x || (!x.tem && !(x.verde > 0.3))) { t.escolha.semTextoOk = true; continue; }
-        comTexto.add(t.escolha.caminho); usados.delete(t.escolha.caminho);
+        comTexto.set(t.escolha.caminho, x.verde || 0); usados.delete(t.escolha.caminho);
         const nova = t.ops.find((o) => !o.material && !usados.has(o.caminho) && !comTexto.has(o.caminho) && !jaNoBloco(o.caminho) && o.caminho !== t.escolha.caminho);
         if (nova) { t.escolha = nova; t.padrao = nova.caminho; usados.add(nova.caminho); trocados++; }
         else { t.marcado = false; t.escolha = null; }
@@ -359,6 +390,7 @@ async function tiraTexto(usados) {
     for (const t of auto) if (t.marcado && t.escolha && !t.escolha.semTextoOk) { t.marcado = false; t.escolha = null; }
     if (comTexto.size) log("🔤 " + comTexto.size + " b-roll(s) com texto na imagem ou fundo verde ficaram de fora" + (trocados ? " (" + trocados + " troca(s) por outro limpo)" : "") + ".");
   } catch (e) { log("Não consegui ler o texto dos b-rolls (" + e.message + "); segui sem essa checagem.", "aviso"); }
+  if (autoCtx && autoCtx.livres) await preencheFaltas(usados, comTexto);
 }
 // 🔄 você pôs ou tirou material depois da análise: casa tudo de novo, quantas vezes quiser. Não refaz a transcrição nem as buscas,
 // e o que você trocou, marcou, desmarcou ou emendou à mão fica como está
@@ -368,7 +400,7 @@ async function encaixaDeNovo() {
     if (noPlano()) throw new Error("Esta escolha é de outra sequência. Abra a sequência da montagem e tente de novo.");
     log("A lista era de outra sequência: analisando \"" + info.nome + "\" do começo."); return sugerirNaAba();
   }
-  if (!autoCtx) { const tudo = await v1Vazia(); autoCtx = { id: info.id, freq: tudo ? 1 : parseInt($("r_freq").value, 10) || 1, tudo }; }
+  if (!autoCtx) { const tudo = await v1Vazia(); autoCtx = { livres: null, id: info.id, freq: tudo ? 1 : parseInt($("r_freq").value, 10) || 1, tudo }; }
   const { freq, tudo } = autoCtx;
   await atualizaUsadosSeq(); await atualizaBloco();
   const preso = auto.map((t, i) => !!(t.manual || t.liga || (auto[i + 1] && auto[i + 1].liga))), antes = auto.map((t) => (t.marcado && t.escolha ? t.escolha.caminho : ""));
@@ -394,6 +426,10 @@ $("bAutoNada").addEventListener("click", () => { auto.forEach((t) => { t.marcado
 const fazColocarBroll = async () => {
   const infoQ = await jsxJson("mp_info()"), cQ = cfg();
   // arquivo que mudou de lugar depois da análise: o Premiere abriria um aviso e travaria o painel
+  for (const t of auto) if (t.marcado && t.escolha && !t.liga && !fs.existsSync(t.escolha.caminho)) {
+    const postos = new Set(auto.filter((x) => x.marcado && x.escolha).map((x) => x.escolha.caminho)), o = t.ops.find((x) => !x.material && !postos.has(x.caminho) && (x.duracao || 0) >= t.dur && fs.existsSync(x.caminho));
+    if (o) { log("  " + fmt(t.ini) + ": não achei mais o arquivo " + path.basename(t.escolha.caminho) + "; usei " + path.basename(o.caminho) + ".", "aviso"); t.escolha = o; }
+  }
   const todos = blocosBroll(), blocos = todos.filter((b) => fs.existsSync(b.tr.escolha.caminho));
   for (const b of todos) if (!blocos.includes(b)) log("  ⚠ " + fmt(b.ini) + ": não achei mais o arquivo " + path.basename(b.tr.escolha.caminho) + ", ficou sem b-roll.", "aviso");
   const lista = blocos.map(({ tr: t, dur }) => ({ arquivo: t.escolha.caminho, t: t.ini, dur, ini: iniDo(t.escolha, dur), escala: nucleo.escalaCobre(nucleo.dimensoesVideo(t.escolha.caminho, cQ), infoQ.largura, infoQ.altura) }));
@@ -413,6 +449,11 @@ const fazColocarBroll = async () => {
   log(`Pronto: ${r.colocados} b-roll(s) na V${r.trilha}${r.trocados ? `, no lugar de ${r.trocados} que o painel tinha posto antes` : ""}${r.iguais ? `, ${r.iguais} já estava(m) no lugar` : ""}${r.pulados ? `, ${r.pulados} pulado(s) porque já tinha clipe ali` : ""} (bin "B-roll automático")`, "ok");
   if (r.audioTirado) log(`Tirei o áudio que veio junto com os b-rolls (${r.audioTirado}) e recoloquei ${r.restaurados} áudio(s) que ele tinha apagado.`, "aviso");
   for (const e of r.erros || []) log("  " + e, "aviso");
+  // confere na timeline de verdade: sobrou pedaço sem vídeo nenhum fora do avatar?
+  if (autoCtx && autoCtx.livres && autoCtx.id === infoQ.id) try {
+    const v = ((await jsxJson("mp_mapaTimeline()")).video || []).filter((x) => !x.extra).map((x) => [x.ini, x.fim]), buracos = nucleo.subtrair(autoCtx.livres, v);
+    if (buracos.length) log("  ⚠ Ficou sem vídeo em: " + buracos.map(([a, b]) => fmt(a) + " a " + fmt(b)).join(", ") + ".", "aviso"); else log("✅ Conferi: todo o espaço fora do avatar tem vídeo.", "ok");
+  } catch (e) {}
   {
     const feitos = blocos.map((b) => b.tr), itens = [];
     let trocas = 0;

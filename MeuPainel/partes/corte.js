@@ -82,7 +82,7 @@ const fazCortar = async () => {
     }
   } catch (e) { log("Não consegui transcrever o áudio cortado (a próxima ação transcreve a sequência): " + e.message, "aviso"); }
   guardaReserva(r.nome, null);
-  const avNovos = nucleo.levarTrechos(avAntes, p.manter).map((x) => ({ ini: q(x.ini), fim: q(x.fim) }));
+  const avNovos = (avAntes.length ? nucleo.grudaNosPedacos(nucleo.levarTrechos(avAntes, p.manter), (await jsxJson("mp_clipes()")).clipes, [], { raio: 0.12, junta: 0.12 }) : []).map((x) => ({ ini: q(x.ini), fim: q(x.fim) }));
   if (avNovos.length) try {
     await pintaSegs(await jsxJson("mp_info()"), avNovos, corAv);
     log("🎭 " + avNovos.length + " trecho(s) de avatar vieram junto, na mesma cor. Se você já tinha exportado os .mp3 antes do corte, exporte de novo: os áudios agora têm outro tempo.", "ok");
