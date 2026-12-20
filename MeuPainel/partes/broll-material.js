@@ -32,7 +32,7 @@ function desenhaMaterial() {
       }
       box.appendChild(li); li.scrollTop = topo;
     }
-    box.appendChild(cria("small", "desc", matStatus || (matFontes.length ? "Estes arquivos têm preferência: cada um vai pra frase que combina." : "Opcional. Sem material, a busca usa só a sua biblioteca.")));
+    box.appendChild(cria("small", "desc", matStatus || (matFontes.length ? "Estes arquivos têm preferência: cada um vai pra frase que combina. Pode arrastar mais pra cá." : "Opcional: arraste vídeos, fotos ou uma pasta pra cá, ou use os botões. Sem material, a busca usa só a sua biblioteca.")));
     if (matFora.length) box.appendChild(cria("small", "desc", "Sem frase que combine: " + matFora.join(", ") + ". Dá pra pôr à mão no \"➕ mais\" de qualquer trecho."));
     for (const [k, txt, dica] of [["outros", "♻️ usar o mesmo material em todos os criativos do bloco", "Ligado: o arquivo pode aparecer em vários criativos, uma vez em cada. Desligado: o que já está em outro criativo do projeto fica de fora."],
       ["repete", "♻️ repetir no mesmo vídeo quando combinar muito", "O arquivo volta no mesmo criativo só com nota bem alta e pelo menos " + nucleo.LONGE + " s longe da outra vez."]]) {
@@ -42,6 +42,19 @@ function desenhaMaterial() {
     }
     if (auto.length && (matFontes.length || auto.some((t) => t.escolha && t.escolha.material))) box.appendChild(bot("matRefaz", "🔄 Encaixar de novo com o material de agora", "Pôs ou tirou arquivos? A IA casa tudo de novo. O que você trocou à mão fica como está. Pode repetir quantas vezes quiser.", () => tarefa("Encaixar o material de novo", encaixaDeNovo)));
   }
+}
+// arrastar do Explorer pra área: vídeos, fotos ou pastas inteiras
+const MAT_EXT = /\.(mp4|mov|m4v|mkv|webm|avi|mxf|jpe?g|png|webp|gif|bmp|tiff?|heic)$/i;
+function caminhosSoltos(dt) {
+  const out = [];
+  for (const f of dt.files || []) if (f.path) out.push(f.path);
+  if (!out.length) for (const u of (dt.getData("text/uri-list") || "").split(/\r?\n/)) if (/^file:/i.test(u)) { try { out.push(decodeURIComponent(u.replace(/^file:\/+/i, "")).replace(/\//g, "\\")); } catch (e) {} }
+  return out.filter((p) => fs.existsSync(p) && (ehPasta(p) || MAT_EXT.test(p)));
+}
+for (const box of document.querySelectorAll(".matBox")) {
+  box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("arrasta"); });
+  box.addEventListener("dragleave", () => box.classList.remove("arrasta"));
+  box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("arrasta"); const l = caminhosSoltos(e.dataTransfer); if (l.length) { if (livreMat()) somaMat(l); } else log("Solte vídeos, fotos ou uma pasta aqui.", "aviso"); });
 }
 function somaMat(novos) {
   if (!novos.length) return;

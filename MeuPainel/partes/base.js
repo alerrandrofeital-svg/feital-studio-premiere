@@ -20,6 +20,12 @@ const jsxJson = async (codigo) => {
   return j;
 };
 const str = (s) => JSON.stringify(String(s));
+// tempo que leva a agulha até ali: o mesmo botãozinho em todas as listas
+function botaoTempo(t, txt) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "tempo"; b.textContent = "▸ " + (txt || fmt(t)); b.title = "Levar a agulha até aqui";
+  b.addEventListener("click", async (e) => { e.preventDefault(); e.stopPropagation(); try { await jsxJson("mp_irPara(" + t + ")"); } catch (er) { log("Não consegui ir até lá: " + er.message, "aviso"); } });
+  return b;
+}
 
 // ---------- escolher pasta ----------
 // Abre a janela do Explorador (escolher.ps1): entra em atalhos, tem Acesso rápido e barra de endereço. Devolve "" se cancelar.

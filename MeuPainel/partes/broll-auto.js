@@ -159,7 +159,7 @@ function desenhaAuto() {
     cb.addEventListener("change", () => { if (emGrupo) { marcaGrupo(tr, cb.checked); redesenhaTudo(); } else { tr.marcado = cb.checked; tr.manual = true; d.classList.toggle("off", !cb.checked); } });
     const corpo = document.createElement("div"); corpo.className = "corpo";
     const fala = document.createElement("div"); fala.className = "fala"; fala.title = "Clique pra levar a agulha até aqui";
-    const b = document.createElement("b"); b.textContent = `${tr.ini.toFixed(1)}s · ${tr.dur.toFixed(1)}s`; fala.appendChild(b); fala.appendChild(document.createTextNode(tr.texto));
+    const b = document.createElement("b"); b.textContent = `${tr.dur.toFixed(1)} s `; fala.appendChild(botaoTempo(tr.ini)); fala.appendChild(b); fala.appendChild(document.createTextNode(tr.texto));
     fala.addEventListener("click", () => jsx(`mp_irPara(${tr.ini})`));
     const q = document.createElement("input"); q.className = "q" + (tr.ideia ? " ideia" : ""); q.value = tr.q; q.title = "Busca usada. Edite e aperte Enter pra buscar de novo.";
     q.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; tarefa("Buscar de novo", async () => {

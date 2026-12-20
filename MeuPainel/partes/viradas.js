@@ -20,7 +20,7 @@ async function viradasSeq({ mapa, folga = 0.5, leve } = {}) {
       try {
         const pronta = await nucleo.viradasDoVideo(arq, { guarda: VIR_GUARDA, soGuardadas: true });
         if (!pronta && leve && u.ate > 600) continue;   // a conferida em tempo real não pode pesar
-        if (!pronta && !leve) log("🔁 Vendo se o avatar volta no tempo: " + path.basename(arq) + " (uns segundos, só na primeira vez)…", "fraco");
+        if (!pronta && !leve) log("🔁 Procurando loops no avatar: " + path.basename(arq) + " (uns segundos, só na primeira vez)…", "fraco");
         medidas[arq] = pronta || await nucleo.viradasDoVideo(arq, { ffmpeg: cfg().ffmpeg, guarda: VIR_GUARDA });
       } catch (e) { if (!leve) log("  Não consegui medir " + path.basename(arq) + ": " + String(e.message || e).slice(0, 120), "aviso"); }
     }
@@ -28,19 +28,23 @@ async function viradasSeq({ mapa, folga = 0.5, leve } = {}) {
     const o = virOpcoes(), evita = midias.map((x) => o[norm(x)]).find(Boolean) || "auto", anda = midias.some((x) => nucleo.avatarAnda(medidas[x].v));
     if (evita === "nada") return { ...nada, midias, evita, anda };
     const r = nucleo.viradasNaTimeline(v1, medidas, { folga, evita });
-    for (const x of midias) if (!virContadas.has(x) && !leve) { virContadas.add(x); log("🔁 " + path.basename(x) + " vai e volta: " + medidas[x].v.length + " virada(s) no vídeo, " + r.viradas.filter((y) => y.midia === x).length + " nesta sequência" + (nucleo.avatarAnda(medidas[x].v) ? ". Ele anda, então também evito as voltas inteiras" : "") + ".", "ok"); }
+    for (const x of midias) if (!virContadas.has(x) && !leve) { virContadas.add(x); log("🔁 " + path.basename(x) + " tem loop: " + medidas[x].v.length + " no vídeo, " + r.viradas.filter((y) => y.midia === x).length + " nesta sequência" + (nucleo.avatarAnda(medidas[x].v) ? ". Ele anda, então também cubro a parte de trás pra frente inteira" : "") + ".", "ok"); }
     return { ...r, midias, evita, anda };
   } catch (e) { return nada; }
 }
 // usados pela lista de frases do avatar (partes/avatar.js)
 const foraAv = () => (av && av.vir ? av.vir.fora : []);
 const semPedaco = (x) => x.limpo != null && x.limpo < Math.min(1.2, x.fim - x.ini - 0.02);
-function avisoViradas(box) {
+// os loops ficam num quadro próprio, fora da escolha das frases: já estão resolvidos, é só pra conferir
+function listaLoops(box) {
   if (!av || !av.vir || !av.vir.midias.length) return;
-  const s = document.createElement("small"); s.className = "desc"; s.textContent = "🔁 Este avatar vai e volta (" + (av.vir.viradas.length || "nenhuma") + " virada(s) na sequência). Deixo o avatar longe delas e o b-roll cobre.";
+  const n = av.vir.viradas.length, d = document.createElement("details"); d.className = "loops";
+  const t = document.createElement("summary"); t.textContent = "🔁 Loops do avatar: " + (n ? n + ", o b-roll cobre" : "nenhum nesta sequência"); d.appendChild(t);
+  const s = document.createElement("small"); s.className = "desc"; s.textContent = "Nestes pontos o movimento começa a se repetir de trás pra frente. Você não precisa marcar nada aqui."; d.appendChild(s);
+  const g = document.createElement("div"); g.className = "tempos"; for (const v of av.vir.viradas) g.appendChild(botaoTempo(v.t)); d.appendChild(g);
   const l = document.createElement("select"); l.title = "O que o avatar não deve mostrar";
-  for (const [v, t] of [["auto", "automático" + (av.vir.anda ? " (ele anda: evita as voltas)" : " (evita as viradas)")], ["viradas", "evitar só as viradas"], ["voltas", "evitar as voltas inteiras"], ["idas", "inverter: evitar as idas"], ["nada", "não evitar nada"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; l.appendChild(o); }
+  for (const [v, x] of [["auto", "automático" + (av.vir.anda ? " (ele anda: cobre a parte de trás pra frente inteira)" : " (cobre só o ponto do loop)")], ["viradas", "cobrir só o ponto do loop"], ["voltas", "cobrir a parte de trás pra frente inteira"], ["idas", "inverter: cobrir a outra metade"], ["nada", "não cobrir loops"]]) { const o = document.createElement("option"); o.value = v; o.textContent = x; l.appendChild(o); }
   l.value = av.vir.evita;
   l.addEventListener("change", async () => { guardaVirOpcao(av.vir.midias, l.value); const r = await viradasSeq({ folga: 0.75 }); if (!av) return; av.vir = r; marcaAv(!av.porIA && av.E != null); desenhaAv(); });
-  box.appendChild(s); box.appendChild(l);
+  d.appendChild(l); box.appendChild(d);
 }

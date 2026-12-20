@@ -12,7 +12,9 @@ $("bPintarSel").addEventListener("click", () => tarefa("Pintar a seleção", asy
 
 // ---------- 🎭 trechos do avatar (HeyGen) ----------
 (function () { try { const v = localStorage.getItem("meupainel_avcob"); if (v) $("v_cob").value = v; } catch (e) {} })();
-$("v_cob").addEventListener("change", () => { try { localStorage.setItem("meupainel_avcob", $("v_cob").value); } catch (e) {} if (av) { marcaAv(); desenhaAv(); } });
+$("v_cob").addEventListener("change", () => { try { localStorage.setItem("meupainel_avcob", $("v_cob").value); } catch (e) {} if (av && av.tipo !== "dream") { marcaAv(!av.porIA && av.E != null); desenhaAv(); } });
+(function () { try { const v = localStorage.getItem("meupainel_avmeta"); if (v) $("v_meta").value = v; } catch (e) {} })();
+$("v_meta").addEventListener("change", () => { try { localStorage.setItem("meupainel_avmeta", $("v_meta").value); } catch (e) {} if (av && av.tipo === "dream") { marcaAv(!av.porIA && av.E != null); desenhaAv(); } });
 let av = null; // { palavras, secoes, blocos, lista, info, arq, E (vetores das frases p/ a IA) }
 // 🤖 sugestão aprendida com os seus criativos (avatar-modelo.json): "% avatar" ao lado de cada frase
 let avModelo = null;
@@ -23,12 +25,15 @@ function aplicaIA() {
 }
 // monta a lista e marca: pela IA quando ela está no ar; senão pelas regras
 function marcaAv(pelasRegras) {
-  const cobertura = parseFloat($("v_cob").value);
+  const dream = av.tipo === "dream", meta = parseFloat($("v_meta").value), cobertura = dream ? meta : parseFloat($("v_cob").value);
+  const mao = new Map((av.lista || []).filter((x) => x.mao != null).map((x) => [x.ini, x.mao]));   // o que você marcou à mão continua valendo
   av.lista = nucleo.trechosAvatar(av.palavras, { secoes: av.secoes, blocos: av.blocos, cobertura });
   av.pedacos = av.lista.map((x) => x.texto);   // o que a IA lê; a lista na tela mostra as frases inteiras
   aplicaIA(); av.lista = nucleo.juntarPedacos(av.lista); const fora = foraAv();
   if (fora.length) { nucleo.marcaLimpos(av.lista, fora); for (const x of av.lista) if (semPedaco(x)) x.marcado = false; }
   av.porIA = !pelasRegras && nucleo.marcarPelaIA(av.lista, cobertura);
+  for (const x of av.lista) if (mao.has(x.ini)) x.marcado = x.mao = mao.get(x.ini);
+  if (dream) nucleo.completarMeta(av.lista, { meta, blocos: av.blocos, medir: () => trechosAv() });
   nucleo.desmarcaSobras(av.lista, trechosAv());
 }
 const trechosAv = () => nucleo.semLascas(nucleo.limpaTrechos(nucleo.segmentosAvatar(av.lista, { blocos: av.blocos }), foraAv()), foraAv());
@@ -37,13 +42,41 @@ async function iaAvatar() {
   const r = await pedir({ cmd: "frases", textos: av.pedacos });
   av.E = r.vet; marcaAv();
 }
+// que avatar é este? Dream Face = vídeo inteiro já na V1 (tem loop); HeyGen = gerado depois, só nos trechos escolhidos
+async function poeTipoAv(tipo) {
+  av.tipo = tipo;
+  av.vir = tipo === "heygen" ? null : await viradasSeq({ folga: 0.75 });
+}
+function seletorTipo(box) {
+  const l = document.createElement("select"); l.title = "Que avatar é este?"; l.style.marginBottom = "4px";
+  for (const [v, t] of [["dream", "Dream Face: o avatar inteiro já está na V1"], ["heygen", "HeyGen: vou gerar só os trechos escolhidos"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; l.appendChild(o); }
+  l.value = av.tipo;
+  l.addEventListener("change", () => tarefa("Trocar o tipo de avatar", async () => {
+    const eraRegra = !av.porIA && av.E != null;
+    await poeTipoAv(l.value); marcaAv(eraRegra);
+    if (av.aoTrocar) av.aoTrocar(av.tipo);
+    desenhaAv();
+  }));
+  box.appendChild(l);
+  // quanto de avatar: no Dream Face é a meta (já sem loop); no HeyGen, o máximo
+  const orig = $(av.tipo === "dream" ? "v_meta" : "v_cob"), q = document.createElement("select"); q.title = orig.title; q.style.marginBottom = "4px"; q.innerHTML = orig.innerHTML; q.value = orig.value;
+  q.addEventListener("change", () => { orig.value = q.value; orig.dispatchEvent(new Event("change")); });
+  box.appendChild(q);
+}
 function desenhaAv() {
   const box = $("v_res"); box.innerHTML = "";
   if (!av) { $("v_acoes").style.display = "none"; return; }
+  seletorTipo(box);
   const segs = trechosAv(), durAv = segs.reduce((a, x) => a + x.fim - x.ini, 0);
   const r = document.createElement("div"); r.className = "resumo";
-  r.textContent = segs.length + " trecho(s) de avatar · " + durAv.toFixed(1) + " s" + (av.blocos.length > 1 ? " · " + av.blocos.length + " criativos" : "");
-  box.appendChild(r); avisoViradas(box);
+  r.textContent = "Rosa = avatar aparece: " + segs.length + " trecho(s), " + durAv.toFixed(1) + " s" + (av.blocos.length > 1 ? " em " + av.blocos.length + " criativos" : "") + ". O resto vira b-roll.";
+  if (av.tipo === "dream") {
+    const ps = nucleo.parteAvatar(av.lista, segs, av.blocos), tot = ps.reduce((a, p) => a + p.total, 0), pct = Math.round(100 * durAv / tot), meta = Math.round(100 * parseFloat($("v_meta").value));
+    r.textContent = "Avatar " + pct + "% · b-roll " + (100 - pct) + "%  (" + segs.length + " trechos em rosa, " + durAv.toFixed(1) + " s, sem loop)";
+    const baixo = ps.filter((p) => p.parte < meta / 100 - 0.05);
+    if (baixo.length) { const s = document.createElement("small"); s.style.display = "block"; s.textContent = (ps.length > 1 ? "Criativo " + baixo.map((p) => p.bloco + 1 + " (" + Math.round(100 * p.parte) + "%)").join(", ") + " ficou" : "Ficou") + " abaixo dos " + meta + "%: " + (av.lista.some((x) => x.mao === false) ? "conta o que você desmarcou e os loops." : "o resto tem loop ou sobra menos de 2 s limpos."); r.appendChild(s); }
+  }
+  box.appendChild(r);
   if (av.lista.some((x) => x.ia != null)) {
     const ri = document.createElement("small"); ri.className = "desc";
     ri.textContent = av.porIA ? "🤖 Marcado pela IA treinada nos seus criativos (ela acerta mais que as regras, mas erra também: passe o olho). O % é a chance de cada frase ser avatar." : "📏 Marcado pelas regras (fala de si, fala com você, chamada). O % é a opinião da IA.";
@@ -58,17 +91,20 @@ function desenhaAv() {
     const d = document.createElement("label"); d.className = "check take";
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcado;
     cb.addEventListener("change", () => { x.marcado = cb.checked; x.mao = cb.checked; x.curta = false; desenhaAv(); });
-    const sp = document.createElement("span"); sp.textContent = x.ini.toFixed(1) + "s  " + x.texto + (x.motivo ? "  · " + x.motivo : "");
+    const sp = document.createElement("span"); sp.appendChild(botaoTempo(x.ini)); sp.appendChild(document.createTextNode(x.texto + (x.motivo ? "  · " + x.motivo : "")));
     if (x.marcado) sp.style.color = "#ff9ad5";
-    if (x.virada && foraAv().length) { const v = document.createElement("small"); v.className = "fraco"; v.style.display = "block"; v.textContent = semPedaco(x) ? "o avatar volta no tempo aqui: melhor b-roll" : "o avatar volta no tempo em um pedaço: só a parte limpa fica com ele"; sp.appendChild(v); }
-    if (x.curta && !x.marcado) { const c = document.createElement("small"); c.className = "fraco"; c.style.display = "block"; c.textContent = "curto demais sozinho (menos de 2 s): ficou pro b-roll. Marque se quiser mesmo assim"; sp.appendChild(c); }
+    // o loop só é assunto da frase quando muda a escolha: combinava com o avatar, mas cai num loop
+    if (x.virada && foraAv().length && (x.marcado || (x.ia >= 0.5 && semPedaco(x)))) { const v = document.createElement("small"); v.className = "fraco"; v.style.display = "block"; v.textContent = semPedaco(x) ? "🔁 combina com o avatar, mas cai num loop: ficou pro b-roll" : "🔁 tem loop num pedaço: o b-roll cobre só ele"; sp.appendChild(v); }
+    if (x.meta && x.marcado && x.mao == null) { const m = document.createElement("small"); m.className = "fraco"; m.style.display = "block"; m.textContent = "＋ entrou pra chegar na porcentagem"; sp.appendChild(m); }
+    if (x.curta && !x.marcado) { const c = document.createElement("small"); c.className = "fraco"; c.style.display = "block"; c.textContent = "menos de 2 s sozinho: ficou pro b-roll"; sp.appendChild(c); }
     if (x.ia != null) { const b = document.createElement("b"); b.textContent = "  🤖 " + Math.round(100 * x.ia) + "%"; b.style.fontWeight = "600"; b.style.color = x.ia >= 0.5 ? "#ff9ad5" : "#9a92b0"; b.title = "Chance de ser avatar, pelo que a IA aprendeu dos seus criativos"; sp.appendChild(b); }
     sp.addEventListener("click", (e) => { e.preventDefault(); jsx("mp_irPara(" + x.ini + ")"); });
     d.appendChild(cb); d.appendChild(sp); box.appendChild(d);
   });
+  listaLoops(box);
   $("v_acoes").style.display = segs.length ? "block" : "none";
 }
-const fazEscolherAvatar = async () => {
+const fazEscolherAvatar = async (tipo) => {
   const c = cfg();
   const { info, arq, palavras } = await falaDaSequencia(c);
   const { clipes } = await jsxJson("mp_clipes()");
@@ -83,14 +119,15 @@ const fazEscolherAvatar = async () => {
     pal = palavras.filter((p) => !mk.some((m) => p.t >= m.t - 0.01 && p.f <= m.f + 0.01));
   }
   if (secoes.length) log("Partes: " + secoes.map((x) => x.secao + " em " + fmt(x.t)).join(", "));
-  av = { info, palavras: pal, secoes, blocos, clipes, vir: await viradasSeq({ folga: 0.75 }) };
+  av = { info, palavras: pal, secoes, blocos, clipes };
+  await poeTipoAv(tipo || ((await v1Vazia()) ? "heygen" : "dream"));
   marcaAv();
   desenhaAv(); $("caixaAvatar").open = true;
   try { await iaAvatar(); desenhaAv(); }
   catch (e) { log("🤖 IA do avatar indisponível agora (" + String(e.message || e).slice(0, 120) + "): marquei pelas regras.", "fraco"); }
-  log(trechosAv().length + " trecho(s) de avatar escolhidos " + (av.porIA ? "pela IA" : "pelas regras") + ". Revise na lista: clique no texto pra ir até lá.", "ok");
+  log(trechosAv().length + " trecho(s) de avatar escolhidos " + (av.porIA ? "pela IA" : "pelas regras") + ". Revise na lista: clique no tempo pra ir até lá.", "ok");
 };
-$("bAvAnalisar").addEventListener("click", () => tarefa("Escolher trechos do avatar", fazEscolherAvatar));
+$("bAvAnalisar").addEventListener("click", () => tarefa("Escolher trechos do avatar", () => fazEscolherAvatar()));
 const segsAv = async () => {
   if (!av) throw new Error("Clique em Escolher os trechos primeiro.");
   const fps = (await jsxJson("mp_info()")).fps || 30, q = (x) => Math.round(x * fps) / fps;

@@ -27,7 +27,7 @@ function abre(mundo, guarda = {}, opc = {}) {
     log() {}, str: JSON.stringify, cfg: () => ({}), fmt: String, norm: String, tarefa: async (n, f) => { ctx.ultima = f(); await ctx.ultima; },
     jsxJson: async (c) => JSX[c.slice(0, c.indexOf("("))](...JSON.parse("[" + c.slice(c.indexOf("(") + 1, -1) + "]")),
     fazAnalisarCorte: async () => {}, fazCortar: async () => { feito.push("corte"); const s = nova(ativa(), "V (cortada" + (mundo.seqs.some((x) => x.nome === "V (cortada)") ? " 2)" : ")")); s.tem.push("corte"); mundo.ativa = s.id; },
-    fazNivelarVoz: async () => {}, fazEscolherAvatar: async () => { feito.push("escolhe avatar"); }, fazAvatarTudo: async () => { await faz("avatar")(); ctx.res[ativa().nome] = [{ ini: 0, fim: 1 }]; }, fazPintarAvatar: faz("pinta"),
+    fazNivelarVoz: async () => {}, fazEscolherAvatar: async (t) => { feito.push("escolhe avatar"); ctx.av = { tipo: t || (opc.semVideo ? "heygen" : "dream") }; }, av: null, botaoTempo: () => new El(""), fazAvatarTudo: async () => { await faz("avatar")(); ctx.res[ativa().nome] = [{ ini: 0, fim: 1 }]; }, fazPintarAvatar: faz("pinta"),
     fazSfxFala: faz("sfx"), fazTrilha: faz("trilha"), fazColocarBroll: faz("broll"), fazLegenda: faz("legenda"), fazCamera: faz("camera"),
     res: {}, avReserva: (n) => ctx.res[n] || [], guardaReserva: (n, l) => { ctx.res[n] = l; }, revFeitos: () => ({}), janelaSelo: (s) => [s.t, s.t + 1], falaDaSequencia: async () => ({ palavras: [] }),
     desenhaAuto() {}, desenhaEstilos() {}, carregaPerso() {}, conferirTexto: async () => {}, quadroScrub: () => new El(""), abrirGaleria() {}, marcaGrupo() {}, redesenhaTudo() {}, avisoGrupo: () => null, botaoLiga: () => new El(""), blocosBroll: () => [] };
@@ -39,29 +39,30 @@ function abre(mundo, guarda = {}, opc = {}) {
   $("r_whoosh").type = "checkbox"; $("r_whoosh").checked = true;
   vm.runInContext(CODIGO + "\nretomaMontagem();", ctx, { filename: "montar.js" });
   if (opc.selos) { $("mx_estilo").value = "cinema"; } if (opc.selos) vm.runInContext("previsaoPlano = async () => ({ dur: 9, cenas: [], ds: [], trans: [], selos: [{ t: 5, texto: 'x' }], g: [], marc: [], estAv: '', estBr: '' })", ctx);
-  const botoes = () => [...$("mx_principal").children, ...$("mx_planoBox").children].flatMap((x) => [x, ...x.children]).filter((x) => x.ouve.click), clica = async (t) => { const b = botoes().find((x) => x.textContent.includes(t)); assert.ok(b, "sem o botão " + t + ": " + botoes().map((x) => x.textContent).join(" | ")); b.ouve.click(); await ctx.ultima; };
+  const botoes = () => [...$("mx_principal").children, ...$("mx_planoBox").children].flatMap((x) => [x, ...x.children]).filter((x, i, l) => l.indexOf(x) === i).filter((x) => x.ouve.click), clica = async (t) => { const b = botoes().find((x) => x.textContent.includes(t)); assert.ok(b, "sem o botão " + t + ": " + botoes().map((x) => x.textContent).join(" | ")); b.ouve.click(); await ctx.ultima; };
   return { ctx, feito, clica, refaz: async (k) => { vm.runInContext("refazClique(" + JSON.stringify(k) + ")", ctx); await ctx.ultima; }, $, roda: (c) => vm.runInContext(c, ctx), st: () => vm.runInContext("montarPend", ctx), tem: () => ativa().tem, ativa, textos: () => botoes().map((x) => x.textContent) };
 }
 const mundo = () => ({ seqs: [{ id: "s0", nome: "V", tem: [] }], ativa: "s0" });
 
 test("etapas: para em cada uma, só segue no botão, e a ordem é corte → avatar → b-roll → legenda → acabamento", async () => {
   const p = abre(mundo()); await p.roda("fazMontar()"); assert.deepEqual(p.feito, ["corte"]); assert.equal(p.st().fase, "pausa");
-  await p.clica("Aprovar e seguir: Avatar"); assert.equal(p.st().fase, "escolha");
+  await p.clica("Aprovar e seguir: Avatar"); assert.equal(p.st().fase, "escolha"); assert.ok(!p.feito.includes("escolhe avatar"), "pergunta antes de analisar");
+  await p.clica("HeyGen"); assert.equal(p.st().fase, "escolha");
   await p.clica("Pintar, exportar"); assert.equal(p.st().atual, "broll"); assert.equal(p.st().fase, "escolha"); assert.ok(!p.feito.includes("broll"));
   await p.clica("Colocar os b-rolls"); assert.equal(p.st().fase, "pausa");
   await p.clica("Aprovar e seguir: Legenda"); await p.clica("Aprovar e seguir: Acabamento");
   assert.equal(p.st().fase, "fim"); assert.deepEqual(p.feito, ["corte", "escolhe avatar", "avatar", "trilha", "broll", "legenda", "camera"]);
 });
 test("etapas: refazer recomeça de antes da etapa, sem duplicar nada, e não apaga a versão antiga", async () => {
-  const m = mundo(), p = abre(m); await p.roda("fazMontar()"); await p.clica("Aprovar"); await p.clica("Pintar, exportar"); await p.clica("Colocar os b-rolls"); await p.clica("Aprovar");
+  const m = mundo(), p = abre(m); await p.roda("fazMontar()"); await p.clica("Aprovar"); await p.clica("HeyGen"); await p.clica("Pintar, exportar"); await p.clica("Colocar os b-rolls"); await p.clica("Aprovar");
   const nome = p.ativa().nome; await p.clica("Refazer Legenda");
   assert.deepEqual(p.tem(), ["corte", "avatar", "trilha", "broll", "legenda"]); assert.equal(p.ativa().nome, nome); assert.ok(m.seqs.some((s) => /descartada da legenda/.test(s.nome) && s.tem.includes("legenda")));
   await p.refaz("broll"); assert.equal(p.st().fase, "escolha"); assert.equal(p.roda("buscas"), 1, "não devia buscar de novo"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]);
-  await p.refaz("avatar"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(p.ctx.res[nome], []); await p.clica("Pintar, exportar"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]); assert.equal(p.roda("buscas"), 2);
+  await p.refaz("avatar"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(p.ctx.res[nome], []); await p.clica("HeyGen"); await p.clica("Pintar, exportar"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]); assert.equal(p.roda("buscas"), 2);
   await p.refaz("corte"); assert.equal(p.ativa().nome, "V (cortada 2)"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(m.seqs[0].tem, [], "a original não muda");
 });
 test("etapas: fechar o painel e abrir de novo continua de onde parou, na sequência certa", async () => {
-  const m = mundo(), g = {}, a = abre(m, g); await a.roda("fazMontar()"); await a.clica("Aprovar"); await a.clica("Pintar, exportar");
+  const m = mundo(), g = {}, a = abre(m, g); await a.roda("fazMontar()"); await a.clica("Aprovar"); await a.clica("HeyGen"); await a.clica("Pintar, exportar");
   m.ativa = "s0"; const b = abre(m, g); await b.clica("Continuar de onde parei"); assert.equal(b.st().fase, "escolha"); assert.equal(b.roda("buscas"), 0); assert.equal(b.$("r_whoosh").checked, false, "o ajuste do estilo se perdeu"); assert.equal(b.ativa().nome, "V (cortada)");
   // fechou no meio do render da legenda: recomeça do ponto guardado, sem legenda dobrada
   await b.clica("Colocar os b-rolls"); const s = JSON.parse(g.meupainel_montagem); await b.clica("Aprovar"); const meio = JSON.parse(g.meupainel_montagem); Object.assign(meio, { fase: "rodando", estado: s.estado }); g.meupainel_montagem = JSON.stringify(meio);
@@ -85,4 +86,10 @@ test("etapas: música é uma etapa: dá pra desligar, e pausar no fim da etapa q
   const p = abre(mundo(), {}, { desliga: ["mx_som"] }); await p.roda("fazMontar()"); await p.clica("Seguir sem parar"); assert.equal(p.st().fase, "fim"); assert.ok(!p.feito.includes("trilha"));
   const q = abre(mundo()); await q.roda("fazMontar()"); q.roda("fazTrilha = async () => { montarPend.pausar = true; }"); await q.clica("Seguir sem parar");
   assert.equal(q.st().fase, "pausa"); assert.equal(q.st().atual, "som"); await q.clica("Aprovar e seguir: B-roll"); assert.equal(q.st().fase, "escolha");
+});
+test("etapas: a pergunta mostra Dream Face e HeyGen juntos, e nos dois dá pra pintar com ou sem exportar", async () => {
+  const p = abre(mundo()); await p.roda("fazMontar()"); await p.clica("Aprovar"); assert.equal(p.$("mx_principal").children.length, 0, "nenhuma opção fica escondida lá em cima"); assert.deepEqual(p.textos().slice(0, 2), ["Dream Face", "HeyGen"]);
+  await p.clica("Dream Face"); assert.match(p.textos()[0], /Pintar e seguir/); assert.ok(p.textos().some((t) => /exportar/.test(t))); await p.clica("Pintar e seguir"); assert.ok(p.feito.includes("pinta") && !p.feito.includes("avatar")); assert.equal(p.st().atual, "broll");
+  await p.refaz("avatar"); assert.deepEqual(p.textos().slice(0, 2), ["Dream Face", "HeyGen"], "refazer pergunta de novo");
+  const q = abre(mundo(), {}, { semVideo: true }); await q.roda("fazMontar()"); await q.clica("Aprovar"); await q.clica("HeyGen"); await q.clica("Só pintar"); assert.ok(q.feito.includes("pinta") && !q.feito.includes("avatar"));
 });

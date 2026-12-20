@@ -182,6 +182,44 @@ function marcarPelaIA(lista, cobertura = 0.45, minimo = 0.5) {
   }
   return true;
 }
+// quanto da tela é avatar, por criativo: [{bloco, total, avatar, parte}]
+function parteAvatar(lista, segs, blocos = []) {
+  return [...new Set(lista.map((x) => x.bloco))].map((b) => {
+    const fr = lista.filter((x) => x.bloco === b), B = blocos[b] || { ini: fr[0].ini, fim: fr[fr.length - 1].fim };
+    const total = Math.max(0.01, B.fim - B.ini), avatar = segs.filter((s) => s.bloco === b).reduce((a, s) => a + s.fim - s.ini, 0);
+    return { bloco: b, total, avatar, parte: avatar / total };
+  });
+}
+// Dream Face: a meta é quanto o avatar aparece DE VERDADE, já sem os loops. "medir" devolve os trechos finais (limpos) da lista.
+// 1º o avatar limpo: frase que não acrescenta pedaço limpo não entra. 2º a meta: entram as próximas melhores, emendando nas que já estão.
+function completarMeta(lista, { meta, blocos = [], medir }) {
+  const ids = [...new Set(lista.map((x) => x.bloco))];
+  const tempo = (b) => parteAvatar(lista, medir(lista), blocos).find((p) => p.bloco === b);
+  for (const b of ids) {
+    const fr = lista.filter((x) => x.bloco === b); let p = tempo(b); const naoDeu = new Set();
+    const nota = (x) => (x.ia != null ? x.ia : Math.min(x.pontos || 0, 6) / 12) + (x.motivo === "chamada" ? 0.3 : 0);
+    const livre = (x) => x && !x.marcado && x.mao !== false && !naoDeu.has(x);
+    while (p.parte < meta) {
+      let entrou = false;
+      const viz = (i) => (fr[i - 1] && fr[i - 1].marcado) || (fr[i + 1] && fr[i + 1].marcado);
+      const ordem = fr.map((x, i) => ({ x, i, n: nota(x) + (viz(i) ? 0.1 : 0) })).filter((o) => livre(o.x)).sort((a, c) => c.n - a.n || a.x.ini - c.x.ini);
+      for (const { x, i } of ordem) {
+        // sozinha ela pode ser curta demais: tenta também junto com a vizinha
+        for (const grupo of [[x], [x, fr[i + 1]], [fr[i - 1], x]]) {
+          if (!grupo.every(livre)) continue;
+          for (const g of grupo) g.marcado = true;
+          const q = tempo(b);
+          if (q.avatar - p.avatar >= 0.5 && Math.abs(q.parte - meta) < Math.abs(p.parte - meta)) { for (const g of grupo) g.meta = true; p = q; entrou = true; break; }
+          for (const g of grupo) g.marcado = false;
+        }
+        if (entrou) { for (const k of [i - 2, i - 1, i + 1, i + 2]) naoDeu.delete(fr[k]); break; }
+        naoDeu.add(x);
+      }
+      if (!entrou) break;
+    }
+  }
+  return parteAvatar(lista, medir(lista), blocos);
+}
 // tela preta que cai no lugar do avatar: a parte reservada vira "Falta o avatar"; o que sobra (≥ 1 s) continua tela preta, pra receber b-roll
 function separaReserva(sug, reserva) {
   if (!reserva || !reserva.length) return sug;
@@ -258,4 +296,4 @@ function cobreLivres(trechos, livres, palavras = [], { min = 1.0, max = 6, fps =
   return out;
 }
 
-module.exports = { semLascas, desmarcaSobras, grudaNosPedacos, cobreLivres, encaixarNoSilencio, juntarPedacos, levarTrechos, separaReserva, marcarPelaIA, mapaComAvatar, trechosAvatar, segmentosAvatar, blocosRosa, limitarTrechos, probAvatar };
+module.exports = { semLascas, desmarcaSobras, grudaNosPedacos, cobreLivres, encaixarNoSilencio, juntarPedacos, levarTrechos, separaReserva, marcarPelaIA, parteAvatar, completarMeta, mapaComAvatar, trechosAvatar, segmentosAvatar, blocosRosa, limitarTrechos, probAvatar };

@@ -55,7 +55,7 @@ const fazRevAplicar = async (opc = {}) => {
       if (lista.length) {
         const tri = parseInt($("r_trilha").value, 10);
         const r = await jsxJson("mp_colocarBrolls(" + str(JSON.stringify(lista)) + ", " + tri + ")");
-        log(r.colocados + " b-roll(s) nas telas pretas e nas voltas do avatar (V" + r.trilha + ")" + (r.pulados ? ", " + r.pulados + " pulado(s)" : ""), "ok");
+        log(r.colocados + " b-roll(s) nas telas pretas e nos loops do avatar (V" + r.trilha + ")" + (r.pulados ? ", " + r.pulados + " pulado(s)" : ""), "ok");
         for (const e of r.erros || []) log("  " + e, "aviso");
         registraUso(lista.map((x) => x.arquivo)); feitos.push(...telas);
       }

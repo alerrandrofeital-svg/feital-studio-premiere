@@ -93,3 +93,10 @@ body.ocupado #bPausar { opacity: 1; pointer-events: auto; }
 #aba-ini .tOutra span { min-width: 0; overflow-wrap: anywhere; }
 #aba-ini .tOutra .tLink { margin: 0; }
 #aba-ini.nova #mx_planoBox, #aba-ini.nova #mx_principal { display: none !important; }
+
+/* tempo clicável das listas: leva a agulha até ali */
+#aba-ini button.tempo, button.tempo { display: inline-block; width: auto; min-height: 0; margin: 0 6px 2px 0; padding: 1px 7px; font-size: 11px; font-weight: 700; line-height: 1.5; border-radius: 6px; vertical-align: baseline; cursor: pointer; }
+.loops { margin-top: 8px; } .loops .tempos { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .loops .tempos .tempo { margin: 0; }
+/* "Qual avatar?": as duas opções sempre juntas; a mais provável vem destacada */
+.qualAvatar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .qualAvatar button { margin: 0 !important; height: 100%; }
+#aba-ini .qualAvatar .sugerido { border-color: #a97bff; background: linear-gradient(160deg, #7b46ee, #4360e6); color: #fff; } #aba-ini .qualAvatar .sugerido small { color: #fff; }

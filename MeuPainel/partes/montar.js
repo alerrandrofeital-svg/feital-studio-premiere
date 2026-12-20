@@ -46,7 +46,7 @@ const noPlano = () => !!(montarPend && montarPend.atual === "broll" && montarPen
 const elM = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
 // as frases do avatar moram na aba Corte; na pausa elas vêm pra dentro da etapa
 function levaFrases(box) { box.appendChild($("v_res")); box.appendChild($("v_nome")); }
-function devolveFrases() { const a = $("v_acoes"); if (!a.parentNode || $("v_res").parentNode !== $("mx_planoBox")) return; a.parentNode.insertBefore($("v_res"), a); a.insertBefore($("v_nome"), a.firstChild); }
+function devolveFrases() { const a = $("v_acoes"); if (!a.parentNode || $("v_res").parentNode !== $("mx_planoBox")) return; a.parentNode.insertBefore($("v_res"), a); a.insertBefore($("v_nome"), a.firstChild); $("v_nome").style.display = ""; }
 const caixaMontar = (mostra) => { devolveFrases(); $("mx_principal").innerHTML = ""; const b = $("mx_planoBox"); b.innerHTML = ""; b.style.display = mostra ? "block" : "none"; return b; };
 // parou pra você decidir: leva a tela até o quadro
 const mostraCaixa = () => { if (window.mpAbrirAba) window.mpAbrirAba("ini"); if (typeof desenhaTrilha === "function") desenhaTrilha(); const b = $("mx_planoBox"); if (b.scrollIntoView) b.scrollIntoView({ block: "start" }); };
@@ -155,9 +155,11 @@ async function segueMontagem(st, qual) {
   if (k !== "corte" && k !== "avatar") await garanteSom(st);
   if (!st.snap[k]) await guardaPonto(st, k);
   if (k === "avatar") {
-    const ok = await passo(st, "Escolher os trechos do avatar", fazEscolherAvatar);
+    // primeiro de tudo: qual avatar é? (os loops só existem no Dream Face, e os .mp3 só servem pro HeyGen)
+    if (!st.tipoAv && paraEm(st, "mx_p_avatar")) { const vazia = await v1Vazia(); st.fase = "escolha"; guardaMontagem(); desenhaQualAvatar(st, vazia); return mostraCaixa(); }
+    const ok = await passo(st, "Escolher os trechos do avatar", () => fazEscolherAvatar(st.tipoAv));
     if (ok && paraEm(st, "mx_p_avatar")) { st.fase = "escolha"; guardaMontagem(); desenhaPausaAvatar(st); return mostraCaixa(); }
-    if (ok) await etAvatar(st, (await v1Vazia()) ? "tudo" : "pintar");
+    if (ok) await etAvatar(st, av.tipo === "heygen" ? "tudo" : "pintar");
   } else if (k === "broll") {
     // voltou pra trocar b-roll: a lista que você já tinha continua valendo
     let ok = true; if (st.auto && st.auto.length) { auto = st.auto; desenhaAuto(); } else ok = await escolheBroll(st);
@@ -207,7 +209,7 @@ async function voltaPara(st, k) {
   delete n.snap[k]; montarPend = n; guardaMontagem();
   return n;
 }
-const refazEtapa = async (st, k) => segueMontagem(await voltaPara(st, k), k);
+const refazEtapa = async (st, k) => { const v = await voltaPara(st, k); if (k === "corte" || k === "avatar") delete v.tipoAv; return segueMontagem(v, k); };   // refez: pergunta de novo qual avatar é
 const acaoMontar = (nome, fn) => tarefa(nome, async () => { if (!montarPend) throw new Error("Esta montagem já terminou ou foi parada."); await fn(montarPend); });
 const botaoM = (txt, sub, fn) => { const b = elM("button", "margin:4px 0 0", txt); if (sub) b.appendChild(elM("small", "", sub)); b.addEventListener("click", fn); return b; };
 // o botão principal de cada pausa fica sempre à vista, em cima da trilha
@@ -248,18 +250,37 @@ async function pulaProxima(st) {
   const p = nucleo.proximaEtapa(st.ordem, st.atual); st.estado[p] = "pulou"; st.atual = p; st.erros = []; log("⏭ Pulei " + nomeEt(p) + ".");
   await segueMontagem(st);
 }
-function desenhaPausaAvatar(st) {
+function desenhaQualAvatar(st, vazia) {
   const box = caixaMontar(true);
-  box.appendChild(tituloM("Confira o avatar antes do b-roll"));
-  box.appendChild(textoM("Marque ou desmarque o que quiser; clicar no texto leva a agulha até ele. Os trechos escolhidos ficam sem b-roll."));
+  box.appendChild(tituloM("Qual avatar você está usando?"));
+  box.appendChild(textoM(vazia ? "A V1 está vazia, então parece HeyGen." : "Já tem vídeo na V1, então parece Dream Face."));
+  // os dois lado a lado, dentro da pergunta: um deles lá em cima, como botão principal, parecia que faltava
+  const par = elM("div"); par.className = "qualAvatar"; box.appendChild(par);
+  const op = (tipo, txt, sub) => { const b = botaoM(txt, sub, () => acaoMontar("Montar: avatar", (s) => { s.tipoAv = tipo; return segueMontagem(s, "avatar"); })); if (tipo === (vazia ? "heygen" : "dream")) b.className = "sugerido"; par.appendChild(b); };
+  op("dream", "Dream Face", "O avatar inteiro já está na V1. Escolho os melhores trechos, acho os loops e cubro com b-roll");
+  op("heygen", "HeyGen", "Ainda vou gerar o avatar. Escolho os trechos, e você exporta os .mp3 se quiser");
+  box.appendChild(botaoM("Seguir sem avatar", "O b-roll pode entrar em qualquer lugar", () => acaoMontar("Montar: seguir sem avatar", (s) => { s.estado.avatar = "pulou"; return segueMontagem(s); })));
+  box.appendChild(botaoParar());
+}
+function desenhaPausaAvatar(st) {
+  const box = caixaMontar(true), dream = av.tipo === "dream";
+  av.aoTrocar = (t) => { if (montarPend === st && st.atual === "avatar" && st.fase === "escolha") { st.tipoAv = t; guardaMontagem(); desenhaPausaAvatar(st); } };
+  box.appendChild(tituloM("Onde o avatar aparece?"));
+  box.appendChild(textoM("Em rosa, as frases que combinam com ele. Marque ou desmarque o que quiser; clicar no tempo leva a agulha até lá."));
   levaFrases(box);
-  const bot = (txt, sub, nome, modo) => (modo === "tudo" ? principal : (...x) => box.appendChild(botaoM(...x)))(txt, sub, () => acaoMontar(nome, async (s) => {
+  const bot = (txt, sub, nome, modo) => (modo === (dream ? "pintar" : "tudo") ? principal : (...x) => box.appendChild(botaoM(...x)))(txt, sub, () => acaoMontar(nome, async (s) => {
     await mesmaSequencia(s); s.erros = [];
     if (modo) { s.fase = "rodando"; guardaMontagem(); caixaMontar(false); await etAvatar(s, modo); return depoisDaEtapa(s); }
     s.estado.avatar = "pulou"; await segueMontagem(s);
   }));
-  bot("Pintar, exportar e seguir", "Vai usar o HeyGen: salva os .mp3 dos trechos e continua", "Montar: avatar", "tudo");
-  bot("Só pintar e seguir", "O avatar já está na V1 (Dream Face): nada de b-roll em cima dos melhores trechos", "Montar: avatar", "pintar");
+  if (dream) {
+    bot("Pintar e seguir", "O b-roll cobre tudo que não está rosa, inclusive os loops", "Montar: avatar", "pintar");
+    bot("Pintar, exportar e seguir", "Igual, e também salva os .mp3 dos trechos", "Montar: avatar", "tudo");
+  }
+  else {
+    bot("Pintar, exportar e seguir", "Salva os .mp3 dos trechos pro HeyGen e continua", "Montar: avatar", "tudo");
+    bot("Só pintar e seguir", "Sem .mp3: o b-roll entra em tudo, menos no rosa", "Montar: avatar", "pintar");
+  }
   bot("Seguir sem avatar", "Não pinta nada; o b-roll pode entrar em qualquer lugar", "Montar: seguir sem avatar", "");
   box.appendChild(botaoParar());
 }
@@ -354,7 +375,7 @@ async function desenhaPlano() {
     const mini = tr.escolha ? quadroScrub(tr.escolha) : el("div", "", "—"); if (!tr.escolha) mini.className = "quadro"; else seloMat(mini, tr.escolha);
     mini.title = "Clique pra trocar este b-roll"; mini.addEventListener("click", () => abrirGaleria(tr));
     const tx = el("div", "flex:1;min-width:0;font-size:11px;line-height:1.3");
-    tx.appendChild(el("b", "", fmt(tr.ini) + " · " + tr.dur.toFixed(1) + " s  ")); tx.appendChild(document.createTextNode(tr.texto));
+    tx.appendChild(botaoTempo(tr.ini)); tx.appendChild(el("b", "", tr.dur.toFixed(1) + " s  ")); tx.appendChild(document.createTextNode(tr.texto));
     tx.appendChild(el("div", "opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", tr.escolha ? tr.escolha.caminho.split(/[\\/]/).pop() : "sem b-roll"));
     const av = avisoGrupo(i); if (av) tx.appendChild(el("div", "color:" + (av.curto ? "#ffb547" : "#cdbbff"), av.txt));
     lin.appendChild(cb); lin.appendChild(mini); lin.appendChild(tx);

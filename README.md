@@ -39,7 +39,8 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
   Vários vídeos na mesma sequência? Deixe um espaço vazio entre eles: cada um é tratado separadamente e ganha a sua música.
 - **Corte de silêncios e de takes repetidos:** mede o silêncio no próprio áudio com o FFmpeg e corta em quadros inteiros, sem buracos de 1 ou 2 quadros. Quando há takes repetidos, guarda o último.
 - **Trechos do avatar:** separa os trechos de fala que vão para um avatar de IA (HeyGen etc.) e exporta os áudios.
-- **Avatar que vai e volta (Dream Face):** com o vídeo do avatar na V1, acha sozinho os pontos em que ele volta no tempo, deixa o avatar longe deles, cobre com b-roll e avisa no Revisor se algum ficou à mostra.
+- **Dream Face ou HeyGen:** a etapa do avatar pergunta qual é. No HeyGen, pinta os trechos e exporta os .mp3 se você quiser.
+- **Loop do avatar (Dream Face):** com o vídeo do avatar na V1, acha sozinho os pontos em que o movimento se repete de trás pra frente, cobre com b-roll e avisa no Revisor se algum ficou à mostra. Eles ficam num quadro separado da escolha das frases.
 
 ### 💬 Legendas
 - **Legenda animada palavra por palavra**, sincronizada com o whisper (`-dtw` + alinhamento), com erro medido de cerca de 40 ms.

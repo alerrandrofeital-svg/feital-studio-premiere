@@ -51,7 +51,7 @@ async function analisaRevisor(palavras, { leve } = {}) {
   // avatar em vai-e-volta (Dream Face) com a virada à mostra. Não passa pelos "feitos": se o b-roll sair dali, avisa de novo
   if ($("rv_prob").checked) {
     const vir = await viradasSeq({ mapa, leve });
-    for (const v of nucleo.viradasVisiveis(mapa, vir.viradas, { voltas: vir.voltas })) r.sug.push({ tipo: "virada", marcado: true, t: v.t, ini: v.ini, dur: v.dur, titulo: v.volta ? "Avatar anda pra trás por " + v.dur.toFixed(1) + " s" : "Avatar volta no tempo aqui",
+    for (const v of nucleo.viradasVisiveis(mapa, vir.viradas, { voltas: vir.voltas })) r.sug.push({ tipo: "virada", marcado: true, t: v.t, ini: v.ini, dur: v.dur, titulo: v.volta ? "Loop: avatar anda pra trás por " + v.dur.toFixed(1) + " s" : "Loop do avatar aparecendo",
       detalhe: (v.volta ? "" : v.forca < 1.6 ? "Ele está quase parado, então aparece pouco. " : "O movimento se desfaz de trás pra frente. ") + "Cubro com b-roll de " + fmt(v.ini) + " a " + fmt(v.ini + v.dur) + "." });
     r.sug.sort((a, b) => a.t - b.t);
   }
@@ -75,9 +75,9 @@ function desenhaRev() {
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcado;
     cb.addEventListener("change", () => { x.marcado = cb.checked; });
     const sp = document.createElement("span");
-    const b = document.createElement("b"); b.textContent = fmt(x.t) + "  " + RV_ICONE[x.tipo] + " " + x.titulo; b.style.color = RV_CORCSS[x.tipo];
+    const b = document.createElement("b"); b.textContent = RV_ICONE[x.tipo] + " " + x.titulo; b.style.color = RV_CORCSS[x.tipo];
     const sm = document.createElement("small"); sm.className = "fraco"; sm.style.display = "block"; sm.textContent = x.detalhe;
-    sp.appendChild(b); sp.appendChild(sm);
+    sp.appendChild(botaoTempo(x.t)); sp.appendChild(b); sp.appendChild(sm);
     sp.addEventListener("click", (e) => { e.preventDefault(); jsx("mp_irPara(" + x.t + ")"); });
     d.appendChild(cb); d.appendChild(sp); box.appendChild(d);
   });

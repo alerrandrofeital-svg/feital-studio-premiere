@@ -31,6 +31,7 @@
     .selo.ap { left: 3px; bottom: 3px; background: rgba(var(--c1), 0.92); color: #fff; }
     .selo.mat, .trecho .op .selo.mat { left: auto; right: 3px; top: 3px; bottom: auto; background: rgba(62, 207, 142, 0.95); color: #04150d; font-weight: 700; }
     .gop .selo.mat { top: auto; bottom: 3px; }
+    .matBox.arrasta { border-style: solid; background: rgba(62, 207, 142, 0.12); }
     .matBox { margin: 8px 0; padding: 7px 8px; border: 1px dashed rgba(62, 207, 142, 0.55); border-radius: 6px; }
     .matLinha { display: flex; gap: 6px; } .matLinha button { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .matLinha .matX { flex: 0 0 30px; }
     .matLista { max-height: 132px; overflow-y: auto; margin: 6px 0 2px; } .matLista div { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 20px; } .matLista span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .matLista .falta { opacity: 0.5; text-decoration: line-through; }
@@ -215,7 +216,8 @@
         <div class="cab"><h3>Avatar</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_avatar" checked aria-label="Escolher os trechos do avatar" /></div>
         <p class="tRes">Escolhe as frases dele, pinta e exporta os áudios</p><div class="vaga"></div>
         <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
-          <label class="opcao">Quanto do vídeo<select data-espelho="v_cob"></select></label>
+          <label class="opcao">Dream Face: quanto aparece<select data-espelho="v_meta"></select></label>
+          <label class="opcao">HeyGen: no máximo<select data-espelho="v_cob"></select></label>
           <label class="opcao" title="Desligado: só narração = pinta e exporta; avatar já na V1 = só pinta">Parar pra eu conferir as frases<input type="checkbox" class="chave" id="mx_p_avatar" checked /></label>
         </div></details></div></li>
       <li class="etapa" id="et_som"><span class="no"></span><div class="cartao">
@@ -228,14 +230,14 @@
         </div></details></div></li>
       <li class="etapa" id="et_broll"><span class="no"></span><div class="cartao">
         <div class="cab"><h3>B-rolls</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_broll" checked aria-label="Pôr b-rolls" /></div>
-        <p class="tRes">Escolhe um vídeo pra cada frase</p><div class="vaga"></div>
+        <p class="tRes">Escolhe um vídeo pra cada frase</p><div class="matBox noCartao"></div><div class="vaga"></div>
         <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
           <label class="opcao" title="Com o avatar pintado, o b-roll sempre cobre tudo que está fora da cor dele">Quantos (sem avatar pintado)<select data-espelho="r_freq"></select></label>
           <label class="opcao">Tamanho<select data-espelho="r_tam"></select></label>
           <label class="opcao" title="Para vídeos de próstata / saúde masculina: descarta clipes com mulher, jovem ou criança em cena. Comida, objetos, 3D e paisagens continuam valendo.">Só homens idosos<input type="checkbox" class="chave" id="mx_homens" /></label>
           <label class="opcao" title="Mostra as miniaturas antes de colocar, pra você trocar">Parar pra eu escolher<input type="checkbox" class="chave" id="mx_plano" checked /></label>
           <label class="opcao">Parar depois de colocar<input type="checkbox" class="chave" id="mx_p_broll" checked /></label>
-        </div><div class="matBox"></div></details></div></li>
+        </div></details></div></li>
       <li class="etapa" id="et_legenda"><span class="no"></span><div class="cartao">
         <div class="cab"><h3>Legendas</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_leg" checked aria-label="Pôr legendas" /></div>
         <p class="tRes">Legenda animada, com os selos junto</p><div class="vaga"></div>
@@ -456,6 +458,7 @@
       <summary>🎭 Trechos do avatar (HeyGen)</summary>
       <small class="desc">Lê a fala da A1 e escolhe, em cada criativo, as frases boas pro avatar. Você confere, e um botão pinta tudo e exporta os áudios pro HeyGen. Use logo depois do corte, antes de b-roll, câmera e efeitos (pintar recria os clipes da V1/A1). As marcações faladas "hook 1"/"hook 2" separam as partes.</small>
       <div class="linha" style="margin-top:6px">
+        <select id="v_meta" title="Dream Face: quanto o avatar deve aparecer, já sem os loops"><option value="0.35">avatar 35% · b-roll 65%</option><option value="0.45">avatar 45% · b-roll 55%</option><option value="0.5" selected>avatar 50% · b-roll 50%</option><option value="0.55">avatar 55% · b-roll 45%</option><option value="0.65">avatar 65% · b-roll 35%</option></select>
         <select id="v_cob" title="Quanto do tempo de fala pode ser avatar (no máximo)"><option value="0.3">avatar em pouco (até 30%)</option><option value="0.45" selected>avatar médio (até 45%)</option><option value="0.6">avatar em bastante (até 60%)</option></select>
       </div>
       <button id="bAvAnalisar" style="margin-top:8px">🔍 Escolher os trechos<small>Lê a fala e marca as frases do avatar; desmarque ou marque o que quiser</small></button>
