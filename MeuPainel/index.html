@@ -153,44 +153,93 @@
     .galeria .rodape { display: flex; gap: 6px; margin-top: 8px; } .galeria .rodape button { margin: 0; text-align: center; }
   </style>
   <link rel="stylesheet" href="tema-vidro.css" id="cssVidro" />
+  <link rel="stylesheet" href="trilha.css" />
   <script>
     // tema salvo: aplica antes de desenhar, pra não piscar
     (function () { let t = "vitral"; try { t = localStorage.getItem("meupainel_tema") || "vitral"; } catch (e) {}
       document.documentElement.setAttribute("data-tema", t); if (t === "classico") document.getElementById("cssVidro").disabled = true; })();
   </script>
-<style>#mx_planoBox{scroll-margin-top:52px}#mx_planoBox .quadro{width:54px;height:72px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;background:#222}#mx_planoBox .quadro img,#mx_planoBox .quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#mx_planoBox .quadro .barra{display:none}</style>
+<style>#mx_planoBox .quadro{width:54px;height:72px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;background:#222}#mx_planoBox .quadro img,#mx_planoBox .quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#mx_planoBox .quadro .barra{display:none}</style>
 </head>
 <body>
   <nav class="abas">
-    <button data-aba="cor">✂️ Corte</button><button data-aba="leg">💬 Legendas</button><button data-aba="vid">🎬 Vídeos</button><button data-aba="som">🔊 Sons</button><button data-aba="exp">📦 Exportar</button><button data-aba="rev">🔎 Revisor</button><button data-aba="cfg">⚙️ Ajustes</button>
+    <button data-aba="ini" title="Montar"><i>🎬</i> <span>Montar</span></button><button data-aba="cor" title="Corte"><i>✂️</i> <span>Corte</span></button><button data-aba="leg" title="Legendas"><i>💬</i> <span>Legendas</span></button><button data-aba="vid" title="Vídeos"><i>📽️</i> <span>Vídeos</span></button><button data-aba="som" title="Sons"><i>🔊</i> <span>Sons</span></button><button data-aba="exp" title="Exportar"><i>📦</i> <span>Exportar</span></button><button data-aba="rev" title="Revisor"><i>🔎</i> <span>Revisor</span></button><button data-aba="cfg" title="Ajustes"><i>⚙️</i> <span>Ajustes</span></button>
   </nav>
+  <section class="aba" id="aba-ini">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="t-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+      <symbol id="t-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+      <symbol id="t-gira" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-8.5 6"/></symbol>
+      <symbol id="t-olho" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      <symbol id="t-alerta" viewBox="0 0 24 24"><path d="M12 6v7M12 17.4v.1"/></symbol>
+      <symbol id="t-pula" viewBox="0 0 24 24"><path d="M6 6l7 6-7 6zM18 6v12"/></symbol>
+    </svg>
+    <div class="tSeq"><div><b id="t_seq">Nenhuma sequência aberta</b><small id="t_info"></small></div><select id="mx_estilo" title="Estilo da edição" aria-label="Estilo da edição"></select></div>
+    <small id="mx_desc" class="tDesc"></small>
+    <div class="tFixo">
+      <button id="bMontar" class="gota">Montar edição</button>
+      <div id="mx_principal"></div>
+      <button id="bPausar" class="gota calma" style="display:none">Pausar depois desta etapa</button>
+      <p class="tDica" id="t_dica"></p>
+    </div>
+    <div id="t_outra" class="tOutra" style="display:none"></div>
+    <div id="t_topo"><div id="mx_planoBox" style="display:none"></div></div>
+    <ol class="trilha" id="trilha">
+      <li class="etapa" id="et_corte"><span class="no"></span><div class="cartao">
+        <div class="cab"><h3>Corte</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_corte" checked aria-label="Fazer o corte" /></div>
+        <p class="tRes">Transcreve a fala, tira as pausas e nivela a voz</p><div class="vaga"></div>
+        <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
+          <label class="opcao">Pausas<select data-espelho="k_limiar"></select></label>
+          <label class="opcao">Respiro<select data-espelho="k_folga"></select></label>
+          <label class="opcao">Tirar takes repetidos<input type="checkbox" class="chave" data-espelho="k_takes" /></label>
+          <label class="opcao">Parar pra eu conferir<input type="checkbox" class="chave" id="mx_p_corte" checked /></label>
+        </div></details></div></li>
+      <li class="etapa" id="et_avatar"><span class="no"></span><div class="cartao">
+        <div class="cab"><h3>Avatar</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_avatar" checked aria-label="Escolher os trechos do avatar" /></div>
+        <p class="tRes">Escolhe as frases dele, pinta e exporta os áudios</p><div class="vaga"></div>
+        <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
+          <label class="opcao">Quanto do vídeo<select data-espelho="v_cob"></select></label>
+          <label class="opcao" title="Desligado: só narração = pinta e exporta; avatar já na V1 = só pinta">Parar pra eu conferir as frases<input type="checkbox" class="chave" id="mx_p_avatar" checked /></label>
+        </div></details></div></li>
+      <li class="etapa" id="et_som"><span class="no"></span><div class="cartao">
+        <div class="cab"><h3>Música e sons</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_som" checked aria-label="Pôr música e sons" /></div>
+        <p class="tRes">Trilha com volume fixo, abaixo da voz</p><div class="vaga"></div>
+        <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
+          <label class="opcao em-pe">Que música buscar<input type="text" data-espelho="p_musica" placeholder="trilha calma inspiradora" /></label>
+          <label class="opcao">Volume<select data-espelho="p_vol"></select></label>
+          <label class="opcao">Efeitos pela fala<input type="checkbox" class="chave" data-espelho="p_sfx" /></label>
+        </div></details></div></li>
+      <li class="etapa" id="et_broll"><span class="no"></span><div class="cartao">
+        <div class="cab"><h3>B-rolls</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_broll" checked aria-label="Pôr b-rolls" /></div>
+        <p class="tRes">Escolhe um vídeo pra cada frase</p><div class="vaga"></div>
+        <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
+          <label class="opcao">Quantos<select data-espelho="r_freq"></select></label>
+          <label class="opcao">Tamanho<select data-espelho="r_tam"></select></label>
+          <label class="opcao" title="Para vídeos de próstata / saúde masculina: descarta clipes com mulher, jovem ou criança em cena. Comida, objetos, 3D e paisagens continuam valendo.">Só homens idosos<input type="checkbox" class="chave" id="mx_homens" /></label>
+          <label class="opcao" title="Mostra as miniaturas antes de colocar, pra você trocar">Parar pra eu escolher<input type="checkbox" class="chave" id="mx_plano" checked /></label>
+          <label class="opcao">Parar depois de colocar<input type="checkbox" class="chave" id="mx_p_broll" checked /></label>
+        </div><div class="matBox"></div></details></div></li>
+      <li class="etapa" id="et_legenda"><span class="no"></span><div class="cartao">
+        <div class="cab"><h3>Legendas</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_leg" checked aria-label="Pôr legendas" /></div>
+        <p class="tRes">Legenda animada, com os selos junto</p><div class="vaga"></div>
+        <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
+          <label class="opcao">No b-roll<select data-espelho="l_estilo" data-lista="l_estiloAv"></select></label>
+          <label class="opcao">No avatar<select data-espelho="l_estiloAv"></select></label>
+          <label class="opcao">Selos nos números e palavras fortes<input type="checkbox" class="chave" data-espelho="rv_selos" /></label>
+          <label class="opcao">Parar pra eu conferir<input type="checkbox" class="chave" id="mx_p_leg" checked /></label>
+          <button class="tLink" id="t_frases">Corrigir a legenda por frase</button>
+        </div></details></div></li>
+      <li class="etapa" id="et_acabamento"><span class="no"></span><div class="cartao">
+        <div class="cab"><h3>Acabamento</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="t_acab" checked aria-label="Fazer o acabamento" /></div>
+        <p class="tRes">Câmera no rosto, transições e conferência final</p><div class="vaga"></div>
+        <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
+          <label class="opcao">Câmera no rosto<input type="checkbox" class="chave" id="mx_cam" checked /></label>
+          <label class="opcao">Correções do Revisor<input type="checkbox" class="chave" id="mx_rev" checked /></label>
+          <label class="opcao">Transições<input type="checkbox" class="chave" data-espelho="rv_trans" /></label>
+        </div></details></div></li>
+    </ol>
+  </section>
   <section class="aba" id="aba-cor">
-    <details open>
-      <summary>🪄 Montar edição (um botão)</summary>
-      <small class="desc">Com a narração ou o avatar bruto na V1/A1 (e o roteiro, se tiver): corta, nivela, põe trilha, legenda, b-roll, câmera no rosto e passa o Revisor (transições, selos, telas pretas), tudo no estilo escolhido. No fim fica a lista do que sobrou pro seu pente fino. A original não é mexida: o corte cria a cópia "(cortada)".</small>
-      <select id="mx_estilo" style="margin-top:6px" title="Estilo tirado das referências"></select>
-      <small id="mx_desc" class="desc"></small>
-      <div class="cores" style="margin-top:4px;gap:10px">
-        <label class="check"><input type="checkbox" id="mx_corte" checked /> cortar pausas</label>
-        <label class="check" title="Depois do corte e antes do b-roll: a IA marca as frases boas pro avatar, para pra você revisar, pinta e exporta os áudios. O b-roll não entra nesses trechos."><input type="checkbox" id="mx_avatar" checked /> avatar</label>
-        <label class="check"><input type="checkbox" id="mx_leg" checked /> legenda</label>
-        <label class="check"><input type="checkbox" id="mx_broll" checked /> b-roll</label>
-        <label class="check"><input type="checkbox" id="mx_cam" checked /> câmera no rosto</label>
-        <label class="check"><input type="checkbox" id="mx_rev" checked /> Revisor</label>
-      </div>
-      <small class="desc" style="display:block;margin-top:6px">⏸ Parar pra eu aprovar:</small>
-      <div class="cores" style="gap:10px">
-        <label class="check" title="Depois de cortar as pausas"><input type="checkbox" id="mx_p_corte" checked /> corte</label>
-        <label class="check" title="Mostra as frases escolhidas antes de pintar e exportar. Desligado: só narração = pinta e exporta; avatar já na V1 = só pinta"><input type="checkbox" id="mx_p_avatar" checked /> trechos do avatar</label>
-        <label class="check" title="Mostra as miniaturas dos b-rolls antes de colocar, pra você trocar"><input type="checkbox" id="mx_plano" checked /> escolha dos b-rolls</label>
-        <label class="check" title="Depois que os b-rolls entraram na timeline"><input type="checkbox" id="mx_p_broll" checked /> b-rolls na timeline</label>
-        <label class="check" title="Depois da legenda e dos selos"><input type="checkbox" id="mx_p_leg" checked /> legenda</label>
-      </div>
-      <label class="check" title="Para vídeos de próstata / saúde masculina: a escolha de b-roll descarta clipes com mulher, jovem ou criança em cena. Não mexe no avatar (ele vem da sua timeline). Comida, objetos, 3D e paisagens continuam valendo."><input type="checkbox" id="mx_homens" /> b-roll só homens idosos (sem mulher nem jovem)</label>
-      <button id="bMontar" style="margin-top:8px">🪄 Montar edição<small>Leva alguns minutos (legenda e selos são renderizados). Use as opções de cada aba pra ajustar o resto (música, trilhas, destaques)</small></button>
-      <div class="matBox"></div>
-      <div id="mx_planoBox" style="display:none;margin-top:8px;padding:8px;border:1px solid rgba(140,81,255,.5);border-radius:8px"></div>
-    </details>
     <details id="caixaPrimeiro" open>
       <summary>⚡ Primeiro corte (tudo de uma vez)</summary>
       <small class="desc">Com a narração na V1 (ou A1): corta as pausas, coloca SFX, trilha e legenda e prepara os b-rolls. Cada etapa usa as opções da sua aba. Vários criativos na mesma sequência? Deixe um espaço vazio entre eles: cada um é cortado no seu lugar e ganha a sua música.</small>
@@ -230,8 +279,8 @@
       <button id="bAvAnalisar" style="margin-top:8px">🔍 Escolher os trechos<small>Lê a fala e marca as frases do avatar; desmarque ou marque o que quiser</small></button>
       <div id="v_res" class="auto"></div>
       <div id="v_acoes" style="display:none">
-        <div class="linha" style="margin-top:6px"><input id="v_codAv" placeholder="C175" title="Código do primeiro criativo da sequência; os outros seguem a numeração" style="flex:0 0 80px" /><select id="v_corAv" title="Cor dos trechos do avatar"></select></div>
-        <small class="desc" id="v_exemploAv"></small>
+        <div id="v_nome"><div class="linha" style="margin-top:6px"><input id="v_codAv" placeholder="C175" title="Código do primeiro criativo da sequência; os outros seguem a numeração" style="flex:0 0 80px" /><select id="v_corAv" title="Cor dos trechos do avatar"></select></div>
+        <small class="desc" id="v_exemploAv"></small></div>
         <button id="bAvTudo" style="margin-top:6px">💾 Pintar e exportar tudo<small>Pinta os trechos e salva os .mp3 de uma vez</small></button>
         <button id="bAvPintar">🎨 Pintar na timeline<small>Sem exportar: pra quando o avatar já está inteiro na V1</small></button>
       </div>
@@ -569,7 +618,7 @@
       const abas = document.querySelectorAll(".abas button");
       function abre(id) { abas.forEach((b) => b.classList.toggle("sel", b.dataset.aba === id)); document.querySelectorAll(".aba").forEach((s) => s.classList.toggle("on", s.id === "aba-" + id)); try { localStorage.setItem("meupainel_aba", id); } catch (e) {} }
       abas.forEach((b) => b.addEventListener("click", () => abre(b.dataset.aba)));
-      let ini = "leg"; try { ini = localStorage.getItem("meupainel_aba") || "leg"; } catch (e) {}
+      let ini = "ini"; try { ini = localStorage.getItem("meupainel_aba") || "ini"; } catch (e) {}
       abre(ini); window.mpAbrirAba = abre;
     })();
     (function () {
@@ -618,7 +667,9 @@
   <script src="partes/camera.js"></script>
   <script src="partes/revisor-aplicar.js"></script>
   <script src="partes/revisor-ponte.js"></script>
-  <script src="partes/avatar.js"></script>
+  <script src="partes/viradas.js"></script>
+<script src="partes/avatar.js"></script>
+  <script src="partes/trilha.js"></script>
   <script src="partes/rodape.js"></script>
 </body>
 </html>

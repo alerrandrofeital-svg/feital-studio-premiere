@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs"), path = require("path"), vm = require("vm");
 const PAINEL = path.join(__dirname, "..", "MeuPainel"), nucleo = require(path.join(PAINEL, "nucleo.js"));
 const CODIGO = fs.readFileSync(path.join(PAINEL, "partes/montar.js"), "utf8");
-const CAIXAS = ["mx_corte", "mx_avatar", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg", "rv_selos"];
+const CAIXAS = ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg", "rv_selos"];
 
 // mundo = projeto de brinquedo; guarda = localStorage (os dois sobrevivem a "fechar o painel")
 function abre(mundo, guarda = {}, opc = {}) {
@@ -39,8 +39,8 @@ function abre(mundo, guarda = {}, opc = {}) {
   $("r_whoosh").type = "checkbox"; $("r_whoosh").checked = true;
   vm.runInContext(CODIGO + "\nretomaMontagem();", ctx, { filename: "montar.js" });
   if (opc.selos) { $("mx_estilo").value = "cinema"; } if (opc.selos) vm.runInContext("previsaoPlano = async () => ({ dur: 9, cenas: [], ds: [], trans: [], selos: [{ t: 5, texto: 'x' }], g: [], marc: [], estAv: '', estBr: '' })", ctx);
-  const botoes = () => $("mx_planoBox").children.flatMap((x) => [x, ...x.children]).filter((x) => x.ouve.click), clica = async (t) => { const b = botoes().find((x) => x.textContent.includes(t)); assert.ok(b, "sem o botão " + t + ": " + botoes().map((x) => x.textContent).join(" | ")); b.ouve.click(); await ctx.ultima; };
-  return { ctx, feito, clica, $, roda: (c) => vm.runInContext(c, ctx), st: () => vm.runInContext("montarPend", ctx), tem: () => ativa().tem, ativa, textos: () => botoes().map((x) => x.textContent) };
+  const botoes = () => [...$("mx_principal").children, ...$("mx_planoBox").children].flatMap((x) => [x, ...x.children]).filter((x) => x.ouve.click), clica = async (t) => { const b = botoes().find((x) => x.textContent.includes(t)); assert.ok(b, "sem o botão " + t + ": " + botoes().map((x) => x.textContent).join(" | ")); b.ouve.click(); await ctx.ultima; };
+  return { ctx, feito, clica, refaz: async (k) => { vm.runInContext("refazClique(" + JSON.stringify(k) + ")", ctx); await ctx.ultima; }, $, roda: (c) => vm.runInContext(c, ctx), st: () => vm.runInContext("montarPend", ctx), tem: () => ativa().tem, ativa, textos: () => botoes().map((x) => x.textContent) };
 }
 const mundo = () => ({ seqs: [{ id: "s0", nome: "V", tem: [] }], ativa: "s0" });
 
@@ -56,9 +56,9 @@ test("etapas: refazer recomeça de antes da etapa, sem duplicar nada, e não apa
   const m = mundo(), p = abre(m); await p.roda("fazMontar()"); await p.clica("Aprovar"); await p.clica("Pintar, exportar"); await p.clica("Colocar os b-rolls"); await p.clica("Aprovar");
   const nome = p.ativa().nome; await p.clica("Refazer Legenda");
   assert.deepEqual(p.tem(), ["corte", "avatar", "trilha", "broll", "legenda"]); assert.equal(p.ativa().nome, nome); assert.ok(m.seqs.some((s) => /descartada da legenda/.test(s.nome) && s.tem.includes("legenda")));
-  await p.clica("✓ B-roll"); assert.equal(p.st().fase, "escolha"); assert.equal(p.roda("buscas"), 1, "não devia buscar de novo"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]);
-  await p.clica("✓ Avatar"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(p.ctx.res[nome], []); await p.clica("Pintar, exportar"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]); assert.equal(p.roda("buscas"), 2);
-  await p.clica("✓ Corte"); assert.equal(p.ativa().nome, "V (cortada 2)"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(m.seqs[0].tem, [], "a original não muda");
+  await p.refaz("broll"); assert.equal(p.st().fase, "escolha"); assert.equal(p.roda("buscas"), 1, "não devia buscar de novo"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]);
+  await p.refaz("avatar"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(p.ctx.res[nome], []); await p.clica("Pintar, exportar"); assert.deepEqual(p.tem(), ["corte", "avatar", "trilha"]); assert.equal(p.roda("buscas"), 2);
+  await p.refaz("corte"); assert.equal(p.ativa().nome, "V (cortada 2)"); assert.deepEqual(p.tem(), ["corte"]); assert.deepEqual(m.seqs[0].tem, [], "a original não muda");
 });
 test("etapas: fechar o painel e abrir de novo continua de onde parou, na sequência certa", async () => {
   const m = mundo(), g = {}, a = abre(m, g); await a.roda("fazMontar()"); await a.clica("Aprovar"); await a.clica("Pintar, exportar");
@@ -80,4 +80,9 @@ test("etapas: o selo entra uma vez só, junto da legenda; sem legenda, entra no 
   const p = abre(mundo(), {}, { selos: true, sug }); await p.roda("fazMontar()"); await p.clica("Seguir sem parar");
   assert.deepEqual(p.feito.slice(-4), ["legenda", "selo", "camera", "transicao"]);
   const q = abre(mundo(), {}, { selos: true, sug, desliga: ["mx_leg"] }); await q.roda("fazMontar()"); await q.clica("Seguir sem parar"); assert.deepEqual(q.feito.slice(-3), ["camera", "selo", "transicao"]);
+});
+test("etapas: música é uma etapa: dá pra desligar, e pausar no fim da etapa que está rodando", async () => {
+  const p = abre(mundo(), {}, { desliga: ["mx_som"] }); await p.roda("fazMontar()"); await p.clica("Seguir sem parar"); assert.equal(p.st().fase, "fim"); assert.ok(!p.feito.includes("trilha"));
+  const q = abre(mundo()); await q.roda("fazMontar()"); q.roda("fazTrilha = async () => { montarPend.pausar = true; }"); await q.clica("Seguir sem parar");
+  assert.equal(q.st().fase, "pausa"); assert.equal(q.st().atual, "som"); await q.clica("Aprovar e seguir: B-roll"); assert.equal(q.st().fase, "escolha");
 });

@@ -2,12 +2,13 @@
 const ETAPAS = [
   { k: "corte", nome: "Corte", de: "do corte" },
   { k: "avatar", nome: "Avatar", de: "do avatar" },
+  { k: "som", nome: "Música e sons", de: "da música", pronto: "no lugar" },
   { k: "broll", nome: "B-roll", de: "do b-roll" },
   { k: "legenda", nome: "Legenda", de: "da legenda", pronto: "pronta" },
   { k: "acabamento", nome: "Acabamento", de: "do acabamento" },
 ];
 const etapaInfo = (k) => ETAPAS.find((e) => e.k === k) || { k, nome: k, de: "de " + k };
-// liga = { corte, avatar, broll, legenda, acabamento }: só as ligadas entram, sempre nesta ordem
+// liga = { corte, avatar, som, broll, legenda, acabamento }: só as ligadas entram, sempre nesta ordem
 const ordemEtapas = (liga) => ETAPAS.map((e) => e.k).filter((k) => liga[k]);
 // próxima etapa depois de `atual` ("" = primeira); "fim" quando acabou
 function proximaEtapa(ordem, atual) { const i = atual ? ordem.indexOf(atual) : -1; return ordem[i + 1] || "fim"; }

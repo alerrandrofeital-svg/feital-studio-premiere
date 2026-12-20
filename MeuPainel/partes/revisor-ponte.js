@@ -5,7 +5,7 @@ let revVisto = 0, revUltimo = null, revMandado = "", revErro = "";
 const janelaRevisor = () => Date.now() - revVisto < 12000;   // a janela dá sinal de vida a cada 3 s enquanto está à vista
 // cortes piscando, buracos de quadros e falta de legenda: o painel avisa, mas quem arruma é a pessoa
 const soAviso = (x) => !!x.aviso || x.tipo === "piscando" || x.tipo === "legenda" || (x.tipo === "buraco" && !x.tela);
-const GRUPO_SUG = { texto: "Imagem", enquadre: "Imagem", buraco: "Imagem", piscando: "Corte", ritmo: "Corte", transicao: "Transições", som: "Som", selo: "Selos", legenda: "Legenda" };
+const GRUPO_SUG = { texto: "Imagem", enquadre: "Imagem", buraco: "Imagem", virada: "Avatar", piscando: "Corte", ritmo: "Corte", transicao: "Transições", som: "Som", selo: "Selos", legenda: "Legenda" };
 function estadoRevisor() {
   const opc = {}; for (const k of RV_CAMPOS) opc[k] = $(k).type === "checkbox" ? $(k).checked : $(k).value;
   const ult = logEl.lastChild;

@@ -300,6 +300,8 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
     t.dur = +(t.fim - t.ini).toFixed(3);
   });
   const inteira = tudo || (parseInt($("r_freq").value, 10) || 1) === 1;   // "na sequência toda": nenhum pedaço livre pode ficar sem vídeo
+  // avatar em vai-e-volta (Dream Face): onde ele volta no tempo sempre entra b-roll, seja qual for a frequência
+  const vir = await viradasSeq({ folga: 0.75 }), naVirada = (t) => vir.fora.some(([a, b]) => Math.min(b, t.fim) - Math.max(a, t.ini) > 0.05), cheia = inteira || vir.fora.length > 0;
   let livres = null;
   // só onde o rótulo da fala for (ou não for) a cor escolhida
   if ($("r_cor_on").checked) {
@@ -307,12 +309,12 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
     const rc = await clipesDaCor(-99, tv[0], parseInt(tv.slice(1), 10) || 0);
     const perm = rc.todos.filter((c) => (fora ? c.rot !== corN : c.rot === corN)).map((c) => [c.inicio, c.fim]);
     const antes = trechos.length;
-    livres = perm; trechos = inteira ? nucleo.cobreLivres(trechos, perm, palavras, { fps: info.fps }) : nucleo.limitarTrechos(trechos, perm, 1.0);
+    livres = perm; trechos = cheia ? nucleo.cobreLivres(trechos, perm, palavras, { fps: info.fps }) : nucleo.limitarTrechos(trechos, perm, 1.0);
     const nomeCor = (typeof CORES_ROT !== "undefined" && CORES_ROT[corN]) || ("cor " + corN);
     log((fora ? "Fora do " : "Só no ") + nomeCor + " (" + rc.fonte + "): " + trechos.length + " de " + antes + " trechos ficaram" + (trechos.some((t) => t.cortado) ? " (alguns encurtados pra caber)" : "") + ".");
     if (!trechos.length) throw new Error("Nenhum trecho ficou dentro da cor escolhida. Confira a cor e a trilha (o 🔍 da aba Exportar mostra as cores usadas).");
   }
-  else if (inteira) { livres = (await jsxJson("mp_clipes()")).clipes.map((x) => [x.inicio, x.fim]); trechos = nucleo.cobreLivres(trechos, livres, palavras, { fps: info.fps }); }
+  else if (cheia) { livres = (await jsxJson("mp_clipes()")).clipes.map((x) => [x.inicio, x.fim]); trechos = nucleo.cobreLivres(trechos, livres, palavras, { fps: info.fps }); }
   log(`${palavras.length} palavras → ${trechos.length} trechos. Buscando b-rolls…`);
   if (!srv) log("Carregando a IA de busca (só na primeira vez, uns segundos)…");
   const freq = parseInt($("r_freq").value, 10) || 1, usados = new Set(); autoCtx = { id: info.id, freq, tudo: !!tudo, livres: inteira ? livres : null };
@@ -331,7 +333,7 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
   for (const [i, t] of trechos.entries()) {
     const base = nucleo.consultaDe(t.texto), ideia = vis[i] ? null : nucleo.ideiaPara(t.texto, ideias, i);
     const q = vis[i] || (ideia ? ideia.q : (base.split(" ").length < 3 ? (ant + " " + base).trim() : base)); ant = base;   // IA do roteiro > dicionário de ideias > frase > contexto da anterior
-    const tr = { ...t, q, q0: q, ideia: !!ideia, ia: !!vis[i], pasta: ideia ? ideia.pasta : "", marcado: marca ? marca[i] : tudo || (i % freq === 0 && t.ini >= 1.5), ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
+    const tr = { ...t, q, q0: q, ideia: !!ideia, ia: !!vis[i], pasta: ideia ? ideia.pasta : "", virada: naVirada(t), marcado: naVirada(t) || (marca ? marca[i] : tudo || (i % freq === 0 && t.ini >= 1.5)), ops: [], escolha: null, ver: 6 };   // o começo mostra o rosto de quem fala
     tr.ops = await opcoesPara(tr, usados); const bib = tr.ops.filter((o) => !o.material);   // material que não casou com esta frase só entra se você clicar
     tr.escolha = (tr.par && tr.ops.find((o) => o.caminho === tr.par)) || repetida(bib, usados, tr, auto) || bib.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || bib.find((o) => !usados.has(o.caminho)) || bib[0] || null;
     if (!tr.escolha) tr.marcado = false;
@@ -412,7 +414,7 @@ async function encaixaDeNovo() {
     const bib = t.ops.filter((o) => !o.material); t.ops = juntaOps(t, bib); if (preso[i]) return;
     if (t.par) t.escolha = t.ops.find((o) => o.caminho === t.par) || null;
     else if (!t.escolha || t.escolha.material) t.escolha = bib.find((o) => !usados.has(o.caminho) && !jaNoBloco(o.caminho)) || bib.find((o) => !usados.has(o.caminho)) || bib[0] || null;
-    t.marcado = !!t.escolha && (!!t.par || marca[i]); t.padrao = t.escolha ? t.escolha.caminho : null;
+    t.marcado = !!t.escolha && (!!t.par || !!t.virada || marca[i]); t.padrao = t.escolha ? t.escolha.caminho : null;
     if (t.marcado) usados.add(t.escolha.caminho);
   });
   await tiraTexto(usados);

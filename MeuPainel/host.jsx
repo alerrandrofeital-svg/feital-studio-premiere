@@ -1076,7 +1076,7 @@ function mp_mapaTimeline() {
             }
           }
         } catch (e6) {}
-        V.push({ tr: v, i: i, nome: String(cl.name || ""), midia: cam, ini: cl.start.seconds, fim: cl.end.seconds, rot: rot, extra: mp_trEhExtra(cl), fx: fx, fxIni: fxIni, fxFim: fxFim, escAnim: escAnim, escala: escala });
+        V.push({ tr: v, i: i, nome: String(cl.name || ""), midia: cam, ini: cl.start.seconds, fim: cl.end.seconds, ent: cl.inPoint.seconds, sai: cl.outPoint.seconds, rot: rot, extra: mp_trEhExtra(cl), fx: fx, fxIni: fxIni, fxFim: fxFim, escAnim: escAnim, escala: escala });
       }
     }
     for (var a = 0; a < s.audioTracks.numTracks; a++) {
@@ -1221,6 +1221,7 @@ function mp_pontoEtapa(rotulo) {
     if (!nova) return mp_erro("O Premiere não criou a cópia da sequência.");
     nova.name = mp_nomeLivre(s.name, rotulo);
     try { nova.projectItem.moveBin(mp_bin(MP_BIN_ETAPAS)); } catch (e1) {}
+    try { nova.close(); } catch (e2) {}   // a cópia fica só no bin, sem abrir aba na timeline
     app.project.openSequence(s.sequenceID); app.project.activeSequence = s;
     return mp_ok({ nome: nova.name, id: nova.sequenceID });
   } catch (e) { return mp_erro(e); }
@@ -1241,6 +1242,7 @@ function mp_voltarEtapa(idAtual, idCopia, rotulo) {
     var nome = a.name, lugar = null; try { lugar = mp_binDe(a.projectItem, app.project.rootItem); } catch (e1) {}
     a.name = mp_nomeLivre(nome, rotulo); c.name = nome;
     try { c.projectItem.moveBin(lugar || app.project.rootItem); a.projectItem.moveBin(mp_bin(MP_BIN_ETAPAS)); } catch (e2) {}
+    app.project.openSequence(c.sequenceID); try { a.close(); } catch (e3) {}
     app.project.openSequence(c.sequenceID); app.project.activeSequence = c;
     return mp_ok({ nome: c.name, id: c.sequenceID, descartada: a.name, idDescartada: a.sequenceID });
   } catch (e) { return mp_erro(e); }

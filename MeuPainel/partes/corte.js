@@ -116,9 +116,12 @@ async function fazTrilha(c) {
   const pedida = parseInt($("p_atr").value, 10);
   const { trilhas } = await jsxJson("mp_trilhasAudio()");
   const livre = (i) => i !== 0 && i !== c.trilha && trilhas[i] && trilhas[i].vazia;
-  const tri = livre(pedida) ? pedida : (trilhas.find((x) => livre(x.i)) || {}).i;
-  if (tri == null) throw new Error("Não tem trilha de áudio vazia pra música (sem contar a A1 e a dos SFX, A" + (c.trilha + 1) + "). Crie uma trilha de áudio e rode de novo.");
-  if (tri !== pedida) log("A A" + (pedida + 1) + " " + (pedida === c.trilha ? "é a trilha dos SFX" : "não está vazia") + "; a música vai na A" + (tri + 1) + ".", "aviso");
+  let tri = livre(pedida) ? pedida : (trilhas.find((x) => livre(x.i)) || {}).i;
+  if (tri == null) {   // os efeitos ocuparam tudo: a música ganha uma trilha nova embaixo
+    const n = Math.max(trilhas.length, c.trilha + 1), g = await jsxJson("mp_garanteAudio(" + (n + 1) + ")");
+    if (g.trilhas <= n) throw new Error("Todas as trilhas de áudio têm som e não consegui criar a A" + (n + 1) + " pra música. Crie uma trilha de áudio (botão direito no cabeçalho das trilhas) e clique em Tentar de novo.");
+    tri = n; log("As trilhas de áudio já tinham som: criei a A" + (tri + 1) + " pra música.", "ok");
+  } else if (tri !== pedida) log("A A" + (pedida + 1) + " " + (pedida === c.trilha ? "é a trilha dos SFX" : "não está vazia") + "; a música vai na A" + (tri + 1) + ".", "aviso");
   // um criativo por bloco de clipes da V1/A1 (separados por espaço vazio): cada um ganha a sua música
   const seqClipes = (await jsxJson("mp_clipes()")).clipes;
   const blocos = nucleo.blocosDeClipes(seqClipes);

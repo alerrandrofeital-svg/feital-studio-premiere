@@ -4,9 +4,9 @@ const RV_CAMPOS = ["rv_ritmo", "rv_gancho", "rv_trans", "rv_ritmoOn", "rv_selos"
 (function () { let o = {}; try { o = JSON.parse(localStorage.getItem("meupainel_rev") || "{}"); } catch (e) {}
   for (const k of RV_CAMPOS) if (o[k] != null) { if ($(k).type === "checkbox") $(k).checked = o[k]; else $(k).value = o[k]; } })();
 for (const k of RV_CAMPOS) $(k).addEventListener("change", () => { const o = {}; for (const x of RV_CAMPOS) o[x] = $(x).type === "checkbox" ? $(x).checked : $(x).value; try { localStorage.setItem("meupainel_rev", JSON.stringify(o)); } catch (e) {} });
-const RV_ICONE = { texto: "🔤", enquadre: "🖼️", transicao: "✨", som: "🔊", ritmo: "⏱️", selo: "🏷️", piscando: "⚠️", buraco: "⬛", legenda: "💬" };
-const RV_COR = { texto: 4, enquadre: 4, transicao: 2, som: 6, ritmo: 3, selo: 7, piscando: 1, buraco: 1, legenda: 5 };   // cores dos marcadores do Premiere
-const RV_CORCSS = { texto: "#ffe08a", enquadre: "#ffe08a", transicao: "#c8a6ff", som: "#8fb0ff", ritmo: "#ffb36b", selo: "#6fe3e3", piscando: "#ff7d7d", buraco: "#ff7d7d", legenda: "#e6e6e6" };
+const RV_ICONE = { texto: "🔤", enquadre: "🖼️", transicao: "✨", som: "🔊", ritmo: "⏱️", selo: "🏷️", piscando: "⚠️", buraco: "⬛", virada: "🔁", legenda: "💬" };
+const RV_COR = { texto: 4, enquadre: 4, transicao: 2, som: 6, ritmo: 3, selo: 7, piscando: 1, buraco: 1, virada: 1, legenda: 5 };   // cores dos marcadores do Premiere
+const RV_CORCSS = { texto: "#ffe08a", enquadre: "#ffe08a", transicao: "#c8a6ff", som: "#8fb0ff", ritmo: "#ffb36b", selo: "#6fe3e3", piscando: "#ff7d7d", buraco: "#ff7d7d", virada: "#ff7d7d", legenda: "#e6e6e6" };
 const revTextos = new Map();   // arquivo → [nota de texto, nota de verde], pra não perguntar de novo pra IA a cada conferida
 let rev = null, revAss = "";   // { mapa, palavras, sug, resumo }
 const chaveSug = (x) => x.tipo + "@" + x.t.toFixed(1) + (x.arq ? "@" + norm(x.arq) : "");   // texto/enquadre: o clipe certo (outro no mesmo lugar é outra sugestão)
@@ -48,6 +48,13 @@ async function analisaRevisor(palavras, { leve } = {}) {
   r.sug = r.sug.filter((x) => !feitos.has(chaveSug(x)));
   // tela preta que é o lugar do avatar (HeyGen ainda não chegou): avisa, mas não tapa com b-roll
   r.sug = nucleo.separaReserva(r.sug, avReserva(mapa.nome));
+  // avatar em vai-e-volta (Dream Face) com a virada à mostra. Não passa pelos "feitos": se o b-roll sair dali, avisa de novo
+  if ($("rv_prob").checked) {
+    const vir = await viradasSeq({ mapa, leve });
+    for (const v of nucleo.viradasVisiveis(mapa, vir.viradas, { voltas: vir.voltas })) r.sug.push({ tipo: "virada", marcado: true, t: v.t, ini: v.ini, dur: v.dur, titulo: v.volta ? "Avatar anda pra trás por " + v.dur.toFixed(1) + " s" : "Avatar volta no tempo aqui",
+      detalhe: (v.volta ? "" : v.forca < 1.6 ? "Ele está quase parado, então aparece pouco. " : "O movimento se desfaz de trás pra frente. ") + "Cubro com b-roll de " + fmt(v.ini) + " a " + fmt(v.ini + v.dur) + "." });
+    r.sug.sort((a, b) => a.t - b.t);
+  }
   const desmarcadas = new Set(rev ? rev.sug.filter((x) => !x.marcado).map(chaveSug) : []);
   for (const x of r.sug) if (desmarcadas.has(chaveSug(x))) x.marcado = false;
   rev = { mapa, palavras, sug: r.sug, resumo: r.resumo, quando: Date.now() };

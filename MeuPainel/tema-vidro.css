@@ -41,7 +41,7 @@ body {
     var(--fundo);
   background-attachment: fixed;
   color: var(--texto);
-  font: 12px/1.45 "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+  font: 12px/1.45 "Nunito", "Segoe UI", Arial, sans-serif;
   padding: 12px;
 }
 h1 { color: #fff; }

@@ -39,6 +39,7 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
   Vários vídeos na mesma sequência? Deixe um espaço vazio entre eles: cada um é tratado separadamente e ganha a sua música.
 - **Corte de silêncios e de takes repetidos:** mede o silêncio no próprio áudio com o FFmpeg e corta em quadros inteiros, sem buracos de 1 ou 2 quadros. Quando há takes repetidos, guarda o último.
 - **Trechos do avatar:** separa os trechos de fala que vão para um avatar de IA (HeyGen etc.) e exporta os áudios.
+- **Avatar que vai e volta (Dream Face):** com o vídeo do avatar na V1, acha sozinho os pontos em que ele volta no tempo, deixa o avatar longe deles, cobre com b-roll e avisa no Revisor se algum ficou à mostra.
 
 ### 💬 Legendas
 - **Legenda animada palavra por palavra**, sincronizada com o whisper (`-dtw` + alinhamento), com erro medido de cerca de 40 ms.
@@ -68,7 +69,7 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
   - **só homens idosos:** descarta clipes com mulher, jovem, criança ou casal, pela imagem e pelo nome do arquivo. Não mexe no avatar;
   - **pastas ignoradas:** nomes de pasta que a busca pula, como referências e memes (em ⚙️ Ajustes).
 - **🔎 Feital Revisor (janela separada):** em **Janela → Extensões → Feital Revisor**. Deixe do lado da timeline: ele confere sozinho quando algo muda, mostra o que achou por grupo (imagem, corte, transições, som, selos, legenda), leva a agulha até o ponto e aplica o que você marcar, guardando uma cópia antes. Usa o painel Feital Studio, que precisa estar aberto. Depois de atualizar, feche e abra o Premiere uma vez para a janela aparecer no menu.
-- **🪄 Montar em etapas:** Corte → Avatar → B-roll → Legenda (com os selos) → Acabamento. Em cada parada dá para aprovar, refazer, pular ou seguir sem parar, e as paradas são escolhidas nas caixinhas "Parar pra eu aprovar". Antes de cada etapa o painel guarda uma cópia da sequência; clicar numa etapa já feita volta para antes dela. Se o Premiere fechar no meio, o painel mostra onde parou.
+- **Aba Montar (trilha de etapas):** Corte → Avatar → Música e sons → B-rolls → Legendas (com os selos) → Acabamento. Cada etapa liga e desliga, tem os ajustes principais dela e mostra em que pé está; o que precisa de você aparece dentro da própria etapa, e dá para pausar no fim da etapa que está rodando. Em cada parada dá para aprovar, refazer, pular ou seguir sem parar, e as paradas são escolhidas nas caixinhas "Parar pra eu aprovar". Antes de cada etapa o painel guarda uma cópia da sequência; clicar numa etapa já feita volta para antes dela. Se o Premiere fechar no meio, o painel mostra onde parou.
 - **🪄 Montar com plano:** corta, nivela, põe a trilha e escolhe os b-rolls; depois para e mostra o plano (régua do tempo, miniaturas, transições, selos e destaques) para você trocar o que quiser antes de colocar o resto.
   - B-roll que começa ou termina a menos de 0,5 s de um corte é esticado até o corte, sem piscadas.
   - Não entra flash entre dois pedaços do mesmo avatar.

@@ -18,7 +18,7 @@ const fazRevAplicar = async (opc = {}) => {
     feitos.push(...enq);
   }
   // 1) telas pretas → b-roll do índice, em pedaços de até 4 s; b-roll com texto na tela → troca por outro (mesmo lugar e trilha)
-  const telas = sel.filter((x) => x.tipo === "buraco" && x.tela), comTexto = de("texto");
+  const telas = sel.filter((x) => (x.tipo === "buraco" && x.tela) || x.tipo === "virada"), comTexto = de("texto");
   if (comTexto.length && (!c.python || !c.indice || !fs.existsSync(c.python))) log("B-roll com texto: " + IA_AUSENTE, "aviso");
   else if (comTexto.length) {
     await atualizaUsadosSeq();
@@ -39,7 +39,7 @@ const fazRevAplicar = async (opc = {}) => {
     feitos.push(...comTexto);
   }
   if (telas.length) {
-    if (!c.python || !c.indice || !fs.existsSync(c.python)) log("Telas pretas: " + IA_AUSENTE, "aviso");
+    if (!c.python || !c.indice || !fs.existsSync(c.python)) log("Telas pretas e voltas do avatar: " + IA_AUSENTE, "aviso");
     else {
       if (!srv) log("Carregando a IA de busca (uns segundos)…");
       await atualizaUsadosSeq();
@@ -48,14 +48,14 @@ const fazRevAplicar = async (opc = {}) => {
       for (const x of telas) {
         // pedaços em quadros inteiros (sem sobrar 1 quadro preto entre um e outro)
         const fps = info.fps || 30, qa = (v) => Math.round(v * fps) / fps, n = Math.max(1, Math.ceil(x.dur / 4));
-        const bordas = Array.from({ length: n + 1 }, (_, k) => qa(x.t + (x.dur * k) / n));
+        const de0 = x.tipo === "virada" ? x.ini : x.t, bordas = Array.from({ length: n + 1 }, (_, k) => qa(de0 + (x.dur * k) / n));
         for (let k = 0; k < n; k++) jan.push({ ini: bordas[k], d: +(bordas[k + 1] - bordas[k]).toFixed(4) });
       }
       const lista = await brollsPara(jan, usados, c, info);
       if (lista.length) {
         const tri = parseInt($("r_trilha").value, 10);
         const r = await jsxJson("mp_colocarBrolls(" + str(JSON.stringify(lista)) + ", " + tri + ")");
-        log(r.colocados + " b-roll(s) nas telas pretas (V" + r.trilha + ")" + (r.pulados ? ", " + r.pulados + " pulado(s)" : ""), "ok");
+        log(r.colocados + " b-roll(s) nas telas pretas e nas voltas do avatar (V" + r.trilha + ")" + (r.pulados ? ", " + r.pulados + " pulado(s)" : ""), "ok");
         for (const e of r.erros || []) log("  " + e, "aviso");
         registraUso(lista.map((x) => x.arquivo)); feitos.push(...telas);
       }

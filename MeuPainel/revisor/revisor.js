@@ -2,7 +2,7 @@
 // Não mexe na timeline sozinha: tudo passa por partes/revisor-ponte.js, no painel principal.
 (() => {
   const $ = (id) => document.getElementById(id), cep = window.__adobe_cep__, PAINEL = "br.feital.meupainel.painel";
-  const OPCOES = ["rv_ritmo", "rv_gancho", "rv_trans", "rv_ritmoOn", "rv_selos", "rv_prob", "rv_copia", "rv_chaves", "rv_auto"], ORDEM = ["Imagem", "Corte", "Transições", "Som", "Selos", "Legenda", "Outros"];
+  const OPCOES = ["rv_ritmo", "rv_gancho", "rv_trans", "rv_ritmoOn", "rv_selos", "rv_prob", "rv_copia", "rv_chaves", "rv_auto"], ORDEM = ["Avatar", "Imagem", "Corte", "Transições", "Som", "Selos", "Legenda", "Outros"];
   let est = null, seqAberta = null, filtro = "", chegou = 0, abri = false, desenhado = "";
   const nasceu = Date.now();
   const pede = (cmd, x) => { try { cep.dispatchEvent({ type: "feital.revisor.pede", scope: "APPLICATION", appId: "PPRO", extensionId: "br.feital.meupainel.revisor", data: JSON.stringify({ cmd, ...x }) }); } catch (e) {} };

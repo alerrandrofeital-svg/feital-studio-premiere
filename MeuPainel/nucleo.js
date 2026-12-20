@@ -11,6 +11,7 @@ module.exports = Object.assign({},
   require("./nucleo/material.js"),    // material deste bloco: casa uma pasta com as frases
   require("./nucleo/corte.js"),       // corte de silêncio e de takes repetidos
   require("./nucleo/avatar.js"),      // trechos do avatar: regras e % aprendido
+  require("./nucleo/viradas.js"),     // avatar em vai-e-volta (Dream Face): onde ele volta no tempo
   require("./nucleo/camera.js"),      // punch-in, câmera no rosto e enquadramento
   require("./nucleo/timeline.js"),    // ler a timeline: cores e cenas
   require("./nucleo/transicoes.js"),  // vídeos das transições (flash e luz)

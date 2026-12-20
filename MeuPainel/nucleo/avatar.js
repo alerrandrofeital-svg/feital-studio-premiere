@@ -147,9 +147,11 @@ function marcarPelaIA(lista, cobertura = 0.45, minimo = 0.5) {
   for (const b of new Set(lista.map((x) => x.bloco))) {
     const fr = lista.filter((x) => x.bloco === b), total = fr.reduce((s, x) => s + x.fim - x.ini, 0); let usado = 0;
     for (const x of fr) x.marcado = false;
-    const nota = (x) => x.ia + (x.motivo === "chamada" ? 0.3 : 0);   // chamada pra ação é lugar de avatar: empurrão na nota
+    const suja = (x) => (x.limpo == null ? 0 : 0.15 * (1 - Math.min(1, x.limpo / Math.max(0.01, x.fim - x.ini))));   // virada do Dream Face no meio: prefere a frase limpa
+    const nota = (x) => x.ia + (x.motivo === "chamada" ? 0.3 : 0) - suja(x);   // chamada pra ação é lugar de avatar: empurrão na nota
     const ordem = [...fr].sort((a, c) => nota(c) - nota(a) || a.ini - c.ini);
     for (const x of ordem) {
+      if (x.limpo != null && x.limpo < Math.min(1.2, x.fim - x.ini - 0.02)) continue;   // sem pedaço limpo que preste: fica pro b-roll
       if (nota(x) < minimo && usado > 0) break;   // criativo sem nenhuma frase acima de 50%: fica só a melhor
       const d = x.fim - x.ini; if (usado > 0 && usado + d > total * cobertura) continue;
       x.marcado = true; usado += d;

@@ -1,0 +1,98 @@
+/* aba Montar: trilha de etapas (maquete aprovada em 18/12/2026). Usa as cores do tema escolhido. */
+@font-face { font-family: "Nunito"; src: url(fontes/nunito.woff2) format("woff2"); font-weight: 200 1000; }
+#aba-ini {
+  --pri: rgb(var(--c1)); --seg: rgb(var(--c2, 81, 111, 255)); --rosa: #ff8fd0; --lin: rgba(255, 255, 255, 0.11); --lin2: rgba(255, 255, 255, 0.2);
+  font: 13px/1.45 "Nunito", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased;
+}
+#aba-ini button, #aba-ini select, #aba-ini input { font-family: inherit; }
+#aba-ini :focus-visible { outline: 2px solid rgb(var(--c1l)); outline-offset: 2px; }
+#aba-ini svg.i { display: block; width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* sequência + estilo */
+.tSeq { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--lin); }
+.tSeq > div { flex: 1; min-width: 0; }
+.tSeq b { display: block; color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tSeq small { display: block; min-height: 16px; font-size: 11px; color: var(--fraco); }
+#aba-ini #mx_estilo { flex: none; width: auto; max-width: 52%; padding: 4px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--tint); background: rgba(var(--c1), 0.18); border: 1px solid rgba(var(--c1), 0.45); box-shadow: none; }
+.tDesc { display: block; margin: 6px 2px 0; font-size: 11.5px; color: var(--fraco); }
+#aba-ini.montando .tDesc { display: none; }
+
+/* botão principal, sempre à vista */
+.tFixo { position: sticky; top: 34px; z-index: 4; margin: 0 -12px 4px; padding: 10px 12px 8px; background: linear-gradient(rgba(var(--f), 0.97) calc(100% - 10px), transparent); }
+#aba-ini .gota, #mx_principal button {
+  width: 100%; margin: 0; padding: 11px 14px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 12px; font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 48%, transparent 52%), linear-gradient(135deg, var(--g1, var(--pri)), var(--g3, var(--seg)));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+#mx_principal button small { font-weight: 600; font-size: 11px; color: rgba(255, 255, 255, 0.85); }
+#aba-ini .gota:hover, #mx_principal button:hover { filter: brightness(1.1); }
+#aba-ini .gota:disabled { opacity: 0.45; cursor: default; filter: none; }
+#aba-ini .gota.calma { background: rgba(255, 255, 255, 0.09); box-shadow: none; text-shadow: none; }
+body.ocupado #bPausar { opacity: 1; pointer-events: auto; }
+.tDica { margin: 5px 0 6px; text-align: center; font-size: 11.5px; color: var(--fraco); }
+
+/* trilha */
+.trilha { list-style: none; margin: 0 0 12px; padding: 0; }
+.etapa { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding-bottom: 4px; }
+.etapa::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: 0; width: 2px; border-radius: 2px; background: var(--lin); }
+.etapa:last-child::before { display: none; }
+.etapa.feita::before { background: linear-gradient(var(--pri), rgba(var(--c1), 0.35)); }
+.etapa .no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 800; font-size: 12px; color: var(--texto); background: rgb(var(--f)); border: 1.5px solid var(--lin2); }
+.feita .no { color: #fff; background: var(--pri); border-color: var(--pri); }
+.agora .no { color: #fff; border-color: var(--seg); }
+.agora .no svg { animation: tGira 1.1s linear infinite; }
+.pausa .no { color: #1a0b22; background: var(--rosa); border-color: var(--rosa); }
+.revisa .no { color: #fff; background: var(--seg); border-color: var(--seg); }
+.falhou .no { color: #2a1500; background: var(--aviso); border-color: var(--aviso); }
+@keyframes tGira { to { transform: rotate(360deg); } }
+.desligada .no, .fora .no, .pulou .no { opacity: 0.5; }
+.desligada h3, .desligada .tRes, .fora h3, .fora .tRes, .pulou h3, .pulou .tRes { opacity: 0.55; }
+.etapa .cartao { min-width: 0; padding: 0 0 8px; }
+.cab { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.cab h3 { margin: 0; font-size: 13.5px; font-weight: 800; color: #fff; }
+.estTxt { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--fraco); white-space: nowrap; }
+.feita .estTxt { color: var(--tint); } .agora .estTxt, .revisa .estTxt { color: #b4c0ff; } .pausa .estTxt { color: var(--rosa); } .falhou .estTxt { color: var(--aviso); }
+.tRes { margin: 0; font-size: 12px; color: var(--fraco); }
+.montando .cab .chave { display: none; }
+.aberta .cartao { margin-bottom: 8px; padding: 6px 11px 11px; border-radius: 12px; background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)); border: 1px solid var(--lin2); }
+.aberta.agora .cartao, .aberta.revisa .cartao { border-color: rgba(var(--c2, 81, 111, 255), 0.6); }
+.aberta.pausa .cartao { border-color: rgba(255, 143, 208, 0.5); }
+.aberta.falhou .cartao { border-color: var(--aviso); }
+.passos { list-style: none; margin: 8px 0 0; padding: 0; font-size: 11.5px; color: var(--fraco); }
+.passos li { padding: 1px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passos li:last-child { color: #fff; } .passos li.erro { color: var(--erro); } .passos li.aviso { color: var(--aviso); }
+
+/* chaves e ajustes */
+#aba-ini input.chave { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 32px !important; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.18); box-shadow: none; cursor: pointer; transition: background .15s; }
+#aba-ini input.chave::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; transform: none; transition: transform .15s; }
+#aba-ini input.chave:checked { background: var(--pri); }
+#aba-ini input.chave:checked::after { transform: translateX(14px); }
+:root[data-tema="grafite"] #aba-ini input.chave:checked::after { background: #17171a; }
+#aba-ini details.ajustar { margin: 4px 0 0; padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#aba-ini details.ajustar > summary { display: inline-block; margin: 0; font-size: 11.5px; font-weight: 700; color: var(--tint); cursor: pointer; }
+.desligada details.ajustar, .montando .feita details.ajustar, .montando .fora details.ajustar, .montando .pulou details.ajustar { display: none; }
+.opcoes { display: grid; gap: 9px; margin-top: 7px; padding: 10px 11px; border-radius: 10px; background: rgba(0, 0, 0, 0.24); border: 1px solid var(--lin); }
+#aba-ini .opcao { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: 12px; color: var(--texto); cursor: pointer; }
+#aba-ini .opcao.em-pe { display: grid; justify-content: stretch; gap: 4px; }
+#aba-ini .opcao select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 64%; padding: 4px 8px; font-size: 12px; font-weight: 700; }
+#aba-ini .tLink { width: auto; margin: 4px 0 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; font-size: 11.5px; font-weight: 700; color: var(--tint); text-align: left; }
+#aba-ini .tLink:hover { color: #fff; text-decoration: underline; }
+
+/* o quadro de cada pausa (montar.js) */
+#mx_planoBox { margin-top: 8px; scroll-margin-top: 150px; }
+#t_topo #mx_planoBox { margin: 4px 0 12px; padding: 10px 11px; border-radius: 12px; background: rgba(var(--c1), 0.14); border: 1px solid rgba(var(--c1), 0.45); }
+#mx_planoBox button { font-size: 12px; font-weight: 700; padding: 7px 10px; border-radius: 10px; }
+#mx_planoBox button small { font-weight: 600; font-size: 11px; }
+#mx_planoBox .mais { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .agora .no svg { animation-duration: 4s; } }
+
+/* barra de abas: em painel estreito só a aba aberta mostra o nome */
+.abas i { font-style: normal; }
+@media (max-width: 620px) { .abas button:not(.sel) span { display: none; } .abas button.sel { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; } }
+:root[data-tema="classico"] .tFixo { background: linear-gradient(var(--fundo) calc(100% - 10px), transparent); }
+:root[data-tema="aero"] .tFixo { background: linear-gradient(rgba(var(--f), 0.82) calc(100% - 10px), transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* a montagem guardada é de outra sequência: uma linha com o atalho; o quadro dela sai da frente */
+#aba-ini .tOutra { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 2px 2px 12px; font-size: 11.5px; opacity: 0.9; }
+#aba-ini .tOutra span { min-width: 0; overflow-wrap: anywhere; }
+#aba-ini .tOutra .tLink { margin: 0; }
+#aba-ini.nova #mx_planoBox, #aba-ini.nova #mx_principal { display: none !important; }
