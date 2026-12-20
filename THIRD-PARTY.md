@@ -11,6 +11,7 @@ O código deste repositório (painel, scripts e sons em `sfx-padrao/`) é do aut
 | **HyperFrames** (e dependências npm) | renderiza as legendas animadas | Apache-2.0 (dependências com licenças próprias, em `bin/hf/node_modules/*/LICENSE`) | https://www.npmjs.com/package/hyperframes |
 | **Chrome Headless Shell** | navegador usado pelo HyperFrames para renderizar | BSD-3-Clause (Chromium) + licenças de terceiros do Chromium | https://www.chromium.org/ |
 | Fontes do Google Fonts (cache do HyperFrames) | fontes das legendas | SIL Open Font License / Apache-2.0 | https://fonts.google.com/ |
+| Fonte **Nunito** (Vernon Adams, Cyreal, Jacques Le Bailly e colaboradores) | letra do Feital Revisor | SIL Open Font License 1.1 | https://github.com/googlefonts/nunito |
 
 **Pacote opcional `Setup Feital Studio IA`** (busca de b-roll e música):
 

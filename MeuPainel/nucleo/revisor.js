@@ -65,6 +65,8 @@ function revisarTimeline(mapa, palavras = [], { maxPlano = 4.5, gancho = 5, maxG
       if (!sg.clipe) continue;
       const b = blocoDe(sg.ini), noGancho = b && sg.ini - b.ini < gancho, lim = noGancho ? maxGancho : maxPlano, d = sg.fim - sg.ini;
       if (d <= lim + 0.3) continue;
+      // mais de 3 min sem corte nenhum é vídeo já pronto (ou material cru): um aviso só, em vez de centenas de zooms
+      if (d > 180) { add({ tipo: "ritmo", aviso: true, t: sg.ini, dur: d, seg: +sg.ini.toFixed(3), titulo: "Trecho de " + Math.round(d / 60) + " min sem corte", detalhe: "Parece um vídeo já pronto, então não mexo nele. Se for material cru, corte primeiro. " + desc(sg.clipe) }); continue; }
       const n = Math.ceil(d / lim) - 1, avatar = ehAvatar(sg.clipe);
       for (let k = 1; k <= n; k++) {
         let t = sg.ini + (d * k) / (n + 1);

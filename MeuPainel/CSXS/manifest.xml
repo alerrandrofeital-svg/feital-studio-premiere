@@ -2,6 +2,7 @@
 <ExtensionManifest Version="7.0" ExtensionBundleId="br.feital.meupainel" ExtensionBundleVersion="1.0.0" ExtensionBundleName="Feital Studio">
   <ExtensionList>
     <Extension Id="br.feital.meupainel.painel" Version="1.0.0" />
+    <Extension Id="br.feital.meupainel.revisor" Version="1.0.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -31,6 +32,25 @@
         <UI>
           <Type>Panel</Type>
           <Menu>Feital Studio</Menu>
+          <Geometry>
+            <Size><Height>640</Height><Width>360</Width></Size>
+            <MinSize><Height>320</Height><Width>260</Width></MinSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+    <Extension Id="br.feital.meupainel.revisor">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./revisor.html</MainPath>
+          <ScriptPath>./host.jsx</ScriptPath>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Feital Revisor</Menu>
           <Geometry>
             <Size><Height>640</Height><Width>360</Width></Size>
             <MinSize><Height>320</Height><Width>260</Width></MinSize>

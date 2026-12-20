@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Feital Revisor</title>
+<link rel="stylesheet" href="revisor/revisor.css" />
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alvo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-varinha" viewBox="0 0 24 24"><path d="M4 20L15 9M14 4v3M18.5 5.5l-2 2M20 10h-3"/></symbol>
+  <symbol id="i-gira" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4"/></symbol>
+  <symbol id="i-mao" viewBox="0 0 24 24"><path d="M12 7.5v5.5M12 16.4v.1"/><circle cx="12" cy="12" r="9"/></symbol>
+</svg>
+
+<header class="topo">
+  <span class="fs" aria-hidden="true">FS</span><h1>Revisor</h1>
+  <button class="icone" id="bAjustes" title="Ajustes" aria-label="Ajustes" aria-expanded="false"><svg class="i"><use href="#i-ajustes"/></svg></button>
+</header>
+
+<section id="ajustes" hidden>
+  <label class="opcao">Ritmo dos cortes<select id="rv_ritmo"><option value="3.5">rápido (3,5 s)</option><option value="4.5">normal (4,5 s)</option><option value="6">calmo (6 s)</option></select></label>
+  <label class="opcao">Gancho mais rápido<select id="rv_gancho"><option value="0">não</option><option value="5">primeiros 5 s</option><option value="8">primeiros 8 s</option></select></label>
+  <label class="opcao">Transições<input type="checkbox" class="chave" id="rv_trans" /></label>
+  <label class="opcao">Planos parados demais<input type="checkbox" class="chave" id="rv_ritmoOn" /></label>
+  <label class="opcao">Selos em números e palavras-chave<input type="checkbox" class="chave" id="rv_selos" /></label>
+  <label class="opcao">Problemas de imagem e de corte<input type="checkbox" class="chave" id="rv_prob" /></label>
+  <label class="opcao">Guardar uma cópia antes de aplicar<input type="checkbox" class="chave" id="rv_copia" /></label>
+  <label class="opcao em-pe">Palavras-chave dos selos<input type="text" id="rv_chaves" placeholder="grátis, garantia, segredo" /></label>
+  <div class="acoes"><button class="btn" id="bMarcadores" title="Põe um marcador colorido em cada sugestão marcada">Pôr marcadores</button><button class="btn" id="bTirar" title="Tira só os marcadores do Revisor. Os seus ficam">Tirar marcadores</button></div>
+</section>
+
+<section class="seq"><div><b id="seqNome">…</b><small id="seqInfo"></small></div><button class="icone" id="bConferir" title="Conferir agora, ouvindo a fala" aria-label="Conferir agora"><svg class="i"><use href="#i-gira"/></svg></button></section>
+
+<label class="vivo"><span class="pulso" id="pulso"></span><span class="dizer"><b id="vivoNome">Conferindo em tempo real</b><small id="vivoInfo"></small></span><input type="checkbox" class="chave" id="rv_auto" /></label>
+
+<p class="recado" id="recado" role="status" hidden></p>
+<nav class="filtros" id="filtros" aria-label="Filtrar"></nav>
+<main id="lista"></main>
+
+<footer id="rodape">
+  <button class="gota" id="bAplicar"><svg class="i"><use href="#i-varinha"/></svg><span id="aplicarTxt">Aplicar</span></button>
+  <p class="dica" id="dica"></p>
+</footer>
+<script src="revisor/revisor.js"></script>
+</body>
+</html>

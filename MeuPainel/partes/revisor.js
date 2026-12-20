@@ -7,11 +7,21 @@ for (const k of RV_CAMPOS) $(k).addEventListener("change", () => { const o = {};
 const RV_ICONE = { texto: "🔤", enquadre: "🖼️", transicao: "✨", som: "🔊", ritmo: "⏱️", selo: "🏷️", piscando: "⚠️", buraco: "⬛", legenda: "💬" };
 const RV_COR = { texto: 4, enquadre: 4, transicao: 2, som: 6, ritmo: 3, selo: 7, piscando: 1, buraco: 1, legenda: 5 };   // cores dos marcadores do Premiere
 const RV_CORCSS = { texto: "#ffe08a", enquadre: "#ffe08a", transicao: "#c8a6ff", som: "#8fb0ff", ritmo: "#ffb36b", selo: "#6fe3e3", piscando: "#ff7d7d", buraco: "#ff7d7d", legenda: "#e6e6e6" };
+const revTextos = new Map();   // arquivo → [nota de texto, nota de verde], pra não perguntar de novo pra IA a cada conferida
 let rev = null, revAss = "";   // { mapa, palavras, sug, resumo }
 const chaveSug = (x) => x.tipo + "@" + x.t.toFixed(1) + (x.arq ? "@" + norm(x.arq) : "");   // texto/enquadre: o clipe certo (outro no mesmo lugar é outra sugestão)
 const revFeitos = () => { try { return JSON.parse(localStorage.getItem("meupainel_rev_feitos") || "{}"); } catch (e) { return {}; } };
 const guardaFeitos = (seq, lista) => { const f = revFeitos(); f[seq] = [...new Set([...(f[seq] || []), ...lista.map(chaveSug)])]; try { localStorage.setItem("meupainel_rev_feitos", JSON.stringify(f)); } catch (e) {} };
-async function analisaRevisor(palavras) {
+// a fala já transcrita desta sequência, sem transcrever nada (a conferida em tempo real não pode pesar)
+async function falaPronta() {
+  try {
+    const arq = arqTransc(await jsxJson("mp_info()"), (await jsxJson("mp_clipes()")).clipes);
+    const p = fs.existsSync(arq) ? JSON.parse(fs.readFileSync(arq, "utf8")) : [];
+    return p.length && (p[0].v === 3 || (p[0].v === 2 && "chave" in p[0])) ? nucleo.tiraNaoFala(p) : [];
+  } catch (e) { return []; }
+}
+// leve = conferida em tempo real: não liga a IA de busca só pra isso
+async function analisaRevisor(palavras, { leve } = {}) {
   const mapa = await jsxJson("mp_mapaTimeline()");
   const chaves = ($("rv_chaves").value + "," + ($("l_destaques") ? $("l_destaques").value : "")).split(",").map((x) => x.trim()).filter(Boolean);
   const gancho = parseFloat($("rv_gancho").value) || 0;
@@ -20,7 +30,10 @@ async function analisaRevisor(palavras) {
   // nota de "texto na tela" dos b-rolls que já estão na timeline (precisa do índice de IA)
   let textos = {}, textoForte = 0.022, verdes = {}, verdeForte = 0.03;
   if ($("rv_prob").checked && c.python && fs.existsSync(c.python)) {
-    try { const rt = await pedir({ cmd: "texto", caminhos: [...new Set(mapa.video.filter((v) => v.midia && !v.extra).map((v) => v.midia))] }); textos = rt.texto || {}; textoForte = rt.forte || textoForte; verdes = rt.verde || {}; verdeForte = rt.verdeForte || verdeForte; } catch (e) {}
+    const todos = [...new Set(mapa.video.filter((v) => v.midia && !v.extra).map((v) => v.midia))], falta = leve ? todos.filter((x) => !revTextos.has(x)) : todos;
+    if (falta.length && (!leve || srv)) try { const rt = await pedir({ cmd: "texto", caminhos: falta }); revTextos.forte = rt.forte; revTextos.verdeForte = rt.verdeForte; for (const x of falta) revTextos.set(x, [(rt.texto || {})[x], (rt.verde || {})[x]]); } catch (e) {}
+    textoForte = revTextos.forte || textoForte; verdeForte = revTextos.verdeForte || verdeForte;
+    for (const x of todos) { const [a, b] = revTextos.get(x) || []; if (a != null) textos[x] = a; if (b != null) verdes[x] = b; }
   }
   const r = nucleo.revisarTimeline(mapa, palavras, { dims, textos, textoForte, verdes, verdeForte, trans: revTransTipos, transCada: revTransCada, maxPlano: parseFloat($("rv_ritmo").value) || 4.5, gancho, maxGancho: 3, chaves,
     tipos: { transicoes: $("rv_trans").checked, ritmo: $("rv_ritmoOn").checked, selos: $("rv_selos").checked, problemas: $("rv_prob").checked } });
@@ -37,7 +50,7 @@ async function analisaRevisor(palavras) {
   r.sug = nucleo.separaReserva(r.sug, avReserva(mapa.nome));
   const desmarcadas = new Set(rev ? rev.sug.filter((x) => !x.marcado).map(chaveSug) : []);
   for (const x of r.sug) if (desmarcadas.has(chaveSug(x))) x.marcado = false;
-  rev = { mapa, palavras, sug: r.sug, resumo: r.resumo };
+  rev = { mapa, palavras, sug: r.sug, resumo: r.resumo, quando: Date.now() };
   try { revAss = (await jsxJson("mp_assinaturaTimeline()")).ass; } catch (e) {}
   desenhaRev();
   return r;

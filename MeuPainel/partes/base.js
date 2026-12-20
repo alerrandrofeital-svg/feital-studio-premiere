@@ -140,10 +140,10 @@ function conferir(c, precisaWhisper) {
     if (!fs.existsSync(c.modelo)) throw new Error("Não achei o modelo em: " + c.modelo);
   }
 }
-let ocupado = false;
+let ocupado = false, tarefaAtual = "";
 async function tarefa(nome, fn) {
   if (ocupado) { log("Espere a tarefa atual terminar.", "aviso"); return; }
-  ocupado = true; document.body.classList.add("ocupado"); log("— " + nome + " —", "titulo");
+  ocupado = true; tarefaAtual = nome; document.body.classList.add("ocupado"); log("— " + nome + " —", "titulo");
   try { await fn(); } catch (e) { log("Erro: " + e.message, "erro"); }
   ocupado = false; document.body.classList.remove("ocupado");
 }

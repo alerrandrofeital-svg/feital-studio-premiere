@@ -1190,6 +1190,14 @@ function mp_copiaSeguranca() {
   } catch (e) { return mp_erro(e); }
 }
 
+// abre na timeline uma sequência do projeto pelo nome (a cópia "antes do Revisor")
+function mp_abrirSeqNome(nome) {
+  try {
+    var q = mp_seqPorNome(nome); if (!q) return mp_erro("Não achei a sequência \"" + nome + "\" no projeto.");
+    app.project.openSequence(q.sequenceID); return mp_ok({ nome: q.name });
+  } catch (e) { return mp_erro(e); }
+}
+
 // ---------- 🪄 etapas do Montar: ponto de volta ----------
 var MP_BIN_ETAPAS = "Montar (cópias das etapas)";
 // "X (cortada)" + "cópia antes do b-roll" → "X (cortada) (cópia antes do b-roll)", com número se já existir

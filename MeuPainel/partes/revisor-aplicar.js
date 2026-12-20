@@ -4,9 +4,10 @@ const fazRevAplicar = async (opc = {}) => {
   if (!rev) throw new Error("Clique em Analisar a timeline primeiro.");
   const c = cfg(), info = await jsxJson("mp_info()");
   if (info.nome !== rev.mapa.nome) throw new Error("A sequência aberta mudou (" + info.nome + "). Analise de novo.");
-  const sel = rev.sug.filter((x) => x.marcado), de = (t) => sel.filter((x) => x.tipo === t), feitos = [];
+  const sel = rev.sug.filter((x) => x.marcado), de = (t) => sel.filter((x) => x.tipo === t && !x.aviso), feitos = [];
   if (!sel.length) throw new Error("Nenhuma sugestão marcada.");
-  if ($("rv_copia").checked) { const cp = await jsxJson("mp_copiaSeguranca()"); log("Cópia de segurança: \"" + cp.nome + "\" (no painel Projeto).", "ok"); }
+  let copia = "";
+  if ($("rv_copia").checked) { const cp = await jsxJson("mp_copiaSeguranca()"); copia = cp.nome; log("Cópia de segurança: \"" + cp.nome + "\" (no painel Projeto).", "ok"); }
   const sfx = [];   // {arquivo, t} — todos os sons entram juntos no fim
   // 0) enquadramento: escala que preenche o quadro
   const enq = de("enquadre");
@@ -109,18 +110,26 @@ const fazRevAplicar = async (opc = {}) => {
     const r = await jsxJson("mp_inserir(" + str(JSON.stringify([...pico, ...resto])) + ", " + c.trilha + ", \"SFX\", true)");
     log(r.inseridos + " som(ns) na A" + (c.trilha + 1) + " (whoosh nas transições, ding/pop nos selos)", "ok");
   }
-  const manuais = sel.filter((x) => x.tipo === "piscando" || x.tipo === "legenda" || (x.tipo === "buraco" && !x.tela));
+  const manuais = sel.filter(soAviso);
   if (manuais.length) log(manuais.length + " sugestão(ões) ficam com você (cortes piscando, buracos de quadros, legenda): são ajustes de corte que o painel não faz sozinho.", "aviso");
   guardaFeitos(rev.mapa.nome, feitos);
   try { await jsxJson("mp_limparRevisor()"); } catch (e) {}
   await analisaRevisor(rev.palavras);
   log("Pronto: " + feitos.length + " sugestão(ões) aplicadas. Ctrl+Z desfaz passo a passo" + ($("rv_copia").checked ? ", e a cópia de segurança está no painel Projeto" : "") + ".", "ok");
+  return { feitos, copia };
 };
 $("bRevAplicar").addEventListener("click", () => tarefa("Aplicar sugestões do Revisor", () => fazRevAplicar()));
 // "tempo real": a cada 5 s compara a impressão digital da timeline e reanalisa se mudou (sem transcrever de novo)
+let revLendo = false;
 setInterval(async () => {
-  if (!$("rv_auto").checked || !rev || ocupado || !$("aba-rev").classList.contains("on")) return;
+  if (revLendo) return;
+  const naAba = rev && $("aba-rev").classList.contains("on"); if (!$("rv_auto").checked || ocupado || (!naAba && !janelaRevisor())) return;
   let a = ""; try { a = (await jsxJson("mp_assinaturaTimeline()")).ass; } catch (e) { return; }
   if (!a || a === revAss) return;
-  try { const r = await analisaRevisor(rev.palavras); log("🔎 Timeline mudou: " + r.sug.length + " sugestão(ões) agora.", "fraco"); } catch (e) {}
+  revLendo = true;
+  try {
+    const mesma = rev && revAss.split("|")[0] === a.split("|")[0], pronta = await falaPronta();   // outra sequência: a fala de antes não serve
+    if (ocupado) return;
+    const r = await analisaRevisor(pronta.length || !mesma ? pronta : rev.palavras, { leve: true }); if (naAba) log("🔎 Timeline mudou: " + r.sug.length + " sugestão(ões) agora.", "fraco");
+  } catch (e) { revAss = a; } finally { revLendo = false; }
 }, 5000);

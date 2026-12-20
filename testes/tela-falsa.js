@@ -16,14 +16,14 @@ function abrir(scripts) {
   }
   for (const m of html.matchAll(/<(\w+)([^>]*)\sid="([^"]+)"([^>]*)>/g)) { const e = els[m[3]] = new El(m[3], m[1]), at = m[2] + m[4]; e.value = (at.match(/value="([^"]*)"/) || [])[1] || ""; e.type = (at.match(/type="([^"]*)"/) || [])[1] || ""; e.checked = /\schecked/.test(at); }
   const doc = new El("document"); Object.assign(doc, { body: new El("body"), documentElement: new El("html"), getElementById: (id) => { if (!els[id]) { faltam.add(id); return null; } return els[id]; }, createElement: (t) => new El("", t), createTextNode: (t) => ({ textContent: t }), execCommand() {} });
-  const guarda = {}, rel = [];
+  const guarda = {}, rel = [], bus = {}, enviados = [];
   const ctx = { document: doc, console, URL, Buffer, process, Promise, Image: El, Audio: El, navigator: {}, getComputedStyle: () => ({}), requestAnimationFrame() {},
     localStorage: { getItem: (k) => (k in guarda ? guarda[k] : null), setItem: (k, v) => { guarda[k] = String(v); }, removeItem: (k) => delete guarda[k] },
     setTimeout: (f, ms) => { rel.push("t" + ms); return 0; }, setInterval: (f, ms) => { rel.push("i" + ms); return 0; }, clearTimeout() {}, clearInterval() {},
-    require, addEventListener: (ev) => { const k = "window:" + ev; ouvintes[k] = (ouvintes[k] || 0) + 1; }, __adobe_cep__: { getSystemPath: () => "file:///" + encodeURI(PAINEL.replace(/\\/g, "/")), evalScript: (c, cb) => cb && cb('{"ok":false,"erro":"tela falsa"}') } };
+    require, addEventListener: (ev) => { const k = "window:" + ev; ouvintes[k] = (ouvintes[k] || 0) + 1; }, __adobe_cep__: { getSystemPath: () => "file:///" + encodeURI(PAINEL.replace(/\\/g, "/")), addEventListener: (t, f) => (bus[t] = bus[t] || []).push(f), dispatchEvent: (e) => { enviados.push(e); for (const f of bus[e.type] || []) f(e); }, evalScript: (c, cb) => cb && cb('{"ok":false,"erro":"tela falsa"}') } };
   ctx.window = ctx; vm.createContext(ctx);
   const lista = scripts || [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => path.join(PAINEL, m[1]));
   for (const arq of lista) { try { vm.runInContext(fs.readFileSync(arq, "utf8"), ctx, { filename: arq }); } catch (e) { erros.push(path.basename(arq) + ": " + e.message); } }
-  return { ctx, ouvintes, erros, faltam: [...faltam], relogios: rel.sort(), log: els.log.children.map((x) => x.textContent), roda: (c) => vm.runInContext(c, ctx) };
+  return { ctx, enviados, ouvintes, erros, faltam: [...faltam], relogios: rel.sort(), log: els.log.children.map((x) => x.textContent), roda: (c) => vm.runInContext(c, ctx) };
 }
 module.exports = { abrir, PAINEL };

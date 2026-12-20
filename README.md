@@ -67,6 +67,7 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
   - **sem frasco ou embalagem em destaque:** para criativos em que o produto não aparece;
   - **só homens idosos:** descarta clipes com mulher, jovem, criança ou casal, pela imagem e pelo nome do arquivo. Não mexe no avatar;
   - **pastas ignoradas:** nomes de pasta que a busca pula, como referências e memes (em ⚙️ Ajustes).
+- **🔎 Feital Revisor (janela separada):** em **Janela → Extensões → Feital Revisor**. Deixe do lado da timeline: ele confere sozinho quando algo muda, mostra o que achou por grupo (imagem, corte, transições, som, selos, legenda), leva a agulha até o ponto e aplica o que você marcar, guardando uma cópia antes. Usa o painel Feital Studio, que precisa estar aberto. Depois de atualizar, feche e abra o Premiere uma vez para a janela aparecer no menu.
 - **🪄 Montar em etapas:** Corte → Avatar → B-roll → Legenda (com os selos) → Acabamento. Em cada parada dá para aprovar, refazer, pular ou seguir sem parar, e as paradas são escolhidas nas caixinhas "Parar pra eu aprovar". Antes de cada etapa o painel guarda uma cópia da sequência; clicar numa etapa já feita volta para antes dela. Se o Premiere fechar no meio, o painel mostra onde parou.
 - **🪄 Montar com plano:** corta, nivela, põe a trilha e escolhe os b-rolls; depois para e mostra o plano (régua do tempo, miniaturas, transições, selos e destaques) para você trocar o que quiser antes de colocar o resto.
   - B-roll que começa ou termina a menos de 0,5 s de um corte é esticado até o corte, sem piscadas.
