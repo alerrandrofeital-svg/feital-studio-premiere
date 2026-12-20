@@ -16,6 +16,9 @@ function mp_ok(d) { d = d || {}; d.ok = true; return mp_json(d); }
 function mp_erro(msg) { return mp_json({ ok: false, erro: String(msg) }); }
 function mp_seq() { return app.project ? app.project.activeSequence : null; }
 
+// projeto aberto, mesmo sem nenhuma sequência
+function mp_projeto() { try { return mp_ok({ projeto: (app.project && app.project.path) || "" }); } catch (e) { return mp_erro(e); } }
+
 function mp_info() {
   try {
     var s = mp_seq();

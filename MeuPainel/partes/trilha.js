@@ -9,8 +9,9 @@ let seqT = null, vistoT = "", releT = false, querT = null;   // querT = { seq, v
 // a montagem guardada é de outra sequência? A pronta (ou de outro projeto) sai da frente e a trilha fica livre pra sequência aberta;
 // a que está no meio, no mesmo projeto, continua à vista (você pode só estar comparando com a cópia), com um atalho pra começar outra
 function outraT(st) {
-  if (!st || ocupado || !seqT || !seqT.id || seqT.id === st.seqId) return null;
+  if (!st || ocupado || !seqT || seqT.id === st.seqId) return null;
   const outroProjeto = !!st.projeto && !!seqT.projeto && st.projeto.toLowerCase() !== seqT.projeto.toLowerCase();
+  if (!seqT.id) return outroProjeto ? (querT && querT.seq === "" ? querT.ver : "nova") : null;   // projeto novo, ainda sem sequência
   if (!outroProjeto && seqT.nome === st.seqNome) return null;
   return querT && querT.seq === seqT.id ? querT.ver : st.fase === "fim" || outroProjeto ? "nova" : "montagem";
 }
@@ -61,8 +62,8 @@ function desenhaTrilha() {
   const n = st ? st.ordem.indexOf(st.atual) + 1 : 0, ligadas = etapasT.filter((e) => e.chave.checked).length;
   $("t_dica").textContent = rodando ? "Etapa " + n + " de " + st.ordem.length : !st ? (ligadas ? ligadas + " etapas ligadas. A sequência original não é mexida." : "Ligue pelo menos uma etapa.") : st.fase === "fim" ? "Agora é o seu pente fino." : "Parei na etapa " + n + " de " + st.ordem.length + ". Dá pra continuar outro dia.";
   $("bMontar").disabled = !ligadas;
-  const nome = st ? st.seqNome : seqT ? seqT.nome : "Nenhuma sequência aberta"; $("t_seq").textContent = $("t_seq").title = nome;
-  $("t_info").textContent = seqT && (!st || st.seqNome === seqT.nome) ? tempoT(seqT.duracao || 0) : st ? "sequência da montagem" : "";
+  const nome = st ? st.seqNome : seqT && seqT.id ? seqT.nome : "Nenhuma sequência aberta"; $("t_seq").textContent = $("t_seq").title = nome;
+  $("t_info").textContent = !st && seqT && !seqT.id ? "crie ou abra uma sequência" : seqT && seqT.id && (!st || st.seqNome === seqT.nome) ? tempoT(seqT.duracao || 0) : st ? "sequência da montagem" : "";
   $("mx_estilo").disabled = !!st;
 }
 
@@ -93,5 +94,6 @@ $("t_frases").addEventListener("click", () => { window.mpAbrirAba("leg"); $("cai
 $("bPausar").addEventListener("click", () => { if (montarPend) { montarPend.pausar = !montarPend.pausar; desenhaTrilha(); } });
 const naTrilha = () => $("aba-ini").classList.contains("on");
 setInterval(() => { if (naTrilha()) { leEspelhos(); desenhaTrilha(); } }, 400);
-async function leSeqT() { if (!naTrilha() || ocupado || document.hidden) return; try { const i = await jsxJson("mp_info()"); seqT = { nome: i.nome, duracao: i.duracao, id: i.id, projeto: i.projeto || "" }; } catch (e) { seqT = null; } }
+async function leSeqT() { if (!naTrilha() || ocupado || document.hidden) return; try { const i = await jsxJson("mp_info()"); seqT = { nome: i.nome, duracao: i.duracao, id: i.id, projeto: i.projeto || "" }; }
+  catch (e) { try { const p = await jsxJson("mp_projeto()"); seqT = { nome: "", duracao: 0, id: "", projeto: p.projeto || "" }; } catch (e2) { seqT = null; } } }
 setInterval(leSeqT, 3000); setTimeout(leSeqT, 300);
