@@ -13,8 +13,8 @@ Tudo roda **no seu computador**. A transcrição é local (whisper.cpp), as lege
 1. Abra a página **[Releases](../../releases)** e baixe o `Setup.Feital.Studio.x.y.z.exe` mais recente. Para a busca de b-roll e de música por IA, baixe também o `Setup.Feital.Studio.IA.x.y.z.exe` (opcional).
 2. **Feche o Premiere** e rode o instalador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**: o instalador não tem assinatura digital.
 3. Abra o Premiere e vá em **Janela → Extensões → Feital Studio**.
-4. Na aba **⚙️ Ajustes**, clique em **Testar conexão**.
-5. *(Com o pacote de IA)* Em **⚙️ Ajustes → 📁 Pastas do b-roll**, adicione as suas pastas de vídeos, imagens, músicas e efeitos. Depois clique em **🔄 atualizar índice de assets** na aba Vídeos. Na primeira vez o painel baixa os modelos de IA (cerca de 3 GB); depois funciona sem internet.
+4. Em **Ajustes** (ícone no topo, à direita), clique em **Testar conexão**.
+5. *(Com o pacote de IA)* Em **Ajustes → 📁 Pastas do b-roll**, adicione as suas pastas de vídeos, imagens, músicas e efeitos. Depois clique em **🔄 atualizar índice de assets** na ferramenta B-roll. Na primeira vez o painel baixa os modelos de IA (cerca de 3 GB); depois funciona sem internet.
 
 O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com o navegador e as fontes, e um pacote de sons próprios. **Não precisa de internet nem de administrador.** Ele instala só para o usuário atual e libera painéis sem assinatura (`PlayerDebugMode`) no registro.
 
@@ -69,13 +69,14 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
   - **só homens idosos:** descarta clipes com mulher, jovem, criança ou casal, pela imagem e pelo nome do arquivo. Não mexe no avatar;
   - **pastas ignoradas:** nomes de pasta que a busca pula, como referências e memes (em ⚙️ Ajustes).
 - **🔎 Feital Revisor (janela separada):** em **Janela → Extensões → Feital Revisor**. Deixe do lado da timeline: ele confere sozinho quando algo muda, mostra o que achou por grupo (imagem, corte, transições, som, selos, legenda), leva a agulha até o ponto e aplica o que você marcar, guardando uma cópia antes. Usa o painel Feital Studio, que precisa estar aberto. Depois de atualizar, feche e abra o Premiere uma vez para a janela aparecer no menu.
-- **Aba Montar (trilha de etapas):** Corte → Avatar → Música e sons → B-rolls → Legendas (com os selos) → Acabamento. Cada etapa liga e desliga, tem os ajustes principais dela e mostra em que pé está; o que precisa de você aparece dentro da própria etapa, e dá para pausar no fim da etapa que está rodando. Em cada parada dá para aprovar, refazer, pular ou seguir sem parar, e as paradas são escolhidas nas caixinhas "Parar pra eu aprovar". Antes de cada etapa o painel guarda uma cópia da sequência; clicar numa etapa já feita volta para antes dela. Se o Premiere fechar no meio, o painel mostra onde parou.
+- **Ferramentas avulsas:** Corte, Legenda, B-roll, Avatar, Câmera, Transições, Sons, Pintar seleção, Revisor e Exportar ficam numa gaveta no fim da tela Montar. Cada uma abre numa tela só dela; o nome no topo troca direto de uma para outra.
+- **Tela Montar (trilha de etapas):** Corte → Avatar → Música e sons → B-rolls → Legendas (com os selos) → Acabamento. Cada etapa liga e desliga, tem os ajustes principais dela e mostra em que pé está; o que precisa de você aparece dentro da própria etapa, e dá para pausar no fim da etapa que está rodando. Em cada parada dá para aprovar, refazer, pular ou seguir sem parar, e as paradas são escolhidas nas caixinhas "Parar pra eu aprovar". Antes de cada etapa o painel guarda uma cópia da sequência; clicar numa etapa já feita volta para antes dela. Se o Premiere fechar no meio, o painel mostra onde parou.
 - **🪄 Montar com plano:** corta, nivela, põe a trilha e escolhe os b-rolls; depois para e mostra o plano (régua do tempo, miniaturas, transições, selos e destaques) para você trocar o que quiser antes de colocar o resto.
   - B-roll que começa ou termina a menos de 0,5 s de um corte é esticado até o corte, sem piscadas.
   - Não entra flash entre dois pedaços do mesmo avatar.
   - O plano tem o botão 📝 para conferir o texto da legenda antes de continuar.
 - **📁 Material deste bloco:** escolha vídeos e fotos soltos (vários de uma vez) ou pastas inteiras, feitos para este vídeo (Flow, Veo, gravações). O painel lê só isso, sem refazer o índice, e encaixa cada arquivo na frase que combina. O que não combina com nenhuma frase fica de sugestão, e o "➕ mais" mostra a lista inteira. Pôs mais arquivos depois? "🔄 Encaixar de novo" refaz a escolha quantas vezes quiser, sem mexer no que você trocou à mão, e ao colocar de novo só muda o que mudou. O mesmo material pode aparecer em todos os criativos do bloco (caixinha ligada) e, se você ligar, repetir no mesmo vídeo quando combina muito. A lista é lembrada por projeto do Premiere. A janela de escolher pasta é a do Explorador (`escolher.ps1`): entra em atalhos, mostra os arquivos e fixa na lateral as pastas já usadas. Usa o SigLIP 2 e os modelos locais `qwen3:8b` e `qwen3-vl:8b` (Ollama); sem o Ollama, casa só pela imagem e erra mais.
-- **Mesma escolha na aba e no Montar:** a aba Vídeos pula os trechos pintados do avatar e, com a V1 vazia, cobre o resto para não ficar tela preta. A régua mostra avatar, biblioteca e material do bloco.
+- **Mesma escolha na ferramenta e no Montar:** a ferramenta B-roll pula os trechos pintados do avatar e, com a V1 vazia, cobre o resto para não ficar tela preta. A régua mostra avatar, biblioteca e material do bloco.
 - **🔗 Emendar cenas de b-roll:** na lista de b-rolls (e no plano), o 🔗 faz a cena continuar o vídeo da cena de cima. Duas, três ou mais cenas viram um b-roll só, sem corte. Clicar numa miniatura de qualquer cena do grupo troca o vídeo do grupo todo, e um aviso aparece se o vídeo for curto demais.
 - **🔍 Punch-in:** zoom de 110 a 115% nas ênfases e nas mudanças de frase, seco ou gradual, pelo efeito Transformar.
 - **✨ Transições de contexto:** entram nas entradas e saídas de um clipe de certa cor (por exemplo, o avatar).
@@ -130,7 +131,7 @@ powershell -ExecutionPolicy Bypass -File MeuPainel\instalar.ps1
 ```
 
 - Para depurar, crie `MeuPainel/.debug`, a porta de depuração do CEP. Esse arquivo não vai para o repositório.
-- Os caminhos padrão em `partes/base.js` (`PADRAO`) apontam para a máquina do autor. Ajuste-os na aba Ajustes ou use o modo portátil.
+- Os caminhos padrão em `partes/base.js` (`PADRAO`) apontam para a máquina do autor. Ajuste-os em Ajustes ou use o modo portátil.
 
 **Gerar um instalador novo:**
 1. Mude `#define Versao` em `instalador/feital-studio.iss`.

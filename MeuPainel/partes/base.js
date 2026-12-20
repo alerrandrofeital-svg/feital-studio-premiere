@@ -123,7 +123,7 @@ for (const [btn, chave, titulo] of [["addPastaVid", "pastas", "Pasta de vídeos 
     const n = lerCfgIndice(); n[chave] = n[chave] || [];
     if (n[chave].some((x) => path.resolve(x).toLowerCase() === path.resolve(p).toLowerCase())) return;
     n[chave].push(path.resolve(p)); if (chave === "pastas" && n.processos == null) Object.assign(n, { processos: 4, lote: 400 });
-    gravarCfgIndice(n); desenhaPastas(); log("Pasta adicionada: " + p + ". Clique em 🔄 atualizar índice na aba Vídeos.", "ok");
+    gravarCfgIndice(n); desenhaPastas(); log("Pasta adicionada: " + p + ". Clique em 🔄 atualizar índice na ferramenta B-roll.", "ok");
   });
 }
 setTimeout(() => { try { desenhaPastas(); } catch (e) {} }, 0);

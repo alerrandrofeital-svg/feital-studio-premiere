@@ -121,11 +121,6 @@
     .acoesLog { margin-top: 8px; } .acoesLog button { flex: 1; text-align: center; }
     #log { margin-top: 8px; height: 220px; overflow: auto; padding: 6px 8px; background: #161616; border: 1px solid var(--borda); border-radius: 6px; font: 11px/1.45 Consolas, monospace; white-space: pre-wrap; }
     #log .ok { color: var(--ok); } #log .aviso { color: var(--aviso); } #log .erro { color: var(--erro); } #log .titulo { color: #fff; margin-top: 4px; }
-    .abas { position: sticky; top: -10px; z-index: 5; display: flex; gap: 4px; margin: -10px -10px 10px; padding: 8px 10px 0; background: var(--fundo); border-bottom: 1px solid var(--borda); }
-    .abas button { flex: 1; width: auto; margin: 0; padding: 7px 4px 8px; text-align: center; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--fraco); white-space: nowrap; }
-    .abas button:hover { color: #fff; border-color: transparent; border-bottom-color: #5a5a5a; }
-    .abas button.sel { color: #fff; border-bottom-color: var(--destaque); }
-    body.ocupado .abas button { opacity: 1; pointer-events: auto; }
     .aba { display: none; } .aba.on { display: block; }
     .temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
     .tema { width: auto; margin: 0; padding: 6px; text-align: center; font-size: 11px; }
@@ -154,6 +149,7 @@
   </style>
   <link rel="stylesheet" href="tema-vidro.css" id="cssVidro" />
   <link rel="stylesheet" href="trilha.css" />
+  <link rel="stylesheet" href="gaveta.css" />
   <script>
     // tema salvo: aplica antes de desenhar, pra não piscar
     (function () { let t = "vitral"; try { t = localStorage.getItem("meupainel_tema") || "vitral"; } catch (e) {}
@@ -162,9 +158,30 @@
 <style>#mx_planoBox .quadro{width:54px;height:72px;flex:0 0 54px;position:relative;overflow:hidden;border-radius:4px;cursor:pointer;background:#222}#mx_planoBox .quadro img,#mx_planoBox .quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#mx_planoBox .quadro .barra{display:none}</style>
 </head>
 <body>
-  <nav class="abas">
-    <button data-aba="ini" title="Montar"><i>🎬</i> <span>Montar</span></button><button data-aba="cor" title="Corte"><i>✂️</i> <span>Corte</span></button><button data-aba="leg" title="Legendas"><i>💬</i> <span>Legendas</span></button><button data-aba="vid" title="Vídeos"><i>📽️</i> <span>Vídeos</span></button><button data-aba="som" title="Sons"><i>🔊</i> <span>Sons</span></button><button data-aba="exp" title="Exportar"><i>📦</i> <span>Exportar</span></button><button data-aba="rev" title="Revisor"><i>🔎</i> <span>Revisor</span></button><button data-aba="cfg" title="Ajustes"><i>⚙️</i> <span>Ajustes</span></button>
-  </nav>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="g-olho" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="g-seta" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="g-ajustes" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="g-ferramenta" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></symbol>
+    <symbol id="g-tesoura" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 18M8 15.5L20 6"/></symbol>
+    <symbol id="g-texto" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
+    <symbol id="g-filme" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="g-camera" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></symbol>
+    <symbol id="g-export" viewBox="0 0 24 24"><path d="M12 4v11M7 9l5-5 5 5M5 19h14"/></symbol>
+    <symbol id="g-som" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+    <symbol id="g-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="g-pincel" viewBox="0 0 24 24"><path d="M19 4l-8 8M14 3l7 7"/><path d="M10 13c-3 0-5 2-5 5 0 1-1 2-2 2 2 1 6 1 8-1 1.5-1.5 1.5-4-1-6z"/></symbol>
+    <symbol id="g-troca" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  </svg>
+  <header class="gTopo">
+    <div class="gMarca"><span class="gFs">FS</span><b>Feital Studio</b></div>
+    <button id="gVolta" class="gIcone" title="Voltar pro Montar" aria-label="Voltar pro Montar"><svg class="i"><use href="#g-seta"/></svg></button>
+    <select id="gQual" title="Trocar de ferramenta" aria-label="Trocar de ferramenta"></select>
+    <span class="gVao"></span>
+    <button id="gFerr" class="gIcone" title="Ferramentas avulsas" aria-label="Ferramentas avulsas"><svg class="i"><use href="#g-ferramenta"/></svg></button>
+    <button id="gRev" class="gIcone" title="Abrir o Feital Revisor" aria-label="Abrir o Feital Revisor"><svg class="i"><use href="#g-olho"/></svg></button>
+    <button id="gCfg" class="gIcone" title="Ajustes" aria-label="Ajustes"><svg class="i"><use href="#g-ajustes"/></svg></button>
+  </header>
   <section class="aba" id="aba-ini">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="t-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
@@ -213,7 +230,7 @@
         <div class="cab"><h3>B-rolls</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_broll" checked aria-label="Pôr b-rolls" /></div>
         <p class="tRes">Escolhe um vídeo pra cada frase</p><div class="vaga"></div>
         <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
-          <label class="opcao">Quantos<select data-espelho="r_freq"></select></label>
+          <label class="opcao" title="Com o avatar pintado, o b-roll sempre cobre tudo que está fora da cor dele">Quantos (sem avatar pintado)<select data-espelho="r_freq"></select></label>
           <label class="opcao">Tamanho<select data-espelho="r_tam"></select></label>
           <label class="opcao" title="Para vídeos de próstata / saúde masculina: descarta clipes com mulher, jovem ou criança em cena. Comida, objetos, 3D e paisagens continuam valendo.">Só homens idosos<input type="checkbox" class="chave" id="mx_homens" /></label>
           <label class="opcao" title="Mostra as miniaturas antes de colocar, pra você trocar">Parar pra eu escolher<input type="checkbox" class="chave" id="mx_plano" checked /></label>
@@ -238,25 +255,9 @@
           <label class="opcao">Transições<input type="checkbox" class="chave" data-espelho="rv_trans" /></label>
         </div></details></div></li>
     </ol>
+    <details id="gaveta" class="gaveta"><summary><svg class="i"><use href="#g-ferramenta"/></svg>Ferramentas avulsas<small id="gQuantas"></small><svg class="i seta"><use href="#g-seta"/></svg></summary><div id="gGrade" class="gGrade"></div></details>
   </section>
   <section class="aba" id="aba-cor">
-    <details id="caixaPrimeiro" open>
-      <summary>⚡ Primeiro corte (tudo de uma vez)</summary>
-      <small class="desc">Com a narração na V1 (ou A1): corta as pausas, coloca SFX, trilha e legenda e prepara os b-rolls. Cada etapa usa as opções da sua aba. Vários criativos na mesma sequência? Deixe um espaço vazio entre eles: cada um é cortado no seu lugar e ganha a sua música.</small>
-      <label class="check" style="margin-top:6px"><input type="checkbox" id="p_corte" checked /> cortar pausas (opções logo abaixo)</label>
-      <label class="check"><input type="checkbox" id="p_sfx" checked /> SFX pela fala (regras.txt)</label>
-      <label class="check"><input type="checkbox" id="p_nivel" checked /> nivelar a voz (padrão de redes sociais, −14 LUFS)</label>
-      <label class="check"><input type="checkbox" id="p_trilha" checked /> trilha com volume constante abaixo da voz</label>
-      <div class="linha" style="margin:4px 0 0 22px">
-        <input id="p_musica" title="O que buscar no índice de áudio" placeholder="trilha calma inspiradora" />
-        <select id="p_vol" title="Volume da música (constante, sem pontos de volume)" style="width:auto"><option value="20">música baixa (20 dB abaixo da voz)</option><option value="16" selected>música média (16 dB abaixo)</option><option value="12">música alta (12 dB abaixo)</option></select>
-        <select id="p_atr" title="Trilha de áudio da música" style="width:auto"><option value="2">A3</option><option value="3">A4</option><option value="4">A5</option><option value="1">A2</option></select>
-      </div>
-      <label class="check"><input type="checkbox" id="p_leg" checked /> legenda animada (estilo da aba Legendas)</label>
-      <label class="check"><input type="checkbox" id="p_broll" checked /> b-roll pela fala (opções da aba Vídeos)</label>
-      <label class="check" style="margin-left:22px"><input type="checkbox" id="p_revisar" checked /> parar pra eu revisar os b-rolls antes de colocar</label>
-      <button id="bPrimeiro" style="margin-top:8px">⚡ Fazer o primeiro corte<small>Pode levar alguns minutos (a legenda é a parte mais demorada)</small></button>
-    </details>
     <details open>
       <summary>✂️ Cortar silêncios e takes repetidos</summary>
       <small class="desc">Use com a narração bruta na V1 (ou A1). Cria uma cópia "(cortada)" da sequência; a original não é mexida. O que estiver em outras trilhas fica onde está.</small>
@@ -270,21 +271,22 @@
       <div id="k_res" class="auto"></div>
       <button id="bCortar" style="display:none">✂️ Criar sequência cortada<small>Monta a cópia só com os trechos que ficam</small></button>
     </details>
-    <details id="caixaAvatar">
-      <summary>🎭 Trechos do avatar (HeyGen)</summary>
-      <small class="desc">Lê a fala da A1 e escolhe, em cada criativo, as frases boas pro avatar. Você confere, e um botão pinta tudo e exporta os áudios pro HeyGen. Use logo depois do corte, antes de b-roll, câmera e efeitos (pintar recria os clipes da V1/A1). As marcações faladas "hook 1"/"hook 2" separam as partes.</small>
-      <div class="linha" style="margin-top:6px">
-        <select id="v_cob" title="Quanto do tempo de fala pode ser avatar (no máximo)"><option value="0.3">avatar em pouco (até 30%)</option><option value="0.45" selected>avatar médio (até 45%)</option><option value="0.6">avatar em bastante (até 60%)</option></select>
+    <details id="caixaPrimeiro">
+      <summary>⚡ Primeiro corte sem pausas (o jeito antigo do Montar)</summary>
+      <small class="desc">Com a narração na V1 (ou A1): corta as pausas, coloca SFX, trilha e legenda e prepara os b-rolls. Cada etapa usa as opções da sua aba. Vários criativos na mesma sequência? Deixe um espaço vazio entre eles: cada um é cortado no seu lugar e ganha a sua música.</small>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="p_corte" checked /> cortar pausas (opções logo abaixo)</label>
+      <label class="check"><input type="checkbox" id="p_sfx" checked /> SFX pela fala (regras.txt)</label>
+      <label class="check"><input type="checkbox" id="p_nivel" checked /> nivelar a voz (padrão de redes sociais, −14 LUFS)</label>
+      <label class="check"><input type="checkbox" id="p_trilha" checked /> trilha com volume constante abaixo da voz</label>
+      <div class="linha" style="margin:4px 0 0 22px">
+        <input id="p_musica" title="O que buscar no índice de áudio" placeholder="trilha calma inspiradora" />
+        <select id="p_vol" title="Volume da música (constante, sem pontos de volume)" style="width:auto"><option value="20">música baixa (20 dB abaixo da voz)</option><option value="16" selected>música média (16 dB abaixo)</option><option value="12">música alta (12 dB abaixo)</option></select>
+        <select id="p_atr" title="Trilha de áudio da música" style="width:auto"><option value="2">A3</option><option value="3">A4</option><option value="4">A5</option><option value="1">A2</option></select>
       </div>
-      <button id="bAvAnalisar" style="margin-top:8px">🔍 Escolher os trechos<small>Lê a fala e marca as frases do avatar; desmarque ou marque o que quiser</small></button>
-      <div id="v_res" class="auto"></div>
-      <div id="v_acoes" style="display:none">
-        <div id="v_nome"><div class="linha" style="margin-top:6px"><input id="v_codAv" placeholder="C175" title="Código do primeiro criativo da sequência; os outros seguem a numeração" style="flex:0 0 80px" /><select id="v_corAv" title="Cor dos trechos do avatar"></select></div>
-        <small class="desc" id="v_exemploAv"></small></div>
-        <button id="bAvTudo" style="margin-top:6px">💾 Pintar e exportar tudo<small>Pinta os trechos e salva os .mp3 de uma vez</small></button>
-        <button id="bAvPintar">🎨 Pintar na timeline<small>Sem exportar: pra quando o avatar já está inteiro na V1</small></button>
-      </div>
-      <small class="desc" style="margin-top:8px">Pasta, complemento do nome e "um .mp3 por criativo" ficam na aba 📦 Exportar → 🎨 Exportar trechos por cor. Lá também dá pra exportar de novo se você mudar a cor de algum clipe à mão.</small>
+      <label class="check"><input type="checkbox" id="p_leg" checked /> legenda animada (estilo da ferramenta Legenda)</label>
+      <label class="check"><input type="checkbox" id="p_broll" checked /> b-roll pela fala (opções da ferramenta B-roll)</label>
+      <label class="check" style="margin-left:22px"><input type="checkbox" id="p_revisar" checked /> parar pra eu revisar os b-rolls antes de colocar</label>
+      <button id="bPrimeiro" style="margin-top:8px">⚡ Fazer o primeiro corte<small>Pode levar alguns minutos (a legenda é a parte mais demorada)</small></button>
     </details>
   </section>
   <section class="aba" id="aba-leg">
@@ -394,6 +396,8 @@
     <div id="b_res" class="resultados"></div>
     <button id="bIndice" class="mini" title="Processa só os arquivos novos, alterados ou movidos nas suas pastas de assets. Use quando adicionar vídeos novos.">🔄 atualizar índice de assets</button>
   </details>
+  </section>
+  <section class="aba" id="aba-cam">
     <details id="caixaPunch" open>
       <summary>🔍 Punch-in (zoom)</summary>
       <small class="desc">Põe o efeito Transformar nos clipes da trilha escolhida (avatar, rosto falando, b-roll…) e anima a escala dele. A Escala do Movimento fica livre pra você ajustar o enquadramento. Não reconhece pessoas: vale pra qualquer clipe daquela trilha.</small>
@@ -407,6 +411,21 @@
       <input id="z_chaves" placeholder="próstata, cirurgia, nunca, segredo, grátis" />
       <div class="linha" style="margin-top:8px"><button id="bPunch">🔍 Aplicar punch-in</button><button id="bPunchTirar">↩️ Tirar</button></div>
     </details>
+    <details open>
+      <summary>🎥 Câmera no rosto</summary>
+      <small class="desc">Uma IA acha o rosto quadro a quadro e anima um efeito Transformar pra câmera acompanhar a pessoa (o Movimento fica livre pra você ajustar). Selecione os clipes do avatar na timeline (sem seleção: todos os clipes da V1).</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="cm_modo" title="Como a câmera se mexe">
+          <option value="segue" selected>Segue o rosto + aproxima devagar (Podcast cinema)</option>
+          <option value="punch">Punch alternado: aberto / fechado a cada corte (Punch rápido)</option>
+          <option value="centro">Só acompanha o rosto, sem zoom</option>
+        </select>
+        <select id="cm_forca" title="Quanto a câmera aproxima / quão fechado fica o punch"><option value="suave">suave</option><option value="medio" selected>médio</option><option value="forte">forte</option></select>
+      </div>
+      <div class="linha" style="margin-top:6px"><button id="bCamera">🎥 Aplicar câmera no rosto</button><button id="bCameraTirar" title="Tira os quadros-chave de Posição e Escala dos clipes (volta ao enquadramento parado)">↺ Tirar</button></div>
+    </details>
+  </section>
+  <section class="aba" id="aba-tra">
     <details id="caixaTrans" open>
       <summary>✨ Transições</summary>
       <small class="desc">Nas entradas e saídas do avatar (pela cor do clipe na timeline). As transições se revezam entre as marcadas, cada uma com o som dela. Use depois do punch-in, porque os dois mexem no efeito Transformar.</small>
@@ -430,6 +449,31 @@
         <input id="t_click_arq" title="Som do clique" />
       </div>
       <button id="bTrans" style="margin-top:8px">✨ Aplicar transições<small>Entrada e saída do avatar + cliques entre b-rolls</small></button>
+    </details>
+  </section>
+  <section class="aba" id="aba-av">
+    <details id="caixaAvatar" open>
+      <summary>🎭 Trechos do avatar (HeyGen)</summary>
+      <small class="desc">Lê a fala da A1 e escolhe, em cada criativo, as frases boas pro avatar. Você confere, e um botão pinta tudo e exporta os áudios pro HeyGen. Use logo depois do corte, antes de b-roll, câmera e efeitos (pintar recria os clipes da V1/A1). As marcações faladas "hook 1"/"hook 2" separam as partes.</small>
+      <div class="linha" style="margin-top:6px">
+        <select id="v_cob" title="Quanto do tempo de fala pode ser avatar (no máximo)"><option value="0.3">avatar em pouco (até 30%)</option><option value="0.45" selected>avatar médio (até 45%)</option><option value="0.6">avatar em bastante (até 60%)</option></select>
+      </div>
+      <button id="bAvAnalisar" style="margin-top:8px">🔍 Escolher os trechos<small>Lê a fala e marca as frases do avatar; desmarque ou marque o que quiser</small></button>
+      <div id="v_res" class="auto"></div>
+      <div id="v_acoes" style="display:none">
+        <div id="v_nome"><div class="linha" style="margin-top:6px"><input id="v_codAv" placeholder="C175" title="Código do primeiro criativo da sequência; os outros seguem a numeração" style="flex:0 0 80px" /><select id="v_corAv" title="Cor dos trechos do avatar"></select></div>
+        <small class="desc" id="v_exemploAv"></small></div>
+        <button id="bAvTudo" style="margin-top:6px">💾 Pintar e exportar tudo<small>Pinta os trechos e salva os .mp3 de uma vez</small></button>
+        <button id="bAvPintar">🎨 Pintar na timeline<small>Sem exportar: pra quando o avatar já está inteiro na V1</small></button>
+      </div>
+      <small class="desc" style="margin-top:8px">Pasta, complemento do nome e "um .mp3 por criativo" ficam em Exportar → 🎨 Exportar trechos por cor. Lá também dá pra exportar de novo se você mudar a cor de algum clipe à mão.</small>
+    </details>
+  </section>
+  <section class="aba" id="aba-pin">
+    <details open>
+      <summary>🖌️ Pintar a seleção</summary>
+      <small class="desc">Selecione os clipes na timeline, escolha a cor e pinte. O painel consegue ler esta cor; a pintada direto no Premiere, nem sempre.</small>
+      <div class="linha" style="margin-top:6px"><select id="pin_cor" title="Cor"></select><button id="bPin">🖌️ Pintar a seleção</button></div>
     </details>
   </section>
   <section class="aba" id="aba-som">
@@ -542,31 +586,11 @@
         <div class="linha" style="margin-top:6px"><button id="bRevMarcar">📍 Marcar na timeline</button><button id="bRevLimpar">🧹 Tirar marcadores</button></div>
       </div>
     </details>
-    <details open>
-      <summary>🎥 Câmera no rosto</summary>
-      <small class="desc">Uma IA acha o rosto quadro a quadro e anima um efeito Transformar pra câmera acompanhar a pessoa (o Movimento fica livre pra você ajustar). Selecione os clipes do avatar na timeline (sem seleção: todos os clipes da V1).</small>
-      <div class="linha" style="margin-top:6px">
-        <select id="cm_modo" title="Como a câmera se mexe">
-          <option value="segue" selected>Segue o rosto + aproxima devagar (Podcast cinema)</option>
-          <option value="punch">Punch alternado: aberto / fechado a cada corte (Punch rápido)</option>
-          <option value="centro">Só acompanha o rosto, sem zoom</option>
-        </select>
-        <select id="cm_forca" title="Quanto a câmera aproxima / quão fechado fica o punch"><option value="suave">suave</option><option value="medio" selected>médio</option><option value="forte">forte</option></select>
-      </div>
-      <div class="linha" style="margin-top:6px"><button id="bCamera">🎥 Aplicar câmera no rosto</button><button id="bCameraTirar" title="Tira os quadros-chave de Posição e Escala dos clipes (volta ao enquadramento parado)">↺ Tirar</button></div>
-    </details>
   </section>
   <section class="aba" id="aba-cfg">
-  <button id="bTeste">🔧 Testar conexão<small>Confere Node, FFmpeg, whisper e a sequência</small></button>
-    <button id="bEsquecer">🗑️ Transcrever de novo<small>Apaga as transcrições guardadas (use se trocou o áudio mas manteve os mesmos clipes)</small></button>
-  <details open id="caixaTema">
-    <summary>🎨 Tema</summary>
-    <small class="desc">Muda só as cores do painel. Fica salvo.</small>
-    <div class="temas" id="temas"></div>
-  </details>
   <details open id="caixaPastas">
     <summary>📁 Pastas do b-roll</summary>
-    <small class="desc">Onde a busca por IA procura os seus vídeos, imagens e áudios. Depois de mudar, clique em 🔄 atualizar índice (aba Vídeos).</small>
+    <small class="desc">Onde a busca por IA procura os seus vídeos, imagens e áudios. Depois de mudar, clique em 🔄 atualizar índice (ferramenta B-roll).</small>
     <label>Vídeos e imagens</label>
     <div id="pastasVid" class="pastas"></div>
     <button id="addPastaVid" class="mini">➕ adicionar pasta</button>
@@ -579,13 +603,22 @@
     </div>
     <small class="desc" id="pastasMsg"></small>
   </details>
-  <details open>
-    <summary>Configurações</summary>
+  <details open id="caixaCfgSons">
+    <summary>🔊 Efeitos sonoros</summary>
     <label for="c_pastaSfx">Pasta dos SFX (com o regras.txt)</label>
     <div class="linha"><input id="c_pastaSfx" /><button id="escolherPasta">…</button></div>
     <label for="c_trilha">Trilha dos SFX</label>
     <select id="c_trilha"><option value="0">A1</option><option value="1">A2</option><option value="2">A3</option><option value="3">A4</option><option value="4">A5</option><option value="5">A6</option></select>
     <label for="c_intervalo">Intervalo mínimo entre SFX (s)</label><input id="c_intervalo" />
+  </details>
+  <details open id="caixaTema">
+    <summary>🎨 Tema</summary>
+    <small class="desc">Muda só as cores do painel. Fica salvo.</small>
+    <div class="temas" id="temas"></div>
+  </details>
+  <details id="caixaProgramas">
+    <summary>🧩 Programas e caminhos</summary>
+    <small class="desc">Já vêm certos da instalação. Só mexa se o teste de conexão reclamar de algum.</small>
     <label for="c_idioma">Idioma do whisper</label><input id="c_idioma" />
     <label for="c_ffmpeg">FFmpeg</label><input id="c_ffmpeg" />
     <label for="c_whisper">whisper-cli.exe</label><input id="c_whisper" />
@@ -597,6 +630,11 @@
     <label for="c_indice">Pasta do índice de assets</label><input id="c_indice" />
     <label for="c_ideias">Dicionário de ideias do b-roll automático (.txt)</label><input id="c_ideias" />
     <label for="c_estilos">Pasta das IAs de estilo (câmera no rosto)</label><input id="c_estilos" />
+  </details>
+  <details open id="caixaManut">
+    <summary>🧰 Se algo não funcionar</summary>
+  <button id="bTeste">🔧 Testar conexão<small>Confere Node, FFmpeg, whisper e a sequência</small></button>
+    <button id="bEsquecer">🗑️ Transcrever de novo<small>Apaga as transcrições guardadas (use se trocou o áudio mas manteve os mesmos clipes)</small></button>
   </details>
   </section>
   <audio id="ouvir" preload="none"></audio>
@@ -614,13 +652,6 @@
   <div class="linha acoesLog"><button id="bCopiar">📋 Copiar log</button><button id="bLimpar">🧹 Limpar</button></div>
   <div id="log"></div>
   <script>
-    (function () {
-      const abas = document.querySelectorAll(".abas button");
-      function abre(id) { abas.forEach((b) => b.classList.toggle("sel", b.dataset.aba === id)); document.querySelectorAll(".aba").forEach((s) => s.classList.toggle("on", s.id === "aba-" + id)); try { localStorage.setItem("meupainel_aba", id); } catch (e) {} }
-      abas.forEach((b) => b.addEventListener("click", () => abre(b.dataset.aba)));
-      let ini = "ini"; try { ini = localStorage.getItem("meupainel_aba") || "ini"; } catch (e) {}
-      abre(ini); window.mpAbrirAba = abre;
-    })();
     (function () {
       // amostra: fundo + duas manchas + a gota do botão
       const TEMAS = [
@@ -670,6 +701,7 @@
   <script src="partes/viradas.js"></script>
 <script src="partes/avatar.js"></script>
   <script src="partes/trilha.js"></script>
+  <script src="partes/gaveta.js"></script>
   <script src="partes/rodape.js"></script>
 </body>
 </html>

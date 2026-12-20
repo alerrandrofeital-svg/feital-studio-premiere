@@ -1,0 +1,30 @@
+/* topo do painel e gaveta de ferramentas avulsas (maquete aprovada em 18/12/2026). Usa as cores do tema escolhido. */
+.gTopo { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 4px; height: 42px; box-sizing: border-box; margin: -12px -12px 10px; padding: 5px 12px; font: 13px/1.3 "Nunito", "Segoe UI", sans-serif;
+  background: rgba(var(--f, 30, 30, 30), 0.9); -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%); border-bottom: 1px solid rgba(255, 255, 255, 0.11); }
+.gMarca { display: flex; align-items: center; gap: 8px; min-width: 0; color: #fff; font-size: 13.5px; } .gMarca b { font-weight: 800; white-space: nowrap; }
+.gFs { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; font-weight: 900; font-size: 11px; color: #fff; background: linear-gradient(135deg, #8c51ff, #516fff); }
+.gVao { flex: 1; }
+.gTopo svg.i, .gaveta svg.i { display: block; flex: none; width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gTopo .gIcone { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: var(--tint, #c8b1ff); }
+.gTopo .gIcone:hover, .gTopo .gIcone.sel { color: #fff; background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.16); }
+#gVolta svg { transform: rotate(180deg); } #gVolta, #gQual { display: none; }
+body:not([data-tela="ini"]) #gVolta { display: grid; } body:not([data-tela="ini"]) #gQual { display: block; } body:not([data-tela="ini"]) .gMarca { display: none; }
+.gTopo #gQual { width: auto; min-width: 0; max-width: 60%; margin: 0; padding: 4px 8px; border-radius: 9px; font: 800 13.5px "Nunito", "Segoe UI", sans-serif; color: #fff; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: none; }
+.gTopo :focus-visible, .gaveta :focus-visible { outline: 2px solid rgb(var(--c1l, 184, 156, 255)); outline-offset: 1px; }
+
+details.gaveta { margin: 14px 0 10px; padding: 0; border-radius: 12px; }
+details.gaveta > summary { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; list-style: none; cursor: pointer; font-weight: 800; font-size: 12.5px; color: #fff; }
+details.gaveta > summary::-webkit-details-marker, details.gaveta > summary::before { display: none; }
+details.gaveta > summary small { margin-left: auto; font-weight: 600; font-size: 11px; color: var(--fraco); }
+details.gaveta .seta { transition: transform 0.18s; } details.gaveta[open] .seta { transform: rotate(90deg); }
+.gGrade { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; padding: 0 10px 10px; }
+#aba-ini .gBotao { display: flex; align-items: center; gap: 9px; width: auto; min-width: 0; margin: 0; padding: 8px 10px; border-radius: 10px; text-align: left; font-size: 12px; font-weight: 700; color: var(--texto); background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.11); box-shadow: none; }
+#aba-ini .gBotao:hover { color: #fff; border-color: rgb(var(--c1l, 184, 156, 255)); }
+.gBotao svg.i { color: var(--tint, #c8b1ff); } .gBotao small { display: block; font-size: 10.5px; font-weight: 600; color: var(--fraco); }
+/* com o painel trabalhando dá pra trocar de tela */
+body.ocupado .gTopo button, body.ocupado .gBotao { opacity: 1; pointer-events: auto; }
+/* no Montar a trilha já conta o andamento: o registro fica pequeno */
+body[data-tela="ini"] #log { height: 64px; }
+:root[data-tema="classico"] .gTopo { margin: -10px -10px 10px; background: var(--fundo); }
+:root[data-tema="aero"] .gTopo { background: rgba(var(--f), 0.82); border-bottom-color: rgba(255, 255, 255, 0.35); }
+@media (prefers-reduced-motion: reduce) { details.gaveta .seta { transition: none; } }

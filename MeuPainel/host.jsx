@@ -327,6 +327,9 @@ function mp_colocarBrolls(listaJson, trilha, trocar) {
       for (var m2 = 0; m2 < tr.clips.numItems && !bate; m2++) {
         var vc = tr.clips[m2], va = vc.start.seconds, vb = vc.end.seconds;
         if (t0 >= vb - 0.02 || t1 <= va + 0.02) continue;
+        // o b-roll que o painel acabou de pôr sobrou 1 ou 2 quadros por cima deste: não é motivo pra pular (o de agora cobre a sobra)
+        var sobra = false; for (var m5 = 0; m5 < postos.length; m5++) if (Math.abs(va - postos[m5][0]) < 0.05 && t0 >= postos[m5][1] - 0.02 && vb - t0 < 0.15) sobra = true;
+        if (sobra) continue;
         if (!trocar || !mp_brollMeu(vc)) { bate = true; break; }
         var vm = ""; try { vm = mp_normal(vc.projectItem.getMediaPath()); } catch (e11) {}
         if (vm === mp_normal(L.arquivo) && Math.abs(va - t0) < 0.05 && Math.abs(vb - t1) < 0.1) { igual = true; break; }
@@ -349,8 +352,8 @@ function mp_colocarBrolls(listaJson, trilha, trocar) {
         var jaTinha = false;
         for (var m3 = sai.length - 1; m3 >= 0; m3--) { if (Math.abs(sai[m3].t - t0) < 0.1) jaTinha = true; sai[m3].c.remove(0, 0); trocados++; }
         tr.overwriteClip(sub, mp_tempo(t0));
-        // a mídia com outro fps às vezes perde 1 quadro no fim: estica até o fim pedido (o subclipe não tem limite rígido)
-        try { for (var z = 0; z < tr.clips.numItems; z++) { var pc = tr.clips[z]; if (Math.abs(pc.start.seconds - t0) < 0.02) { var fpsS = 30; try { fpsS = 1 / s.getSettings().videoFrameRate.seconds; } catch (e9) {} var t1q = Math.round(t1 * fpsS) / fpsS; if (pc.end.seconds < t1q - 0.001) { var tf = new Time(); tf.ticks = String(Math.round(t1q * 254016000000)); pc.end = tf; } if (foto && pc.end.seconds > t1q + 0.001) { var tc = new Time(); tc.ticks = String(Math.round(t1q * 254016000000)); pc.end = tc; } if (L.escala) mp_poeEscala(pc, L.escala); break; } } } catch (e8) {}
+        // a mídia com outro fps às vezes perde ou ganha 1 quadro no fim: acerta no fim pedido (o subclipe não tem limite rígido)
+        try { for (var z = 0; z < tr.clips.numItems; z++) { var pc = tr.clips[z]; if (Math.abs(pc.start.seconds - t0) < 0.02) { var fpsS = 30; try { fpsS = 1 / s.getSettings().videoFrameRate.seconds; } catch (e9) {} var t1q = Math.round(t1 * fpsS) / fpsS; if (pc.end.seconds < t1q - 0.001) { var tf = new Time(); tf.ticks = String(Math.round(t1q * 254016000000)); pc.end = tf; } if (pc.end.seconds > t1q + 0.001) { var tc = new Time(); tc.ticks = String(Math.round(t1q * 254016000000)); pc.end = tc; } if (L.escala) mp_poeEscala(pc, L.escala); break; } } } catch (e8) {}
         postos.push([t0, t1]); ok++; if (!jaTinha) tempos.push(t0);   // onde já tinha b-roll, o whoosh já está lá
       } catch (e2) { erros.push(t0.toFixed(2) + "s: " + e2); }
     }

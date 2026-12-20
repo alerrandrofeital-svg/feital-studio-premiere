@@ -52,8 +52,8 @@ function segmentosAvatar(lista, { respiro = 0.12, sobra = 0.6, blocos = [] } = {
   lista.forEach((x, i) => {
     if (!x.marcado) return;
     const u = segs[segs.length - 1], ant = lista[i - 1];
-    if (u && ant && ant.marcado && ant.bloco === x.bloco && ant.secao === x.secao) { u.fim = x.fim; u.b = i; u.texto += " " + x.texto; return; }
-    segs.push({ ini: x.ini, fim: x.fim, texto: x.texto, secao: x.secao, bloco: x.bloco, a: i, b: i });
+    if (u && ant && ant.marcado && ant.bloco === x.bloco && ant.secao === x.secao) { if (x.mao) u.mao = true; u.fim = x.fim; u.b = i; u.texto += " " + x.texto; return; }
+    segs.push({ ini: x.ini, fim: x.fim, texto: x.texto, secao: x.secao, bloco: x.bloco, a: i, b: i, ...(x.mao ? { mao: true } : {}) });
   });
   // pontas: a pausa depois da última palavra fica com o avatar (o whisper encurta o fim das palavras), até quase a próxima frase
   return segs.map(({ a, b, ...s }) => {
@@ -64,6 +64,27 @@ function segmentosAvatar(lista, { respiro = 0.12, sobra = 0.6, blocos = [] } = {
     if (bl) { if (!vz(ant) && ini - bl.ini < 0.5) ini = bl.ini; if (!vz(prox) && bl.fim - fim < 0.5) fim = bl.fim; ini = Math.max(ini, bl.ini); fim = Math.min(fim, bl.fim); }
     return { ...s, ini: +Math.max(0, ini).toFixed(3), fim: +Math.max(fim, s.ini).toFixed(3) };
   });
+}
+// nada de avatar ou b-roll piscando: nos 289 criativos de estudo só 6% dos trechos de avatar e 2% dos b-rolls entre dois avatares têm menos de 2 s.
+// Espaço curto entre dois trechos vira avatar; se tem virada do Dream Face ali, o b-roll cresce. Trecho curto sai (menos o que você marcou à mão).
+function semLascas(segs, fora = [], { min = 2 } = {}) {
+  const dur = (s) => s.fim - s.ini, preso = (a, b) => fora.some(([x, y]) => Math.min(b, y) - Math.max(a, x) > 0.02);
+  let l = segs.map((s) => ({ ...s })).sort((a, b) => a.ini - b.ini);
+  for (let i = 1; i < l.length; i++) {
+    const a = l[i - 1], b = l[i], vao = b.ini - a.fim;
+    if (a.bloco !== b.bloco || a.secao !== b.secao || vao <= 0.02 || vao >= min) continue;
+    if (!preso(a.fim, b.ini)) { l.splice(i - 1, 2, { ...a, fim: b.fim, texto: [a.texto, b.texto].filter(Boolean).join(" "), ...(a.mao || b.mao ? { mao: true } : {}) }); i--; continue; }
+    const curto = dur(a) <= dur(b) ? a : b;
+    if (dur(curto) < min && !curto.mao) { l = l.filter((x) => x !== curto); i = Math.max(0, i - 2); continue; }
+    const falta = min - vao, maior = curto === a ? b : a, tira = Math.min(falta, Math.max(0, dur(maior) - min)); if (maior === a) a.fim = +(a.fim - tira).toFixed(3); else b.ini = +(b.ini + tira).toFixed(3);
+  }
+  const fica = l.filter((s) => s.mao || dur(s) >= min - 0.001);
+  return fica.length || !l.length ? fica : [l.reduce((m, s) => (dur(s) > dur(m) ? s : m))];
+}
+// a lista mostra o que vai valer: frase que ficou sem nenhum pedaço de avatar sai da marcação
+function desmarcaSobras(lista, segs) {
+  for (const x of lista) if (x.marcado && !x.mao && !segs.some((s) => Math.min(s.fim, x.fim) - Math.max(s.ini, x.ini) > 0.3)) { x.marcado = false; x.curta = true; }
+  return lista;
 }
 // pausa no meio da frase ("Isso... não... é idade") não é fim de frase: junta os pedaços até a pontuação.
 // Roda DEPOIS da nota da IA (ela aprendeu com os pedaços curtos); a nota da frase é a média dos pedaços pelo tempo.
@@ -237,4 +258,4 @@ function cobreLivres(trechos, livres, palavras = [], { min = 1.0, max = 6, fps =
   return out;
 }
 
-module.exports = { grudaNosPedacos, cobreLivres, encaixarNoSilencio, juntarPedacos, levarTrechos, separaReserva, marcarPelaIA, mapaComAvatar, trechosAvatar, segmentosAvatar, blocosRosa, limitarTrechos, probAvatar };
+module.exports = { semLascas, desmarcaSobras, grudaNosPedacos, cobreLivres, encaixarNoSilencio, juntarPedacos, levarTrechos, separaReserva, marcarPelaIA, mapaComAvatar, trechosAvatar, segmentosAvatar, blocosRosa, limitarTrechos, probAvatar };

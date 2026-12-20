@@ -275,9 +275,11 @@ async function sugereBroll({ avatar } = {}) {
     // tela preta: a V1 não tem imagem fora do avatar (vazia, ou só com os vídeos do avatar já encaixados)
     const livres = nucleo.subtrair((await jsxJson("mp_clipes()")).clipes.map((c) => [c.inicio, c.fim]), iv), soma = (l) => l.reduce((s, [a, b]) => s + b - a, 0);
     const v1 = ((await jsxJson("mp_mapaTimeline()")).video || []).filter((v) => v.tr === 0 && !v.extra).map((v) => [v.ini, v.fim]), vazia = soma(nucleo.subtrair(livres, v1)) > soma(livres) * 0.7;
-    if (vazia) $("r_freq").value = "1";   // só narração: sem b-roll ali ficaria tela preta
+    const tudo = vazia || !!avatar;   // avatar pintado: ele aparece só na cor dele, o resto é todo do b-roll (no HeyGen ali seria tela preta)
+    if (tudo) $("r_freq").value = "1";
+    if (avatar && !vazia) log("Avatar pintado: o b-roll cobre tudo que está fora da cor dele, do começo ao fim.");
     autoInfo = { dur: (await jsxJson("mp_info()")).duracao || 0, vazia, avatar: iv };
-    await fazSugerirBroll({ tudo: vazia });
+    await fazSugerirBroll({ tudo });
   } finally { campos.forEach(([k, c], i) => { $(k)[c] = antes[i]; }); }
 }
 // aba B-roll: descobre sozinha se há trechos do avatar pintados. O filtro de cor que você ligou à mão continua mandando
@@ -312,7 +314,7 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
     livres = perm; trechos = cheia ? nucleo.cobreLivres(trechos, perm, palavras, { fps: info.fps }) : nucleo.limitarTrechos(trechos, perm, 1.0);
     const nomeCor = (typeof CORES_ROT !== "undefined" && CORES_ROT[corN]) || ("cor " + corN);
     log((fora ? "Fora do " : "Só no ") + nomeCor + " (" + rc.fonte + "): " + trechos.length + " de " + antes + " trechos ficaram" + (trechos.some((t) => t.cortado) ? " (alguns encurtados pra caber)" : "") + ".");
-    if (!trechos.length) throw new Error("Nenhum trecho ficou dentro da cor escolhida. Confira a cor e a trilha (o 🔍 da aba Exportar mostra as cores usadas).");
+    if (!trechos.length) throw new Error("Nenhum trecho ficou dentro da cor escolhida. Confira a cor e a trilha (o 🔍 da ferramenta Exportar mostra as cores usadas).");
   }
   else if (cheia) { livres = (await jsxJson("mp_clipes()")).clipes.map((x) => [x.inicio, x.fim]); trechos = nucleo.cobreLivres(trechos, livres, palavras, { fps: info.fps }); }
   log(`${palavras.length} palavras → ${trechos.length} trechos. Buscando b-rolls…`);
@@ -453,8 +455,11 @@ const fazColocarBroll = async () => {
   for (const e of r.erros || []) log("  " + e, "aviso");
   // confere na timeline de verdade: sobrou pedaço sem vídeo nenhum fora do avatar?
   if (autoCtx && autoCtx.livres && autoCtx.id === infoQ.id) try {
-    const v = ((await jsxJson("mp_mapaTimeline()")).video || []).filter((x) => !x.extra).map((x) => [x.ini, x.fim]), buracos = nucleo.subtrair(autoCtx.livres, v);
-    if (buracos.length) log("  ⚠ Ficou sem vídeo em: " + buracos.map(([a, b]) => fmt(a) + " a " + fmt(b)).join(", ") + ".", "aviso"); else log("✅ Conferi: todo o espaço fora do avatar tem vídeo.", "ok");
+    const vs = ((await jsxJson("mp_mapaTimeline()")).video || []).filter((x) => !x.extra), cor = (autoInfo && autoInfo.avatar) || [];
+    // o avatar embaixo (Dream Face na V1 inteira) não conta como b-roll
+    const doAv = new Set(vs.filter((x) => x.tr === 0 && cor.some(([a, b]) => Math.min(b, x.fim) - Math.max(a, x.ini) > 0.1)).map((x) => x.midia));
+    const buracos = nucleo.subtrair(autoCtx.livres, vs.filter((x) => x.tr > 0 || !doAv.has(x.midia)).map((x) => [x.ini, x.fim])).filter(([a, b]) => b - a > 0.06);
+    if (buracos.length) log("  ⚠ Ficou sem b-roll em: " + buracos.map(([a, b]) => fmt(a) + " a " + fmt(b)).join(", ") + ".", "aviso"); else log("✅ Conferi: todo o espaço fora do avatar tem b-roll.", "ok");
   } catch (e) {}
   {
     const feitos = blocos.map((b) => b.tr), itens = [];

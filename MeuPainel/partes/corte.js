@@ -157,7 +157,7 @@ const fazPrimeiroCorte = async () => {
   if ($("p_broll").checked) {
     await etapa("B-roll pela fala", async () => {
       await fazSugerirBroll();
-      if ($("p_revisar").checked) { if (window.mpAbrirAba) window.mpAbrirAba("vid"); log("Revise os b-rolls na aba Vídeos e clique em \"Colocar os marcados\".", "aviso"); }
+      if ($("p_revisar").checked) { if (window.mpAbrirAba) window.mpAbrirAba("vid"); log("Revise os b-rolls na ferramenta B-roll e clique em \"Colocar os marcados\".", "aviso"); }
       else await fazColocarBroll();
     });
   }

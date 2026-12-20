@@ -123,7 +123,7 @@ async function etLegenda(st) {
 async function etAcabamento(st) {
   st.aviso = "";
   // narração sem avatar ainda (HeyGen): não é erro, a câmera só não tem em quem mexer
-  if ($("mx_cam").checked && await v1Vazia()) { st.aviso = "A câmera no rosto ficou pra depois: a V1 ainda está vazia. Quando o avatar entrar, use 🎥 Aplicar câmera no rosto, na aba 🔎 Revisor."; log("  " + st.aviso, "aviso"); }
+  if ($("mx_cam").checked && await v1Vazia()) { st.aviso = "A câmera no rosto ficou pra depois: a V1 ainda está vazia. Quando o avatar entrar, use 🎥 Aplicar câmera no rosto, na ferramenta Câmera."; log("  " + st.aviso, "aviso"); }
   else if ($("mx_cam").checked) await passo(st, "Câmera no rosto", () => fazCamera({ soV1: true }));
   if ($("mx_rev").checked) {
     const selos = st.selosPostos ? [] : await selosDaVez(st);
@@ -190,7 +190,7 @@ async function depoisDaEtapa(st) {
   const id = { corte: "mx_p_corte", broll: "mx_p_broll", legenda: "mx_p_leg" }[k];   // o avatar já foi revisado na escolha
   if (!ruim && !pausar && !(id && paraEm(st, id))) return segueMontagem(st);
   st.fase = "pausa"; guardaMontagem(); desenhaPausa(st); mostraCaixa();
-  log("⏸ " + nomeEt(k) + (ruim ? " teve problema." : " " + (nucleo.etapaInfo(k).pronto || "pronto") + ".") + " Confira na timeline e escolha na aba Montar.", ruim ? "aviso" : "ok");
+  log("⏸ " + nomeEt(k) + (ruim ? " teve problema." : " " + (nucleo.etapaInfo(k).pronto || "pronto") + ".") + " Confira na timeline e escolha na tela Montar.", ruim ? "aviso" : "ok");
 }
 // volta pra antes da etapa k: a cópia guardada vira a sequência da montagem; a versão de agora fica guardada no projeto
 async function voltaPara(st, k) {
@@ -215,7 +215,7 @@ const principal = (txt, sub, fn) => { $("mx_principal").innerHTML = ""; $("mx_pr
 const refazClique = (k) => acaoMontar("Refazer " + nomeEt(k), (s) => refazEtapa(s, k));
 function paraMontagem() { const st = montarPend; montarPend = null; guardaMontagem(); caixaMontar(false); if (st) log("Montagem parada. A sequência \"" + st.seqNome + "\" fica como está" + (st.copias.length ? "; as cópias das etapas estão no bin \"Montar (cópias das etapas)\"" : "") + ".", "aviso"); }
 const botaoParar = () => botaoM("Parar a montagem", "", paraMontagem);
-const DICA_REFAZ = { corte: "Mude as opções de corte antes, se quiser", avatar: "Escolhe os trechos de novo", som: "Mude a música ou o volume antes, se quiser", broll: "Volta pra lista, com as suas escolhas, pra trocar o que quiser", legenda: "Mude o estilo ou o texto na aba 💬 antes, se quiser", acabamento: "Mude a câmera ou as opções do 🔎 Revisor antes, se quiser" };
+const DICA_REFAZ = { corte: "Mude as opções de corte antes, se quiser", avatar: "Escolhe os trechos de novo", som: "Mude a música ou o volume antes, se quiser", broll: "Volta pra lista, com as suas escolhas, pra trocar o que quiser", legenda: "Mude o estilo ou o texto na ferramenta Legenda antes, se quiser", acabamento: "Mude a câmera ou as opções do 🔎 Revisor antes, se quiser" };
 const OLHE = { corte: "Dê play: as pausas e os respiros ficaram bons?", avatar: "Veja os trechos pintados na timeline.", som: "Dê play: a música combina e não briga com a voz?", broll: "Dê play e veja os b-rolls no lugar.", legenda: "Dê play: texto, tempo e selos estão certos?", acabamento: "Veja câmera, transições e enquadramento." };
 const tituloM = (t) => elM("div", "font-weight:700;margin:2px 0 4px", t), textoM = (t) => elM("small", "display:block;opacity:.8;margin-bottom:6px", t);
 // passos que dá pra repetir no lugar: só o que falhou, na mesma sequência, sem voltar a etapa nem criar cópia
@@ -304,7 +304,7 @@ function desenhaRetoma(st) {
   box.appendChild(botaoParar());
 }
 function botaoTexto() {
-  return botaoM(ed && ed.previa ? "Texto conferido ✓" : "Conferir o texto da legenda", "Corrija o que o whisper errou antes da legenda ser gerada", () => tarefa("Conferir o texto", async () => { if (montarPend) await mesmaSequencia(montarPend); await conferirTexto(); log("Corrigiu? Volte na aba Montar e siga a montagem.", "aviso"); }));
+  return botaoM(ed && ed.previa ? "Texto conferido ✓" : "Conferir o texto da legenda", "Corrija o que o whisper errou antes da legenda ser gerada", () => tarefa("Conferir o texto", async () => { if (montarPend) await mesmaSequencia(montarPend); await conferirTexto(); log("Corrigiu? Volte pro Montar e siga a montagem.", "aviso"); }));
 }
 // 📋 previsão do plano: põe os b-rolls escolhidos numa cópia do mapa e roda as mesmas regras (cenas, destaques, transições, selos)
 // pronta = os b-rolls já estão na timeline (nada de mentira)
