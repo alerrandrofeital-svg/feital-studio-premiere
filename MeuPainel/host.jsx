@@ -481,18 +481,18 @@ function mp_listaComp(cl) {
 // pega o clipe de novo direto da sequência ativa (o objeto antigo não enxerga efeitos novos)
 function mp_clipeFresco(trilha, idx) { return app.project.activeSequence.videoTracks[trilha].clips[idx]; }
 function mp_transfDe(cl, qeTrilha, criar, tr, idx) {
-  var comp = mp_achaTransf(cl);
-  if (comp && comp.properties[1].isTimeVarying()) comp = null;   // esse é o da câmera no rosto (Posição animada): o punch-in usa outro
+  // o punch-in usa um Transformar parado (Posição sem chaves). O da câmera no rosto (Posição animada) fica intacto.
+  // Não dá pra confiar na ordem: o Premiere põe o efeito novo antes ou depois dos outros.
+  var parado = function (c) { for (var k = c.components.numItems - 1; k >= 0; k--) { var x = c.components[k]; if (mp_ehTransf(x) && !x.properties[1].isTimeVarying()) return x; } return null; };
+  var comp = parado(cl);
   if (!comp && criar) {
     var fx = null, nomes = ["Transformar", "Transform"];
     for (var n = 0; n < nomes.length && !fx; n++) { try { fx = qe.project.getVideoEffectByName(nomes[n]); } catch (e) {} }
     if (!fx) throw "não achei o efeito Transformar no Premiere";
     var q = mp_qeClipe(qeTrilha, cl); if (!q) throw "não achei o clipe pra pôr o efeito";
-    var antes = cl.components.numItems;
     q.addVideoEffect(fx);
     cl = mp_clipeFresco(tr, idx);
-    comp = mp_achaTransf(cl);
-    if (!comp && cl.components.numItems > antes) comp = cl.components[cl.components.numItems - 1];
+    comp = parado(cl);
     if (!comp) throw "o efeito Transformar entrou, mas não consegui ler ele. Efeitos do clipe: " + mp_listaComp(cl);
   }
   if (!comp) return null;

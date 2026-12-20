@@ -55,7 +55,9 @@ const nomeEt = (k) => nucleo.etapaInfo(k).nome;
 async function mesmaSequencia(st) {
   const info = await jsxJson("mp_info()");
   if (st.projeto && info.projeto && info.projeto.toLowerCase() !== st.projeto.toLowerCase()) throw new Error("Esta montagem é do projeto \"" + path.basename(st.projeto) + "\". Abra ele e clique de novo.");
-  if (info.id !== st.seqId) { const r = await jsxJson("mp_abrirSeq(" + str(st.seqId) + ", " + str(st.seqNome) + ")"); log("Abri a sequência \"" + r.nome + "\", que é a da montagem.", "aviso"); st.seqId = r.id; st.seqNome = r.nome; }
+  if (info.id !== st.seqId) {
+    let r; try { r = await jsxJson("mp_abrirSeq(" + str(st.seqId) + ", " + str(st.seqNome) + ")"); }
+    catch (e) { throw new Error("A sequência desta montagem (\"" + st.seqNome + "\") não existe mais no projeto. Clique em \"Parar a montagem\" e comece de novo na sequência certa."); } log("Abri a sequência \"" + r.nome + "\", que é a da montagem.", "aviso"); st.seqId = r.id; st.seqNome = r.nome; }
 }
 // antes de cada etapa: cópia da sequência + o que o painel sabia. É dela que sai o "Refazer".
 async function guardaPonto(st, k) {
