@@ -94,7 +94,17 @@ const IA_AUSENTE = "A busca por IA precisa do pacote opcional \"Feital Studio IA
 // onde fica a lista de pastas que o índice varre (instalação: pasta do usuário; no PC do editor: config.json do índice)
 const arqConfigIndice = (c) => process.env.INDICE_CONFIG || path.join(c.indice, "config.json");
 const CAMPOS = Object.keys(PADRAO);
-const cfg = () => { const c = {}; for (const k of CAMPOS) c[k] = $("c_" + k).value.trim(); c.intervalo = parseFloat(c.intervalo) || 0.8; c.trilha = parseInt(c.trilha, 10) || 0; return c; };
+// transcrição: Rápida = GPU + small, Precisa = GPU + large-v3-turbo, CPU = o whisper de sempre. Sem a versão GPU instalada, cai na CPU
+const WHISPER_GPU = path.join(require("os").homedir(), "whisper-cuda", "Release", "whisper-cli.exe");
+const modoTransc = () => ($("c_modoTransc") && $("c_modoTransc").value) || "rapida";
+const cfg = () => { const c = {}; for (const k of CAMPOS) c[k] = $("c_" + k).value.trim(); c.intervalo = parseFloat(c.intervalo) || 0.8; c.trilha = parseInt(c.trilha, 10) || 0;
+  const m = modoTransc();
+  if (m !== "cpu" && fs.existsSync(WHISPER_GPU)) {
+    c.whisper = WHISPER_GPU;
+    const turbo = path.join(path.dirname(c.modelo), "ggml-large-v3-turbo.bin");
+    if (m === "precisa" && fs.existsSync(turbo)) c.modelo = turbo;
+  }
+  return c; };
 function carregar() { let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel") || "{}"); } catch (e) {} for (const k of CAMPOS) $("c_" + k).value = s[k] != null && s[k] !== "" ? s[k] : PADRAO[k]; }
 function salvar() { const s = {}; for (const k of CAMPOS) s[k] = $("c_" + k).value; try { localStorage.setItem("meupainel", JSON.stringify(s)); } catch (e) {} }
 carregar();
@@ -153,3 +163,5 @@ async function tarefa(nome, fn) {
   try { await fn(); } catch (e) { log("Erro: " + e.message, "erro"); }
   ocupado = false; document.body.classList.remove("ocupado");
 }
+// velocidade da transcrição fica guardada neste PC
+(function () { const k = "meupainel_modoTransc", el = $("c_modoTransc"); if (!el) return; const v = localStorage.getItem(k); if (v) el.value = v; el.addEventListener("change", () => localStorage.setItem(k, el.value)); })();

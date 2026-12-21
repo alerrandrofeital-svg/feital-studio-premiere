@@ -34,6 +34,41 @@ function arqTransc(info, clipes) {
   fs.mkdirSync(dirTransc, { recursive: true });
   return path.join(dirTransc, chave + ".json");
 }
+// 📝 texto do Feital Voz: cada mp3 de lá tem um .roteiro.json ao lado com o texto exato que virou voz.
+// O whisper só dá o tempo; o texto da legenda, do b-roll e dos selos vem do roteiro
+// o avatar (HeyGen/Dream Face) volta com o nome do áudio: "01 - C25 - H1 - voz - v1.mp3.mp4". Acha o texto pelo nome nas pastas do Feital Voz
+let _rotIdx = null;
+function roteiroDoArquivo(midia) {
+  const base = (f) => path.basename(f).replace(/(\.(mp3|wav|m4a|mp4|mov|webm|roteiro\.json|json))+$/i, "").replace(/\s*\(\d+\)$/, "").toLowerCase();
+  const junto = midia.replace(/\.[^.\\/]+$/, "") + ".roteiro.json"; if (fs.existsSync(junto)) return junto;
+  if (!_rotIdx) {
+    _rotIdx = {}; const home = require("os").homedir();
+    const raizes = [path.join(home, "Documents", "Editor de Video", "entrada", "Feital Voz"), path.join(home, "Documents", "Feital Voz")];
+    for (const r of raizes) { let ps = []; try { ps = fs.readdirSync(r); } catch (e) { continue; }
+      for (const p of ps) { const d = path.join(r, p, "audios"); let fs2 = []; try { fs2 = fs.readdirSync(d); } catch (e) { continue; } for (const f of fs2) if (f.endsWith(".roteiro.json")) _rotIdx[base(f)] = path.join(d, f); } }
+  }
+  return _rotIdx[base(midia)] || null;
+}
+function aplicaRoteiro(palavras, clipes) {
+  if (!$("c_roteiroVoz") || !$("c_roteiroVoz").checked || !palavras.length || palavras.some((p) => p.rot)) return palavras;
+  const cls = clipes.filter((x) => x.midia).slice().sort((a, b) => a.inicio - b.inicio), runs = [];
+  for (const x of cls) { const u = runs[runs.length - 1]; if (u && u.midia === x.midia) u.fim = Math.max(u.fim, x.fim); else runs.push({ midia: x.midia, ini: x.inicio, fim: x.fim }); }
+  let out = palavras.slice(), feitos = 0, soma = 0; const avisos = [];
+  for (const r of runs) {
+    const arq = roteiroDoArquivo(r.midia); if (!arq) continue;
+    let rot; try { rot = JSON.parse(fs.readFileSync(arq, "utf8")); } catch (e) { continue; }
+    const dentro = (p) => p.t >= r.ini - 0.05 && p.t < r.fim + 0.05, ws = out.filter(dentro);
+    const a = nucleo.alinhaRoteiro(ws, rot);
+    if (!a || a.casou < 0.6) { log("  " + path.basename(r.midia) + ": o texto do Feital Voz bateu só " + Math.round((a ? a.casou : 0) * 100) + "% com o áudio. Deixei o do whisper (o áudio pode ser de outra versão).", "aviso"); continue; }
+    out = out.filter((p) => !dentro(p)).concat(a.palavras); feitos++; soma += a.casou;
+    for (const x of a.soAudio) avisos.push(fmt(x.t) + " \"" + x.texto.slice(0, 60) + "\" (só no áudio: engasgo da voz?)");
+  }
+  if (!feitos) return palavras;
+  out.sort((a, b) => a.t - b.t);
+  log("📝 Texto do Feital Voz em " + feitos + " áudio(s) (bateu " + Math.round((soma / feitos) * 100) + "% em média). O whisper ficou só com o tempo.", "ok");
+  if (avisos.length) log("  Vale ouvir: " + avisos.slice(0, 8).join(" · ") + (avisos.length > 8 ? " · +" + (avisos.length - 8) : ""), "aviso");
+  return out;
+}
 async function falaDaSequencia(c) {
   const info = await jsxJson("mp_info()");
   const { clipes, fonte, semMidia } = await jsxJson("mp_clipes()");
@@ -41,7 +76,7 @@ async function falaDaSequencia(c) {
   if (fs.existsSync(arq)) {
     let pal = []; try { pal = JSON.parse(fs.readFileSync(arq, "utf8")); } catch (e) {}
     if (pal.length && (pal[0].v === 3 || (pal[0].v === 2 && "chave" in pal[0]))) {   // v3 = silêncios longos transcritos à parte; v2 com "chave" = texto que você conferiu
-     const antes = pal.length; pal = nucleo.tiraNaoFala(pal); if (pal.length < antes) { fs.writeFileSync(arq, JSON.stringify(pal)); log("Tirei " + (antes - pal.length) + " palavra(s) que não eram fala ([MÚSICA DE FUNDO] e parecidas)."); } log("Reaproveitando a transcrição de \"" + info.nome + "\" (os clipes da " + fonte + " não mudaram)"); return { info, arq, palavras: pal }; }
+     const antes = pal.length; pal = nucleo.tiraNaoFala(pal); if (pal.length < antes) { fs.writeFileSync(arq, JSON.stringify(pal)); log("Tirei " + (antes - pal.length) + " palavra(s) que não eram fala ([MÚSICA DE FUNDO] e parecidas)."); } log("Reaproveitando a transcrição de \"" + info.nome + "\" (os clipes da " + fonte + " não mudaram)"); if (!semMidia) { const r = aplicaRoteiro(pal, clipes); if (r !== pal) { pal = r; fs.writeFileSync(arq, JSON.stringify(pal)); } } return { info, arq, palavras: pal }; }
     const wavCortado = arq.replace(/\.json$/, ".wav");
     if (pal.length && fs.existsSync(wavCortado) && fs.existsSync(c.whisper)) {
       log("Refazendo a transcrição com o tempo por palavra mais preciso (DTW)…");
@@ -72,6 +107,7 @@ async function falaDaSequencia(c) {
     }
   }
   palavras = palavras.filter((p, k) => !(k > 0 && palavras[k - 1].bruto === p.bruto && palavras[k - 1].t === p.t));
+  if (!semMidia) palavras = aplicaRoteiro(palavras, clipes);
   if (palavras.length) fs.writeFileSync(arq, JSON.stringify(palavras));   // nunca guarda transcrição vazia
   else log("Não achei fala nenhuma pra transcrever.", "aviso");
   return { info, arq, palavras };
@@ -500,3 +536,5 @@ const fazColocarBroll = async () => {
   }
 };
 $("bAutoColocar").addEventListener("click", () => tarefa("Colocar b-rolls automáticos", fazColocarBroll));
+// 📝 a opção do Feital Voz fica guardada neste PC
+(function () { const k = "meupainel_roteiroVoz", el = $("c_roteiroVoz"); if (!el) return; if (localStorage.getItem(k) === "0") el.checked = false; el.addEventListener("change", () => localStorage.setItem(k, el.checked ? "1" : "0")); })();

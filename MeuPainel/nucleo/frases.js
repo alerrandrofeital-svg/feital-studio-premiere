@@ -173,4 +173,48 @@ function retempoGrupo(partes, texto) {
   return out;
 }
 
-module.exports = { repeteNoCorte, palavrasDoGrupo, agrupaFrases, retempoGrupo, gruposLegenda, lerManifesto, gravaManifesto, lerTimeline, frasesDaTela, retempoTexto, janelasMudadas, trocaNaLista };
+// ---------- texto do roteiro na transcrição (o whisper só dá o tempo) ----------
+// velhas = [{w (texto), n (normalizado), t, f}], novo = [palavras do roteiro]. Casa pelo normalizado; o que o roteiro troca herda o tempo;
+// trecho só do áudio sai (alucinação/engasgo); trecho só do roteiro com 3+ palavras sai também (foi cortado na edição)
+function casaTexto(velhas, novo, norm, { soltaMax = 2 } = {}) {
+  const pares = lcs(velhas.map((p) => p.n), novo.map(norm)).concat([[velhas.length, novo.length]]), out = [], soAudio = [], soRoteiro = [];
+  let i = 0, j = 0;
+  for (const [pi, pj] of pares) {
+    const sai = velhas.slice(i, pi), entra = novo.slice(j, pj);
+    if (sai.length && !entra.length && sai.length >= 2 && sai[sai.length - 1].f - sai[0].t > 0.3) soAudio.push({ t: sai[0].t, texto: sai.map((p) => p.w).join(" ") });
+    if (entra.length && (sai.length || entra.length <= soltaMax)) {
+      let t0, t1;
+      if (sai.length) { t0 = sai[0].t; t1 = sai[sai.length - 1].f; }
+      else {   // acrescentou pouca coisa: cabe no vão até a próxima palavra, ou divide o tempo da anterior
+        const u = out[out.length - 1], prox = velhas[pi];
+        if (u && prox && prox.t - u.f >= 0.12 * entra.length) { t0 = u.f; t1 = prox.t; }
+        else if (u) { const d = (u.f - u.t) / (entra.length + 1); t1 = u.f; u.f = +(u.t + d).toFixed(3); t0 = u.f; }
+        else if (prox) { t0 = Math.max(0, prox.t - 0.25 * entra.length); t1 = prox.t; }
+        else continue;
+      }
+      const tot = entra.reduce((s2, w) => s2 + w.length + 1, 0); let t = t0;
+      for (const w of entra) { const f = t + ((t1 - t0) * (w.length + 1)) / tot; out.push({ w, t: +t.toFixed(3), f: +f.toFixed(3) }); t = f; }
+    } else if (entra.length) soRoteiro.push({ t: out.length ? out[out.length - 1].f : 0, texto: entra.join(" ") });
+    if (pi < velhas.length) out.push({ w: novo[pj], t: velhas[pi].t, f: velhas[pi].f });
+    i = pi + 1; j = pj + 1;
+  }
+  return { out, casou: novo.length ? (pares.length - 1) / novo.length : 0, cobre: velhas.length ? (pares.length - 1) / velhas.length : 0, soAudio, soRoteiro };
+}
+// palavras = transcrição de UM áudio (já no tempo da sequência); rot = {texto (falado), original (do documento)}
+// Devolve as palavras no formato da transcrição, com o texto do original quando ele bate com o falado
+function alinhaRoteiro(palavras, rot) {
+  const norm = (w) => normalizar(w).replace(/[^a-z0-9]/g, "");
+  const div = (s) => String(s || "").replace(/\.{2,}/g, ".").replace(/([.!?,;:])(?=[^\s\d])/g, "$1 ").split(/\s+/).filter((w) => norm(w));
+  const vel = palavras.map((p) => ({ w: p.bruto || p.palavra, n: norm(p.palavra || p.bruto), t: p.t, f: p.f })).filter((p) => p.n && p.f - p.t > 0.02);   // duração zero = alucinação do whisper ("se inscreva no canal")
+  const fala = div(rot.texto); if (!vel.length || !fala.length) return null;
+  const r1 = casaTexto(vel, fala, norm);
+  let fin = r1.out, usouOriginal = false;
+  const orig = div(rot.original);
+  if (orig.length) {   // falado → original: "quatorze" volta a ser "14", "Doutor" volta a ser "Dr."
+    const r2 = casaTexto(r1.out.map((p) => ({ ...p, n: norm(p.w) })), orig, norm, { soltaMax: 2 });
+    if (r2.cobre >= 0.8)   // quase todo o falado está no original (o original pode ter frases que não foram gravadas)
+ { fin = r2.out; usouOriginal = true; }
+  }
+  return { palavras: fin.map((p) => ({ palavra: norm(p.w), bruto: p.w, t: p.t, f: Math.max(p.f, p.t + 0.04), v: 3, rot: 1 })), casou: r1.casou, usouOriginal, soAudio: r1.soAudio, soRoteiro: r1.soRoteiro };
+}
+module.exports = { casaTexto, alinhaRoteiro, repeteNoCorte, palavrasDoGrupo, agrupaFrases, retempoGrupo, gruposLegenda, lerManifesto, gravaManifesto, lerTimeline, frasesDaTela, retempoTexto, janelasMudadas, trocaNaLista };

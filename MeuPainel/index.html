@@ -627,6 +627,17 @@
     <small class="desc">Muda só as cores do painel. Fica salvo.</small>
     <div class="temas" id="temas"></div>
   </details>
+  <details open id="caixaTransc">
+    <summary>📝 Transcrição</summary>
+    <label for="c_modoTransc">Velocidade</label>
+    <select id="c_modoTransc">
+      <option value="rapida" selected>Rápida: placa de vídeo + modelo small (~2,5× mais rápida, mesmo acerto)</option>
+      <option value="precisa">Precisa: placa de vídeo + large-v3-turbo (um pouco mais lenta, acerta mais sem roteiro)</option>
+      <option value="cpu">Só processador (como era antes)</option>
+    </select>
+    <label class="opcao">Usar o texto do Feital Voz<input type="checkbox" class="chave" id="c_roteiroVoz" checked /></label>
+    <small class="desc">Áudio gerado no Feital Voz vem com o texto exato ao lado (.roteiro.json). O whisper só marca o tempo; a legenda, o b-roll e os selos usam o texto do roteiro (com os números e o "Dr." do documento). Áudio sem esse arquivo continua só com o whisper.</small>
+  </details>
   <details id="caixaProgramas">
     <summary>🧩 Programas e caminhos</summary>
     <small class="desc">Já vêm certos da instalação. Só mexa se o teste de conexão reclamar de algum.</small>

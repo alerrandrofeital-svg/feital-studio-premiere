@@ -110,3 +110,11 @@ test("câmera estável: cortes seguidos do mesmo vídeo ganham o mesmo centro, e
   const r = n.caminhoCamera(ro, { ...a, mov: { s: 100, x: 0.5, y: 0.5 } }, { W: 1080, H: 1440, fps: 24 }, { modo: "estavel", fixo: m.get(a) });
   assert.ok(r.chaves.every((k) => k.x === r.chaves[0].x && k.y === r.chaves[0].y && k.s === r.chaves[0].s));
 });
+
+test("roteiro na transcrição: texto do documento com o tempo do whisper; alucinação sai; frase cortada sai", () => {
+  const w = (s, t0) => s.split(" ").map((x, i) => ({ palavra: n.normalizar(x).replace(/[^a-z0-9]/g, ""), bruto: x, t: t0 + i * 0.4, f: t0 + i * 0.4 + 0.3 }));
+  const pal = [...w("Sua próstata! Continuem inchada. depois de quatorze anos", 0), ...w("se inscreva no canal", 3.0).map((p) => ({ ...p, t: 3, f: 3 })), ...w("o tomate chega.", 4)];
+  const r = n.alinhaRoteiro(pal, { texto: "Sua próstata continua inchada depois de quatorze anos. Isso foi cortado da edição aqui. O Tomate chega.", original: "Sua próstata continua inchada depois de 14 anos. Isso foi cortado da edição aqui. O Tomate chega." });
+  assert.strictEqual(r.palavras.map((p) => p.bruto).join(" "), "Sua próstata continua inchada depois de 14 anos. O Tomate chega.");
+  assert.ok(r.usouOriginal); assert.strictEqual(r.palavras[2].t, 0.8); assert.strictEqual(r.soRoteiro.length, 1);
+});
