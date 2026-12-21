@@ -50,7 +50,8 @@ function dimensoesVideo(arq, cfg = {}) {
 // rosto = {W, H, amostras:[[t, cx, cy, larg, alt]]}; clipe = {ini, fim, entrada, vel, mov:{s, x, y}} (Movimento: escala %, posição normalizada)
 // seq = {W, H, fps}; modo: "segue" (aproxima devagar e respira), "punch" (alterna aberto/fechado pela ordem), "centro" (só acompanha)
 // Saída: chaves [{t (tempo da mídia), x, y (Posição do Transformar, normalizada no quadro original), s (Escala do Transformar %)}]
-function caminhoCamera(rosto, clipe, seq, { modo = "segue", forca = "medio", ordem = 0, alvoX = 0.5, alvoY = 0.38 } = {}) {
+// fixo = {cx, cy}: modo "estavel" usa esse centro (o mesmo pra todos os cortes seguidos do mesmo vídeo) e não anima nada
+function caminhoCamera(rosto, clipe, seq, { modo = "segue", forca = "medio", ordem = 0, alvoX = 0.5, alvoY = 0.38, fixo = null } = {}) {
   const am = (rosto && rosto.amostras) || [], W = rosto && rosto.W, H = rosto && rosto.H;
   if (!am.length || !W || !H) return null;
   const vel = clipe.vel || 1, t0 = clipe.entrada, t1 = clipe.entrada + (clipe.fim - clipe.ini) * vel;
@@ -70,7 +71,8 @@ function caminhoCamera(rosto, clipe, seq, { modo = "segue", forca = "medio", ord
     const r = Math.ceil(sigma * 3 / passo), w = []; for (let k = -r; k <= r; k++) w.push(Math.exp(-0.5 * Math.pow(k * passo / sigma, 2)));
     return arr.map((_, i) => { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const j = Math.min(arr.length - 1, Math.max(0, i + k)); s += arr[j] * w[k + r]; n += w[k + r]; } return s / n; });
   };
-  const fx = suave(ts.map((t) => amostra(t, 1)), 0.6), fy = suave(ts.map((t) => amostra(t, 2)), 0.6), fw = suave(ts.map((t) => amostra(t, 3)), 1.2);
+  const est = modo === "estavel" && fixo;
+  const fx = est ? ts.map(() => fixo.cx) : suave(ts.map((t) => amostra(t, 1)), 0.6), fy = est ? ts.map(() => fixo.cy) : suave(ts.map((t) => amostra(t, 2)), 0.6), fw = suave(ts.map((t) => amostra(t, 3)), 1.2);
   // Movimento do clipe: quanto do quadro original aparece na tela
   const mov = clipe.mov || {}, m = mov.s || Math.max(seq.W / W, seq.H / H) * 100, Mx = mov.x ?? 0.5, My = mov.y ?? 0.5;
   const dw = W * m / 100, dh = H * m / 100;                       // tamanho do quadro original na tela (px da sequência)
@@ -88,6 +90,7 @@ function caminhoCamera(rosto, clipe, seq, { modo = "segue", forca = "medio", ord
       return Math.min(2.6, Math.max([1.25, 1.35, 1.5][F], alvo / Math.max(0.05, rostoNaTela)));   // avatar já em close: o fechado ainda dá o "tranco"
     }
     if (modo === "centro") return [1.06, 1.1, 1.14][F];
+    if (modo === "estavel") return [1.04, 1.08, 1.12][F];
     // segue: aproxima devagar (referência: +12 % em ~4 s). Clipe longo "respira": aproxima 4 s, afasta 4 s
     const z0 = [1.04, 1.06, 1.08][F], A = [0.07, 0.12, 0.18][F], P = 8;
     return z0 + A * (1 - Math.cos(2 * Math.PI * Math.max(0, t - t0) / P)) / 2 * (dur > 0 ? 1 : 0);
@@ -121,4 +124,17 @@ function caminhoCamera(rosto, clipe, seq, { modo = "segue", forca = "medio", ord
 // escala (%) do Movimento pra o vídeo cobrir o quadro inteiro, sem tarja
 function escalaCobre(dims, W, H) { return dims ? +(Math.max(W / dims.w, H / dims.h) * 100 + 0.5).toFixed(1) : null; }
 
-module.exports = { eventosPunchin, dimensoesVideo, caminhoCamera, escalaCobre };
+// cortes seguidos do mesmo vídeo (o avatar picotado pelo corte de silêncio) viram um grupo com UM centro só: a mediana do rosto
+function centrosEstaveis(lista, rostos, { junta = 0.15 } = {}) {
+  const out = new Map(), med = (v) => { const s = v.slice().sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0.5; };
+  let g = [];
+  const fecha = () => {
+    if (!g.length) return; const ro = rostos[g[0].midia], am = (ro && ro.amostras) || [], xs = [], ys = [];
+    for (const cl of g) { const a = cl.entrada, b = cl.entrada + (cl.fim - cl.ini) * (cl.vel || 1); for (const p of am) if (p[1] != null && p[0] >= a && p[0] <= b) { xs.push(p[1]); ys.push(p[2]); } }
+    const c = { cx: med(xs), cy: med(ys) }; for (const cl of g) out.set(cl, c); g = [];
+  };
+  for (const cl of lista) { const u = g[g.length - 1]; if (u && (u.midia !== cl.midia || cl.ini - u.fim > junta)) fecha(); g.push(cl); }
+  fecha();
+  return out;
+}
+module.exports = { centrosEstaveis, eventosPunchin, dimensoesVideo, caminhoCamera, escalaCobre };

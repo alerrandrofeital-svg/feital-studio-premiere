@@ -330,7 +330,13 @@ const fazSugerirBroll = async ({ tudo } = {}) => {
     vis = await nucleo.buscasVisuais(trechos, { publico: $("mx_homens") && $("mx_homens").checked ? "homem idoso" : "" }, (k, n) => log("  " + k + "/" + n + " trechos", "fraco"));
     log("🧠 " + vis.filter(Boolean).length + " de " + trechos.length + " buscas escritas pela IA (" + Math.round((Date.now() - t0) / 1000) + " s). Dá pra editar qualquer uma na lista.", "ok");
   } catch (e) { log("🧠 IA do roteiro indisponível (" + String(e.message || e).slice(0, 100) + "): buscando pelas palavras da fala. Abra o Ollama pra usar.", "aviso"); }
-  let nMat = 0; try { nMat = await casaMaterialDoBloco(trechos, vis, { podeNoComeco: tudo }); } catch (e) { log("📁 Não consegui usar o material do bloco: " + String(e.message || e).slice(0, 200) + ". Segui com a biblioteca.", "aviso"); }
+  // 📁 frases do avatar também concorrem, mas só ficam as que ganharam material do bloco
+  const noAv = autoInfo && autoInfo.avatar && autoInfo.avatar.length && matFontes.length ? await trechosNoAvatar() : [];
+  let nMat = 0; try {
+    nMat = await casaMaterialDoBloco(trechos.concat(noAv), vis.concat(noAv.map(() => "")), { podeNoComeco: tudo });
+    const entra = noAv.filter((t) => t.par); logSobreAvatar(entra);
+    if (entra.length) { const j = trechos.map((t, i) => [t, vis[i]]).concat(entra.map((t) => [t, ""])).sort((a, b) => a[0].ini - b[0].ini); trechos = j.map((x) => x[0]); vis = j.map((x) => x[1]); }
+  } catch (e) { log("📁 Não consegui usar o material do bloco: " + String(e.message || e).slice(0, 200) + ". Segui com a biblioteca.", "aviso"); }
   const marca = nMat ? nucleo.marcaFrequencia(trechos.length, freq, trechos.map((t, i) => (t.par ? i : -1)).filter((i) => i >= 0), (i) => tudo || trechos[i].ini >= 1.5) : null;
   for (const [i, t] of trechos.entries()) {
     const base = nucleo.consultaDe(t.texto), ideia = vis[i] ? null : nucleo.ideiaPara(t.texto, ideias, i);
@@ -407,8 +413,17 @@ async function encaixaDeNovo() {
   if (!autoCtx) { const tudo = await v1Vazia(); autoCtx = { livres: null, id: info.id, freq: tudo ? 1 : parseInt($("r_freq").value, 10) || 1, tudo }; }
   const { freq, tudo } = autoCtx;
   await atualizaUsadosSeq(); await atualizaBloco();
-  const preso = auto.map((t, i) => !!(t.manual || t.liga || (auto[i + 1] && auto[i + 1].liga))), antes = auto.map((t) => (t.marcado && t.escolha ? t.escolha.caminho : ""));
-  await casaMaterialDoBloco(auto, auto.map((t) => t.q0 || t.q), { podeNoComeco: tudo, preso });
+  // os trechos por cima do avatar são refeitos do zero (menos os que você mexeu)
+  const antesMap = new Map(auto.map((t) => [t.ini.toFixed(2), t.marcado && t.escolha ? t.escolha.caminho : ""]));
+  auto = auto.filter((t) => !t.sobreAvatar || t.manual);
+  const noAv = matFontes.length ? (await trechosNoAvatar()).filter((c) => !auto.some((t) => t.ini < c.fim - 0.05 && t.fim > c.ini + 0.05)) : [];
+  let preso = auto.map((t, i) => !!(t.manual || t.liga || (auto[i + 1] && auto[i + 1].liga)));
+  const todos = auto.concat(noAv);
+  await casaMaterialDoBloco(todos, todos.map((t) => t.q0 || t.q || ""), { podeNoComeco: tudo, preso: preso.concat(noAv.map(() => false)) });
+  const entra = noAv.filter((t) => t.par).map((c) => ({ ...c, q: c.texto, q0: c.texto, ideia: false, ia: false, pasta: "", virada: false, marcado: true, ops: [], escolha: null, ver: 6 }));
+  logSobreAvatar(entra);
+  if (entra.length) { const ps = new Set(auto.filter((_, i) => preso[i])); auto = auto.concat(entra).sort((a, b) => a.ini - b.ini); preso = auto.map((t) => ps.has(t)); }
+  const antes = auto.map((t) => antesMap.get(t.ini.toFixed(2)) || "");
   const certos = auto.map((t, i) => (t.par || (preso[i] && t.marcado) ? i : -1)).filter((i) => i >= 0);
   const marca = nucleo.marcaFrequencia(auto.length, freq, certos, (i) => !preso[i] && (tudo || auto[i].ini >= 1.5));
   const usados = new Set(auto.filter((t, i) => t.marcado && t.escolha && (preso[i] || !t.escolha.material)).map((t) => t.escolha.caminho));

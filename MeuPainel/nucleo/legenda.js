@@ -187,10 +187,16 @@ function trechosDestaque(palavras, cenas, { cada = 7, min = 0.9, max = 3.6 } = {
     let pd = [];
     fg.forEach((p, k) => { pd.push(p); const nx = fg[k + 1]; if (!nx || /[,;:]$/.test(p.txt) || nx.t - p.f > 0.2) { if (pd.length <= 7) fr.push({ g: pd, prox: nx || fp }); pd = []; } });
   }
+  // o destaque é uma ideia inteira: começa no começo da frase (nunca no meio, tipo "não" | "lucra com um homem curado.")
+  // e termina em pontuação; "exatamente o que" ou "e se sua vida sexual" ficam de fora
+  const fimDe = /[.!?…]["”')]*$/, pausa = /[.!?…,;:]["”')]*$/;
   const cand = [];
   for (const { g, prox } of fr) {
     const ini = g[0].t, fim = g[g.length - 1].f, cena = br.find((c) => ini >= c.ini + 0.1 && fim <= c.fim - 0.05);
     if (!cena || fim - ini < min || fim - ini > max || g.length < 2) continue;
+    const ant = palavras[palavras.indexOf(g[0]) - 1], ult = g[g.length - 1];
+    if (!/^["“(]?[A-ZÀ-Ý0-9]/.test(g[0].txt || "") || (ant && !fimDe.test(ant.txt || "") && ini - ant.f <= 0.8)) continue;   // frase começa com maiúscula
+    if (!pausa.test(ult.txt || "") && prox && prox.t - ult.f <= 0.8) continue;
     const txt = g.map((p) => p.txt).join(" ");
     const nota = (/\d/.test(txt) ? 3 : 0) + (/[!?]$/.test(txt) ? 2 : 0) + (g.some((p) => p.chave) ? 1 : 0) + (g.length <= 5 ? 1 : 0);
     cand.push({ ini: +Math.max(cena.ini, ini - 0.12).toFixed(3), fim: +Math.min(cena.fim, prox ? prox.t - 0.03 : fim + 0.5, fim + 0.45).toFixed(3), nota, txt });

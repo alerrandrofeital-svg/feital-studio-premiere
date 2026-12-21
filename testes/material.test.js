@@ -78,3 +78,18 @@ test("a pasta guardada do jeito antigo (texto) continua valendo como lista", () 
   const p = require("./tela-falsa.js").abrir();
   assert.equal(p.roda(`JSON.stringify([listaMat("C:/x"), listaMat(["a", "b"]), listaMat(undefined)])`), '[["C:/x"],["a","b"],[]]');
 });
+test("material: arquivo feito pro vídeo entra ao menos uma vez, na melhor frase livre", () => {
+  // o 2º arquivo não passa do corte em lugar nenhum; sem garante ele some, com garante vai pra frase 2 (a 1 já é do 1º)
+  const notas = [[9, 5], [0, 4], [0, 4.5]];
+  assert.deepEqual(n.casaMaterial(notas).map((x) => [x.k, x.j]), [[0, 0]]);
+  assert.deepEqual(n.casaMaterial(notas, { garante: 1 }).map((x) => [x.k, x.j]), [[0, 0], [2, 1]]);
+  assert.deepEqual(n.casaMaterial([[9, 0.5]], { garante: 1 }).map((x) => x.j), [0], "sem sinal nenhum não entra no chute");
+});
+test("material: nome do arquivo ganha nota só na frase que se destaca pra ele", () => {
+  // 6 frases; o arquivo 0 tem nome específico (frase 2 bem acima das outras), o 1 é genérico (todas iguais)
+  const vf = [[1, 0], [1, 0], [0, 1], [1, 0], [1, 0], [1, 0]], vn = [[0, 1], [0.7, 0.7], null];
+  const r = n.notaDoNome(vn, vf);
+  assert.ok(r[2][0] > 2 && r[0][0] === 0, "o específico ganha na frase dele");
+  assert.ok(r.every((l) => l[1] < 1), "o genérico não ganha em lugar nenhum");
+  assert.ok(r.every((l) => l[2] === 0), "sem nome, zero");
+});

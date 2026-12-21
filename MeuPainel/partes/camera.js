@@ -30,14 +30,14 @@ const fazCamera = async (opc = {}) => {
   }
   // clipes em ordem na timeline: o punch alterna aberto/fechado na sequência em que aparecem
   lista.sort((a, b) => a.ini - b.ini);
-  const envio = [], semRosto = [];
+  const envio = [], semRosto = [], centros = $("cm_modo").value === "estavel" ? nucleo.centrosEstaveis(lista, porMidia) : new Map();
   let consertados = 0;
   lista.forEach((cl, k) => {
     const ro = porMidia[cl.midia], cobre = Math.max(alvo.largura / ro.W, alvo.altura / ro.H) * 100;
     // Movimento animado (versão antiga da câmera) ou sem cobrir a tela: deixa ele parado, centrado, cobrindo
     let movEscala = null, mov = cl.mov;
     if (!mov || mov.chaves || mov.s == null || mov.s < cobre - 0.5) { movEscala = +Math.max(cobre, mov && mov.s && !mov.chaves ? mov.s : 0).toFixed(1); mov = { s: movEscala, x: 0.5, y: 0.5 }; consertados++; }
-    const r = nucleo.caminhoCamera(ro, Object.assign({}, cl, { mov }), { W: alvo.largura, H: alvo.altura, fps: alvo.fps }, { modo: $("cm_modo").value, forca: $("cm_forca").value, ordem: k });
+    const r = nucleo.caminhoCamera(ro, Object.assign({}, cl, { mov }), { W: alvo.largura, H: alvo.altura, fps: alvo.fps }, { modo: $("cm_modo").value, forca: $("cm_forca").value, ordem: k, fixo: centros.get(cl) || null });
     if (!r) semRosto.push(fmt(cl.ini)); else envio.push({ tr: cl.tr, ini: cl.ini, chaves: r.chaves, movEscala });
   });
   if (consertados) log("  " + consertados + " clipe(s) com o Movimento animado ou sem cobrir a tela: deixei o Movimento parado, cobrindo o quadro.", "aviso");

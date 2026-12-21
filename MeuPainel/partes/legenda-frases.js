@@ -6,6 +6,9 @@ $("lf_som").addEventListener("change", () => { try { localStorage.setItem("meupa
 const lfTexto = (l) => l.map((p) => p.txt).join(" ");
 const lfMudou = (f) => JSON.stringify(f.novas) !== JSON.stringify(f.palavras);
 const lfMudadas = () => (lf ? lf.frases.filter(lfMudou) : []);
+// grupo = a frase como você lê (pode passar por várias camadas/fontes); cada parte é o pedaço de uma camada
+const gNovas = (g) => nucleo.palavrasDoGrupo(g.partes, "novas").map((x) => x.p);
+const gMudou = (g) => g.partes.some(lfMudou);
 
 // legenda feita antes desta versão: não guardou o próprio texto; monta de volta com o nome do arquivo e o palavras.json da pasta
 function legendaAntiga(c) {
@@ -27,14 +30,20 @@ async function lerFrases({ quieto } = {}) {
   const folhas = nucleo.lerTimeline(r.clipes, { antiga: legendaAntiga }), abertaEm = lf && lf.aberta ? lf.aberta.ini : null;
   lf = { seqId: info.id, nome: info.nome, assina: JSON.stringify(r.clipes), frases: nucleo.frasesDaTela(folhas).map((f) => ({ ...f, novas: f.palavras.map((p) => ({ ...p })), sons: {} })), aberta: null };
   if (!lf.frases.length) throw new Error("A legenda está na timeline, mas não achei o texto dela (a pasta MeuPainel-legendas foi movida?).");
-  if (abertaEm != null) lf.aberta = lf.frases.find((f) => Math.abs(f.ini - abertaEm) < 0.3) || null;
+  lf.grupos = nucleo.agrupaFrases(lf.frases);
+  // palavra repetida no corte (aparece no fim de uma camada e de novo no começo da outra): já deixa pronta pra refazer sem a repetição
+  const rep = lf.grupos.filter((g) => nucleo.repeteNoCorte(g.partes));
+  for (const g of rep) gTroca(g, lfTexto(nucleo.palavrasDoGrupo(g.partes).map((x) => x.p)));
+  if (rep.length) log("🔁 " + rep.length + " frase(s) com palavra repetida entre dois estilos de legenda (" + rep.slice(0, 4).map((g) => fmt(g.ini)).join(", ") + (rep.length > 4 ? "…" : "") + "). Já deixei corrigidas: confira e clique em Refazer.", "aviso");
+  if (abertaEm != null) lf.aberta = lf.grupos.find((f) => Math.abs(f.ini - abertaEm) < 0.3) || null;
   desenhaFrases(); $("caixaFrases").open = true;
   if (!quieto) log(lf.frases.length + " frases da legenda de \"" + info.nome + "\". Clique numa pra corrigir.", "ok");
 }
 const lfBusca = () => nucleo.normalizar($("lf_busca").value).trim();
 function lfTroca(f, texto) { f.novas = nucleo.retempoTexto(f.palavras, texto); for (const k of Object.keys(f.sons)) if (!f.novas.some((p) => p.chave && p.t === +k)) delete f.sons[k]; }
+function gTroca(g, texto) { const o = nucleo.retempoGrupo(g.partes, texto); g.partes.forEach((f, i) => { f.novas = o[i]; for (const k of Object.keys(f.sons)) if (!f.novas.some((p) => p.chave && p.t === +k)) delete f.sons[k]; }); }
 function lfRodape() {
-  const n = lfMudadas().length, b = $("bLfAplicar"); b.style.display = n ? "" : "none";
+  const n = lf && lf.grupos ? lf.grupos.filter(gMudou).length : 0, b = $("bLfAplicar"); b.style.display = n ? "" : "none";
   $("lf_aplTxt").textContent = "✅ Refazer só " + (n === 1 ? "esta frase" : "estas " + n + " frases");
   const q = lfBusca(); $("lf_trocaLinha").style.display = lf && q ? "flex" : "none";
 }
@@ -42,32 +51,34 @@ function desenhaFrases() {
   const box = $("lf_lista"); box.innerHTML = "";
   const el = (tag, cls, txt, dica) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (dica) e.title = dica; return e; };
   if (!lf) { box.appendChild(el("span", "fraco", "Com a legenda já na timeline, clique em \"Ler as frases\".")); lfRodape(); return; }
-  const q = lfBusca(), lista = lf.frases.filter((f) => !q || f === lf.aberta || nucleo.normalizar(lfTexto(f.novas)).includes(q));
+  const q = lfBusca(), lista = lf.grupos.filter((f) => !q || f === lf.aberta || nucleo.normalizar(lfTexto(gNovas(f))).includes(q));
   if (!lista.length) box.appendChild(el("span", "fraco", "Nenhuma frase com isso."));
   for (const f of lista) {
-    const aberta = f === lf.aberta, d = el("div", "lfFrase" + (aberta ? " aberta" : "") + (lfMudou(f) ? " mudou" : ""));
+    const aberta = f === lf.aberta, d = el("div", "lfFrase" + (aberta ? " aberta" : "") + (gMudou(f) ? " mudou" : ""));
     const cab = el("div", "lfCab", null, "Clique pra corrigir (a agulha vai até a frase)"); cab.appendChild(el("b", "", fmt(f.ini)));
-    const tx = el("span", "", f.novas.length ? lfTexto(f.novas) : "(sem legenda aqui)"); cab.appendChild(tx);
+    const tx = el("span", "", gNovas(f).length ? lfTexto(gNovas(f)) : "(sem legenda aqui)"); cab.appendChild(tx);
+    if (f.partes.length > 1) cab.appendChild(el("small", "fraco", " · " + f.partes.length + " estilos", "Esta frase passa por " + [...new Set(f.partes.map((pt) => pt.folha.camada.estilo))].join(" e ") + ": a correção vale para todos"));
     cab.addEventListener("click", () => { lf.aberta = aberta ? null : f; if (!aberta) jsx("mp_irPara(" + f.ini + ")"); desenhaFrases(); });
     d.appendChild(cab); box.appendChild(d); if (!aberta) continue;
-    const corpo = el("div", "lfCorpo"), esq = el("div", "lfEsq"), t = el("textarea", "", null, "Corrija à vontade. Apague tudo pra tirar a legenda deste trecho."); t.value = lfTexto(f.novas); t.rows = 2;
+    const corpo = el("div", "lfCorpo"), esq = el("div", "lfEsq"), t = el("textarea", "", null, "Corrija à vontade. Apague tudo pra tirar a legenda deste trecho."); t.value = lfTexto(gNovas(f)); t.rows = 2;
     const chips = el("div", "lfChips"), tela = el("div", "lfTela"); let espera = 0;
     const previa = () => {
-      tela.innerHTML = ""; if (!f.novas.length) return;
-      const c = f.folha.camada, z = f.novas[0].t - 0.3, fr = document.createElement("iframe"); fr.setAttribute("sandbox", "allow-scripts");
-      fr.srcdoc = nucleo.htmlPrevia(c.estilo, c.perso || {}, f.novas.map((p) => ({ ...p, t: p.t - z, f: p.f - z }))); fr.addEventListener("load", () => { try { fr.contentWindow.postMessage({ toca: true }, "*"); } catch (e) {} }); tela.appendChild(fr);
+      const todas = f.partes.flatMap((pt) => pt.novas.map((p) => ({ ...p, t: p.t + pt.folha.delta, f: p.f + pt.folha.delta })));
+      tela.innerHTML = ""; if (!todas.length) return;
+      const pt = f.partes.slice().sort((a, b) => b.novas.length - a.novas.length)[0], c = pt.folha.camada, z = todas[0].t - 0.3, fr = document.createElement("iframe"); fr.setAttribute("sandbox", "allow-scripts");
+      fr.srcdoc = nucleo.htmlPrevia(c.estilo, c.perso || {}, todas.map((p) => ({ ...p, t: p.t - z, f: p.f - z }))); fr.addEventListener("load", () => { try { fr.contentWindow.postMessage({ toca: true }, "*"); } catch (e) {} }); tela.appendChild(fr);
     };
-    const refaz = (chipsTb) => { if (chipsTb) poeChips(); tx.textContent = f.novas.length ? lfTexto(f.novas) : "(sem legenda aqui)"; d.classList.toggle("mudou", lfMudou(f)); volta.style.display = lfMudou(f) ? "" : "none"; lfRodape(); clearTimeout(espera); espera = setTimeout(previa, 500); };
+    const refaz = (chipsTb) => { if (chipsTb) poeChips(); tx.textContent = gNovas(f).length ? lfTexto(gNovas(f)) : "(sem legenda aqui)"; d.classList.toggle("mudou", gMudou(f)); volta.style.display = gMudou(f) ? "" : "none"; lfRodape(); clearTimeout(espera); espera = setTimeout(previa, 500); };
     const poeChips = () => {
       chips.innerHTML = "";
-      f.novas.forEach((p) => {
-        const som = f.sons[p.t], b = el("button", "lfPal" + (p.chave ? " on" : ""), (p.chave ? "★ " : "") + p.txt + (som ? " 🔊" : ""), p.chave ? "Clique pra tirar o destaque" : "Clique pra destacar esta palavra");
-        b.addEventListener("click", () => { p.chave = !p.chave; p.mexida = true; const s = $("lf_som").value; if (p.chave && s) f.sons[p.t] = s; else delete f.sons[p.t]; refaz(true); }); chips.appendChild(b);
+      nucleo.palavrasDoGrupo(f.partes, "novas").forEach(({ p, copias }) => {
+        const pt = f.partes.find((x) => x.novas.includes(p)), som = pt.sons[p.t]; b = el("button", "lfPal" + (p.chave ? " on" : ""), (p.chave ? "★ " : "") + p.txt + (som ? " 🔊" : ""), p.chave ? "Clique pra tirar o destaque" : "Clique pra destacar esta palavra");
+        b.addEventListener("click", () => { const on = !p.chave; for (const c of copias) { c.chave = on; c.mexida = true; } const s = $("lf_som").value; if (on && s) pt.sons[p.t] = s; else delete pt.sons[p.t]; refaz(true); }); chips.appendChild(b);
       });
     };
-    const volta = el("button", "mini", "↩️ Desfazer nesta frase"); volta.style.display = lfMudou(f) ? "" : "none";
-    volta.addEventListener("click", () => { f.novas = f.palavras.map((p) => ({ ...p })); f.sons = {}; desenhaFrases(); lfRodape(); });
-    t.addEventListener("input", () => { lfTroca(f, t.value); refaz(true); });
+    const volta = el("button", "mini", "↩️ Desfazer nesta frase"); volta.style.display = gMudou(f) ? "" : "none";
+    volta.addEventListener("click", () => { for (const pt of f.partes) { pt.novas = pt.palavras.map((p) => ({ ...p })); pt.sons = {}; } desenhaFrases(); lfRodape(); });
+    t.addEventListener("input", () => { gTroca(f, t.value); refaz(true); });
     poeChips(); esq.appendChild(t); esq.appendChild(chips); esq.appendChild(volta); corpo.appendChild(esq); corpo.appendChild(tela); d.appendChild(corpo); previa();
   }
   lfRodape();
@@ -120,7 +131,12 @@ function guardaCorrecao(mud, info, { clipes }) {
     if (faz === limpa && !fs.existsSync(path.join(f.folha.pasta, "palavras-original.json")) && f.folha.antiga) fs.copyFileSync(arq, path.join(f.folha.pasta, "palavras-original.json"));
     if (faz === limpa) salvaArquivos(f.folha.pasta, n); else fs.writeFileSync(arq, JSON.stringify(n));
   } catch (e) { log("  Não consegui guardar a correção em " + path.basename(arq) + ": " + e.message, "aviso"); }
-  if (ed && !ed.previa) { ed = null; desenhaEditor(); }   // o editor de texto inteiro estava com a versão antiga
+  // o editor de texto inteiro mostra a versão corrigida na hora (se for a mesma legenda); senão fecha, pra não ficar com a antiga
+  if (ed && !ed.previa) {
+    const p = path.join(ed.pasta || "", "palavras.json");
+    if (mud.some((f) => path.resolve(f.folha.pasta) === path.resolve(ed.pasta || "")) && fs.existsSync(p)) { try { ed.palavras = JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { ed = null; } } else ed = null;
+    desenhaEditor();
+  }
 }
 $("bLfLer").addEventListener("click", () => tarefa("Ler as frases da legenda", lerFrases));
 $("bLfAplicar").addEventListener("click", () => tarefa("Refazer só as frases mudadas", aplicaFrases));

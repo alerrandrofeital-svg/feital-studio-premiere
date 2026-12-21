@@ -64,3 +64,49 @@ test("legenda antiga já corrigida uma vez: o trecho inteiro continua sendo o do
   const f = n.lerTimeline([c("legenda-a-001.mov", 20, 24, 0), c("legenda-b-001.mov", 24, 28, 0), c("legenda-a-001.mov", 28, 70, 8)], { antiga });
   assert.equal(f.length, 1); assert.deepEqual(f[0].trechos, [{ ini: 20, dur: 50 }]); assert.equal(f[0].antiga, true);
 });
+
+test("frases: fala partida entre duas camadas (b-roll → avatar) vira uma frase só, e a correção volta pra cada camada", () => {
+  const A = { delta: 0 }, B = { delta: 0 }, w = (txt, t) => ({ txt, t, f: t + 0.3 });
+  const fr = [
+    { folha: A, ini: 1, fim: 1.9, palavras: [w("ela", 1), w("lucra", 1.6)] },
+    { folha: B, ini: 2, fim: 2.9, palavras: [w("com", 2), w("remedio.", 2.6)] },
+    { folha: A, ini: 3.2, fim: 3.5, palavras: [w("Outra.", 3.2)] },
+  ];
+  const g = n.agrupaFrases(fr);
+  assert.equal(g.length, 2); assert.equal(g[0].partes.length, 2);
+  const o = n.retempoGrupo(g[0].partes, "ela lucra com remédio.");
+  assert.deepEqual(o.map((l) => l.map((p) => p.txt)), [["ela", "lucra"], ["com", "remédio."]]);
+});
+
+test("frases: palavra repetida no corte (nas duas camadas) aparece uma vez e a correção vai pras duas", () => {
+  const A = { delta: 0 }, B = { delta: 0 }, w = (txt, t) => ({ txt, t, f: t + 0.3 });
+  const g = n.agrupaFrases([
+    { folha: A, ini: 1, fim: 2.3, palavras: [w("Quantos", 1), w("comprimidos", 1.4), w("você", 1.8), w("tome.", 2.0)] },
+    { folha: B, ini: 1.8, fim: 2.3, palavras: [w("você", 1.8), w("tome.", 2.0)] },
+  ]);
+  assert.equal(g.length, 1);
+  assert.equal(n.palavrasDoGrupo(g[0].partes).map((x) => x.p.txt).join(" "), "Quantos comprimidos você tome.");
+  const o = n.retempoGrupo(g[0].partes, "Quantos comprimidos você toma.");
+  assert.deepEqual(o.map((l) => l.map((p) => p.txt).join(" ")), ["Quantos comprimidos você toma.", "você toma."]);
+});
+
+test("frases: palavra repetida com tempo diferente (correção espremida numa camada) conta uma vez, no tempo da cópia boa", () => {
+  const A = { delta: 0 }, B = { delta: 0 };
+  const partes = [
+    { folha: A, palavras: [{ txt: "comprimidos", t: 84.17, f: 84.63 }, { txt: "você", t: 84.63, f: 84.71 }, { txt: "tome", t: 84.63, f: 84.83 }] },
+    { folha: B, palavras: [{ txt: "você", t: 84.87, f: 85.14 }, { txt: "tome.", t: 85.15, f: 85.45 }] },
+  ];
+  assert.ok(n.repeteNoCorte(partes));
+  assert.equal(n.palavrasDoGrupo(partes).map((x) => x.p.txt).join(" "), "comprimidos você tome.");
+  const o = n.retempoGrupo(partes, "comprimidos você tome.");
+  assert.deepEqual(o.map((l) => l.map((p) => p.txt).join(" ")), ["comprimidos", "você tome."]);
+});
+
+test("câmera estável: cortes seguidos do mesmo vídeo ganham o mesmo centro, e a câmera não anda", () => {
+  const ro = { W: 1080, H: 1440, amostras: [] }; for (let t = 0; t <= 20; t += 0.1) ro.amostras.push([+t.toFixed(1), 0.4 + 0.1 * Math.sin(t), 0.35, 0.3, 0.3]);
+  const a = { midia: "av", ini: 0, fim: 3, entrada: 0 }, b = { midia: "av", ini: 3, fim: 6, entrada: 4 }, c = { midia: "outro", ini: 6, fim: 8, entrada: 0 };
+  const m = n.centrosEstaveis([a, b, c], { av: ro, outro: ro });
+  assert.strictEqual(m.get(a), m.get(b)); assert.notStrictEqual(m.get(a), m.get(c));
+  const r = n.caminhoCamera(ro, { ...a, mov: { s: 100, x: 0.5, y: 0.5 } }, { W: 1080, H: 1440, fps: 24 }, { modo: "estavel", fixo: m.get(a) });
+  assert.ok(r.chaves.every((k) => k.x === r.chaves[0].x && k.y === r.chaves[0].y && k.s === r.chaves[0].s));
+});

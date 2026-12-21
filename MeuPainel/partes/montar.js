@@ -2,12 +2,12 @@
 // ---------- 🪄 montar edição: um botão, um estilo (perfis tirados das referências) ----------
 // Cada estilo só ajusta as opções que já existem nas abas e roda as etapas na ordem.
 const ESTILOS_MONTAR = {
-  punch: { nome: "Punch rápido", desc: "Cortes bem curtos, câmera alternando aberto/fechado no rosto a cada corte, legenda de uma palavra, b-roll raro e literal, quase sem efeito sonoro, corte seco.",
-    campos: { k_limiar: "0.3", k_folga: "0.08", p_sfx: false, r_whoosh: false, p_vol: "20", l_estilo: "impacto", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "3", r_tam: "curto", cm_modo: "punch", cm_forca: "medio", rv_ritmo: "3.5", rv_trans: true, rv_ritmoOn: true, rv_selos: false, rv_prob: true }, trans: ["flash"], somNivel: "cheio", dur: 0.2, cada: 3.5 },
-  cinema: { nome: "Podcast cinema", desc: "Ritmo mais calmo, câmera seguindo o rosto e aproximando devagar, legenda minimalista no avatar e editorial (serifada itálica) no b-roll, b-roll emocional de vez em quando, flash/light leak nas trocas e som só quando o texto aparece.",
-    campos: { k_limiar: "0.45", k_folga: "0.12", p_sfx: false, r_whoosh: false, p_vol: "20", l_estilo: "editorial", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "2", r_tam: "longo", cm_modo: "segue", cm_forca: "medio", rv_ritmo: "4.5", rv_trans: true, rv_ritmoOn: true, rv_selos: true, rv_prob: true }, trans: ["flash"], somNivel: "leve", dur: 0.42, cada: 6 },
-  tipografico: { nome: "Tipográfico ilustrado", desc: "O mais rápido: b-roll em quase toda frase, legenda de impacto, selos nas palavras fortes, glitch e light leak nas trocas, câmera só acompanhando o rosto. (Os cartões de palavra com ícone ainda vão chegar.)",
-    campos: { k_limiar: "0.3", k_folga: "0.08", p_sfx: true, r_whoosh: false, p_vol: "16", l_estilo: "impacto", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "1", r_tam: "curto", cm_modo: "centro", cm_forca: "medio", rv_ritmo: "3.5", rv_trans: true, rv_ritmoOn: true, rv_selos: true, rv_prob: true }, trans: ["flash"], somNivel: "cheio", dur: 0.25, cada: 3 },
+  punch: { nome: "Punch rápido", desc: "Cortes bem curtos, câmera alternando aberto/fechado no rosto a cada corte, legenda minimalista com editorial nos destaques, b-roll raro e literal, quase sem efeito sonoro, corte seco.",
+    campos: { k_limiar: "0.3", k_folga: "0.08", p_sfx: false, r_whoosh: false, p_vol: "20", l_estilo: "minimal", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "3", r_tam: "curto", cm_modo: "punch", cm_forca: "medio", rv_ritmo: "3.5", rv_trans: true, rv_ritmoOn: true, rv_selos: false, rv_prob: true }, trans: ["flash"], somNivel: "cheio", dur: 0.2, cada: 3.5 },
+  cinema: { nome: "Podcast cinema", desc: "Ritmo mais calmo, câmera seguindo o rosto e aproximando devagar, legenda minimalista com editorial (serifada itálica) nos destaques, b-roll emocional de vez em quando, flash/light leak nas trocas e som só quando o texto aparece.",
+    campos: { k_limiar: "0.45", k_folga: "0.12", p_sfx: false, r_whoosh: false, p_vol: "20", l_estilo: "minimal", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "2", r_tam: "longo", cm_modo: "segue", cm_forca: "medio", rv_ritmo: "4.5", rv_trans: true, rv_ritmoOn: true, rv_selos: true, rv_prob: true }, trans: ["flash"], somNivel: "leve", dur: 0.42, cada: 6 },
+  tipografico: { nome: "Tipográfico ilustrado", desc: "O mais rápido: b-roll em quase toda frase, legenda minimalista com editorial nos destaques, selos nas palavras fortes, glitch e light leak nas trocas, câmera estável no rosto (um enquadramento por trecho). (Os cartões de palavra com ícone ainda vão chegar.)",
+    campos: { k_limiar: "0.3", k_folga: "0.08", p_sfx: true, r_whoosh: false, p_vol: "16", l_estilo: "minimal", l_estiloAv: "minimal", l_cena: true, l_dest: true, l_auto: true, r_freq: "1", r_tam: "curto", cm_modo: "estavel", cm_forca: "medio", rv_ritmo: "3.5", rv_trans: true, rv_ritmoOn: true, rv_selos: true, rv_prob: true }, trans: ["flash"], somNivel: "cheio", dur: 0.25, cada: 3 },
 };
 let mxAjuste = {};   // o que você mudou por cima do estilo, na trilha
 (function () {
@@ -35,11 +35,21 @@ function aplicaEstiloMontar(id) {
 function varsEstilo(e) { revTransTipos = e.trans && e.trans.length ? e.trans : null; revSomNivel = e.somNivel || "cheio"; revTransDur = e.dur || 0.3; revTransCada = e.cada || 6; }
 let montarPend = null;   // a montagem em andamento (também guardada no PC, pra continuar depois de fechar o Premiere)
 const MX_CHAVE = "meupainel_montagem";
+const mxArq = () => { try { return typeof fs !== "undefined" && fs ? path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "montagem.json") : null; } catch (e) { return null; } };
 const valorDe = (el) => (el.type === "checkbox" ? el.checked : el.value);
 function guardaMontagem() {
   // os ajustes do estilo (com o que você mudou) vão junto: nem toda aba guarda os dela ao fechar o Premiere
   if (montarPend) { montarPend.campos = {}; for (const k of Object.keys(ESTILOS_MONTAR[montarPend.id].campos)) if ($(k)) montarPend.campos[k] = valorDe($(k)); }
-  try { if (montarPend) localStorage.setItem(MX_CHAVE, JSON.stringify(montarPend)); else localStorage.removeItem(MX_CHAVE); }
+  // vai num arquivo: com a lista de b-roll inteira passa dos ~5 MB que o painel guarda sozinho
+  const a = mxArq();
+  try {
+    if (!a) { if (montarPend) localStorage.setItem(MX_CHAVE, JSON.stringify(montarPend)); else localStorage.removeItem(MX_CHAVE); }
+    else {
+      fs.mkdirSync(path.dirname(a), { recursive: true });
+      if (montarPend) { fs.writeFileSync(a + ".novo", JSON.stringify(montarPend)); fs.renameSync(a + ".novo", a); } else if (fs.existsSync(a)) fs.unlinkSync(a);
+      localStorage.removeItem(MX_CHAVE);
+    }
+  }
   catch (e) { log("  Não consegui guardar o ponto da montagem (" + e.message + "). Se fechar o Premiere, ela não continua.", "aviso"); }
 }
 const noPlano = () => !!(montarPend && montarPend.atual === "broll" && montarPend.fase === "escolha");
@@ -309,7 +319,7 @@ function desenhaFim(st) {
 }
 // abriu o painel de novo com uma montagem no meio: mostra onde parou
 function retomaMontagem() {
-  let st = null; try { st = JSON.parse(localStorage.getItem(MX_CHAVE) || "null"); } catch (e) {}
+  let st = null; try { const a = mxArq(); st = JSON.parse(a && fs.existsSync(a) ? fs.readFileSync(a, "utf8") : localStorage.getItem(MX_CHAVE) || "null"); } catch (e) {}
   if (!st || st.v !== 1 || !ESTILOS_MONTAR[st.id] || !Array.isArray(st.ordem)) return;
   montarPend = st; varsEstilo(ESTILOS_MONTAR[st.id]);
   for (const [k, v] of Object.entries(st.campos || {})) { const el = $(k); if (el) { if (el.type === "checkbox") el.checked = v; else el.value = v; } }
@@ -341,7 +351,7 @@ async function previsaoPlano({ pronta } = {}) {
   const fake = Object.assign({}, mapa, { video: [...(mapa.video || []), ...falsos] });
   let palavras = []; try { palavras = (await falaDaSequencia(c)).palavras || []; } catch (e) {}
   const cenas = nucleo.cenasDaTimeline(fake);
-  const estBr = $("l_estilo").value, estAv = $("l_cena").checked ? $("l_estiloAv").value : estBr;
+  const estBr = $("l_estilo").value, estAv = estBr;   // um estilo no vídeo todo + editorial nos destaques
   const pl = palavras.map((p) => Object.assign({}, p, { txt: p.txt || p.bruto || p.palavra }));
   const temAv = cenas.some((x) => x.tipo === "avatar"), temBr = cenas.some((x) => x.tipo === "broll");
   const ds = $("mx_leg").checked && $("l_cena").checked && $("l_dest").checked && estBr !== "editorial" && temAv && temBr ? nucleo.trechosDestaque($("l_auto").checked ? nucleo.marcarDestaques(pl) : pl, cenas, { cada: 7 }) : [];

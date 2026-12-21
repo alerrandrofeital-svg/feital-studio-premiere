@@ -107,9 +107,12 @@ let ed = null; // { pasta, palavras }
 function desenhaEditor() {
   const box = $("editor"); box.innerHTML = "";
   if (!ed) { box.innerHTML = '<span class="fraco">Gere uma legenda ou abra a última.</span>'; return; }
+  // uma frase por linha, com o tempo na frente (clique leva a agulha até ela)
   let frase = null;
   ed.palavras.forEach((p, i) => {
-    if (!frase) { frase = document.createElement("div"); frase.className = "frase"; box.appendChild(frase); }
+    const ant = ed.palavras[i - 1];
+    if (frase && ant && p.t - ant.f > 0.6) frase = null;   // pausa longa também quebra a linha
+    if (!frase) { frase = document.createElement("div"); frase.className = "frase"; frase.appendChild(botaoTempo(p.t + (ed.delta || 0))); box.appendChild(frase); }
     const chip = document.createElement("span"); chip.className = "chip" + (p.chave ? " chave" : "") + (p.censura ? " censura" : "");
     const inp = document.createElement("input"); inp.value = p.txt; inp.size = Math.max(2, p.txt.length + 1); inp.title = p.t.toFixed(2) + " s";
     inp.addEventListener("input", () => { p.txt = inp.value.trim(); inp.size = Math.max(2, inp.value.length + 1); });
@@ -287,8 +290,9 @@ async function renderPorCena(job, info, c) {
   let cenas = [];
   try { cenas = nucleo.cenasDaTimeline(nucleo.mapaComAvatar(mapa || await jsxJson("mp_mapaTimeline()"), avReserva(info.nome))); } catch (e) { log("Não consegui ler as cenas (" + e.message + "); legenda num estilo só.", "aviso"); }
   const av = cenas.filter((x) => x.tipo === "avatar"), br = cenas.filter((x) => x.tipo === "broll");
-  const estAv = $("l_estiloAv").value, estBr = job.leg.estilo;
-  if (!av.length || !br.length || estAv === estBr) {
+  // padrão: um estilo só no vídeo todo (o dos cartões acima) + editorial nos destaques. Nunca três estilos juntos
+  const estBr = job.leg.estilo, estAv = estBr, comDest = $("l_dest").checked && estBr !== "editorial" && br.length > 0;
+  if (!cenas.length || !comDest) {
     const so = !br.length && av.length ? estAv : estBr;
     log(!cenas.length ? "Legenda num estilo só." : !br.length ? "Só avatar na tela: legenda simples (" + so + ")." : !av.length ? "Só b-roll na tela: legenda " + so + "." : "Legenda num estilo só.");
     return renderEColoca(corta({ ...job, palavras: $("l_auto").checked ? nucleo.marcarDestaques(job.palavras) : job.palavras, leg: { ...job.leg, estilo: so } }), info, c);
@@ -298,15 +302,21 @@ async function renderPorCena(job, info, c) {
   let todas = nucleo.palavrasNaCena(job.palavras, cenas);
   if ($("l_auto").checked) todas = nucleo.marcarDestaques(todas);
   // trechos de destaque (editorial grande, centralizado, fundo escurecido) dentro do b-roll
-  const ds = ($("l_dest").checked && estBr !== "editorial" ? nucleo.trechosDestaque(todas, cenas, { cada: 7 }) : []).filter((d) => !bloq.some(([a, b]) => d.ini < b && d.fim > a));   // destaque não divide a tela com selo
-  const pAv = todas.filter((p) => dentro(p, av)), pDs = todas.filter((p) => !dentro(p, av) && dentro(p, ds)), pBr = todas.filter((p) => !dentro(p, av) && !dentro(p, ds));
+  // hooks (blocos curtos, < 20 s) já vêm cheios de texto e rosto: destaque grande só no corpo
+  let hooks = []; try { hooks = nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes).filter((b) => b.fim - b.ini < 20).map((b) => [b.ini, b.fim]); } catch (e) {}
+  const ds = ($("l_dest").checked && estBr !== "editorial" ? nucleo.trechosDestaque(todas, cenas, { cada: 7 }) : []).filter((d) => !bloq.some(([a, b]) => d.ini < b && d.fim > a) && !hooks.some(([a, b]) => d.ini < b && d.fim > a));   // destaque não divide a tela com selo nem entra em hook
+  const pDs = todas.filter((p) => !dentro(p, av) && dentro(p, ds)), pBase = todas.filter((p) => dentro(p, av) || !dentro(p, ds));
   const dur = (l) => l.reduce((s, x) => s + x.fim - x.ini, 0).toFixed(1);
-  log("Cenas: " + av.length + " de avatar (" + dur(av) + " s, legenda " + estAv + ") e " + br.length + " de b-roll (" + dur(br) + " s, legenda " + estBr + ")" + (ds.length ? "; " + ds.length + " destaque(s) em editorial: " + ds.map((x) => "\"" + x.txt + "\"").join(", ") : "") + ".");
-  const limBr = nucleo.subtrair(br.map((x) => [x.ini, x.fim]), ds.map((x) => [x.ini, x.fim])).filter(([a, b]) => b - a > 0.05);
+  log("Legenda " + estBr + " no vídeo todo (" + av.length + " cena(s) de avatar, " + br.length + " de b-roll)" + (ds.length ? "; " + ds.length + " destaque(s) em editorial (" + dur(ds) + " s): " + ds.map((x) => "\"" + x.txt + "\"").join(", ") : "") + ".");
+  // a base é uma camada só (sem troca de estilo no corte do b-roll pro avatar): fica de fora só onde entra o destaque
+  const limBase = nucleo.subtrair(job.limites || [[0, info.duracao || 1e5]], ds.map((x) => [x.ini, x.fim])).filter(([a, b]) => b - a > 0.05);
   let trilha = null;
   const vai = async (j0) => { const j = corta(j0); if (!j.palavras.length) return; const x = { ...j, trilhaFixa: trilha }; await renderEColoca(x, info, c); trilha = trilha || x.trilhaUsada; };
-  await vai({ ...job, leg: { ...job.leg, estilo: estBr }, palavras: pBr, limites: limBr });
-  await vai({ ...job, leg: { ...job.leg, estilo: estAv, bloop: false }, palavras: pAv, limites: av.map((x) => [x.ini, x.fim]) });
+  // trechos onde o vídeo já tem texto gravado (cartão do hook): a legenda muda de altura ali (zonas = [{ini, fim, posY}] desta sequência)
+  let zonas = []; try { zonas = JSON.parse(localStorage.getItem("meupainel_legzonas") || "{}")[info.id] || []; } catch (e) {}
+  const zIv = zonas.map((z) => [z.ini, z.fim]), dentroZ = (iv, z) => nucleo.subtrair(iv, nucleo.subtrair(iv, [[z.ini, z.fim]])).filter(([a, b]) => b - a > 0.05);
+  await vai({ ...job, leg: { ...job.leg, estilo: estBr }, palavras: pBase, limites: nucleo.subtrair(limBase, zIv).filter(([a, b]) => b - a > 0.05) });
+  for (const z of zonas) { const lim = dentroZ(limBase, z); if (lim.length) { log("  Legenda mais " + (z.posY < 0.7 ? "acima" : "abaixo") + " entre " + fmt(z.ini) + " e " + fmt(z.fim) + " (texto gravado no vídeo)."); await vai({ ...job, leg: { ...job.leg, estilo: estBr }, palavras: pBase.filter((p) => p.t >= z.ini - 0.05 && p.t < z.fim), limites: lim, ajusteEstilo: { posY: z.posY } }); } }
   if (pDs.length) await vai({ ...job, leg: { ...job.leg, estilo: "editorial", bloop: false }, palavras: pDs, limites: ds.map((x) => [x.ini, x.fim]), ajusteEstilo: { posY: 0.5 }, perso: { escala: 1.12 }, rotulo: "destaque" });
 }
 $("bLegAnim").addEventListener("click", () => tarefa("Legenda animada", fazLegenda));

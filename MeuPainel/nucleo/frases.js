@@ -136,4 +136,41 @@ function trocaNaLista(lista, velhas, novas, faz) {
   return [...lista.slice(0, a), ...novas.map((p) => faz(p, lista[a])), ...lista.slice(b + 1)];
 }
 
-module.exports = { gruposLegenda, lerManifesto, gravaManifesto, lerTimeline, frasesDaTela, retempoTexto, janelasMudadas, trocaNaLista };
+// a mesma fala partida em camadas diferentes (b-roll → avatar no meio da frase, cada um com sua fonte) vira UMA frase na lista
+// junta quando a fala continua (sem ponto final, pausa curta) ou quando as duas mostram as mesmas palavras ao mesmo tempo
+function agrupaFrases(frases, { pausa = 0.6 } = {}) {
+  const out = [];
+  for (const f of frases) {
+    const g = out[out.length - 1], u = g && g.partes[g.partes.length - 1], fimU = u && u.palavras[u.palavras.length - 1];
+    if (g && u.folha !== f.folha && fimU && ((!/[.?!…]["”')]*$/.test(fimU.txt) && f.ini - u.fim < pausa) || f.ini < u.fim - 0.02)) { g.partes.push(f); g.fim = Math.max(g.fim, f.fim); }
+    else out.push({ ini: f.ini, fim: f.fim, partes: [f] });
+  }
+  return out;
+}
+// texto corrigido de uma frase que passa por várias camadas: refaz o tempo no conjunto e devolve as palavras de cada camada (no tempo dela)
+// a palavra do corte às vezes está nas duas camadas (fim de uma, começo da outra): conta uma vez só. campo = "palavras" (original) ou "novas"
+// A mesma palavra perto (até 0,8 s) em outra camada é a mesma; vale o tempo da cópia mais longa (a curtinha é de correção espremida)
+function palavrasDoGrupo(partes, campo = "palavras") {
+  const out = [], lp = (s) => normalizar(s).replace(/[^a-z0-9]/g, "");
+  partes.forEach((pt, i) => (pt[campo] || []).forEach((p) => {
+    const T = p.t + pt.folha.delta, ja = out.find((x) => !x.de.has(i) && x.w === lp(p.txt) && Math.abs(x.T - T) < 0.8);
+    if (!ja) { out.push({ p, T, w: lp(p.txt), copias: [p], de: new Set([i]) }); return; }
+    ja.copias.push(p); ja.de.add(i); if (p.f - p.t > ja.p.f - ja.p.t) { ja.p = p; ja.T = T; }
+  }));
+  return out.sort((a, b) => a.T - b.T);
+}
+const repeteNoCorte = (partes) => palavrasDoGrupo(partes).length < partes.reduce((s, pt) => s + pt.palavras.length, 0);
+function retempoGrupo(partes, texto) {
+  const velhas = palavrasDoGrupo(partes).map(({ p, T }) => ({ ...p, t: T, f: p.f + T - p.t }));
+  const span = partes.map((pt) => (pt.palavras.length ? [pt.palavras[0].t + pt.folha.delta, pt.palavras[pt.palavras.length - 1].f + pt.folha.delta] : null));
+  const lim = span.map((s) => (s ? s[0] : Infinity)), out = partes.map(() => []);
+  for (const p of retempoTexto(velhas, texto)) {
+    // vai pra toda camada que mostrava aquele momento; fora de todas, pra de antes
+    let alvo = span.map((s, i) => (s && p.t >= s[0] - 1e-3 && p.t < s[1] - 0.02 ? i : -1)).filter((i) => i >= 0);
+    if (!alvo.length) { let i = 0; for (let k = 1; k < partes.length; k++) if (p.t >= lim[k] - 1e-3) i = k; alvo = [i]; }
+    for (const i of alvo) { const d = partes[i].folha.delta; out[i].push({ ...p, t: +(p.t - d).toFixed(4), f: +(p.f - d).toFixed(4) }); }
+  }
+  return out;
+}
+
+module.exports = { repeteNoCorte, palavrasDoGrupo, agrupaFrases, retempoGrupo, gruposLegenda, lerManifesto, gravaManifesto, lerTimeline, frasesDaTela, retempoTexto, janelasMudadas, trocaNaLista };

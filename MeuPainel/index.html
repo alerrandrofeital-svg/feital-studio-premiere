@@ -314,8 +314,8 @@
     <label class="check" style="margin-top:8px" title="Lê a timeline: onde o avatar (V1) aparece a legenda fica simples, pra prestar atenção nele; onde entra b-roll ela usa o estilo escolhido acima, mais expansivo"><input type="checkbox" id="l_cena" checked /> legenda muda com a cena</label>
     <label class="check" style="margin-left:22px" title="Escolhe frases curtas e fortes (número, pergunta, exclamação) no b-roll e mostra em Editorial grande e centralizado, com o vídeo escurecido atrás. O editorial sempre leva o escurecido."><input type="checkbox" id="l_dest" checked /> trechos de destaque em editorial (fundo escurecido)</label>
     <label class="check" style="margin-left:22px" title="Uma palavra forte por frase (número ou a palavra mais importante) fica na cor de destaque"><input type="checkbox" id="l_auto" checked /> destacar a palavra-chave de cada frase</label>
-    <div class="linha" style="margin:4px 0 0 22px;align-items:center"><span class="fraco" style="flex:none">no avatar:</span><select id="l_estiloAv" title="Estilo simples usado enquanto o avatar (V1) está na tela"></select></div>
-    <small class="desc" style="margin-left:22px">No b-roll vale o estilo dos cartões acima.</small>
+    <select id="l_estiloAv" style="display:none"></select>
+    <small class="desc" style="margin-left:22px">O estilo dos cartões acima vale no vídeo todo (avatar e b-roll); o editorial entra só nos destaques. Nunca mais de 2 estilos juntos.</small>
     <label for="l_destaques">Palavras em destaque (separadas por vírgula)</label><input id="l_destaques" placeholder="impressora, resina, Feital" />
     <label for="l_trilha">Trilha de vídeo</label>
     <select id="l_trilha"><option value="-2">próxima trilha vazia (cria uma se precisar)</option><option value="-1">a do topo (precisa estar vazia)</option><option value="1">V2</option><option value="2">V3</option><option value="3">V4</option><option value="4">V5</option><option value="5">V6</option><option value="6">V7</option><option value="7">V8</option></select>
@@ -421,6 +421,7 @@
         <select id="cm_modo" title="Como a câmera se mexe">
           <option value="segue" selected>Segue o rosto + aproxima devagar (Podcast cinema)</option>
           <option value="punch">Punch alternado: aberto / fechado a cada corte (Punch rápido)</option>
+          <option value="estavel">Estável: um enquadramento por trecho, sem pulinhos (Tipográfico)</option>
           <option value="centro">Só acompanha o rosto, sem zoom</option>
         </select>
         <select id="cm_forca" title="Quanto a câmera aproxima / quão fechado fica o punch"><option value="suave">suave</option><option value="medio" selected>médio</option><option value="forte">forte</option></select>

@@ -100,11 +100,22 @@ async function casaMaterialDoBloco(trechos, buscas, { podeNoComeco, preso = [] }
   const com = texto.map((t, j) => (t ? j : -1)).filter((j) => j >= 0), zero = () => trechos.map(() => new Array(M.itens.length).fill(0)), mat = zero(), fra = zero();
   if (com.length) try {
     const t0 = Date.now(); log("📁 Qwen casando o material com as frases…");
-    const q = await nucleo.notasDoQwen(trechos.map((t) => t.texto), com.map((j) => texto[j]), {}, (k, n) => { if (k % 30 === 0) log("  " + k + "/" + n, "fraco"); });
+    const q = await nucleo.notasDoQwen(trechos.map((t) => t.texto), com.map((j) => texto[j]), { pulaFrase: (k) => !!trechos[k].sobreAvatar }, (k, n) => { if (k % 30 === 0) log("  " + k + "/" + n, "fraco"); });
     q.mat.forEach((l, k) => l.forEach((v, x) => { mat[k][com[x]] = v; })); q.fra.forEach((l, k) => l.forEach((v, x) => { fra[k][com[x]] = v; }));
     log("  feito em " + Math.round((Date.now() - t0) / 1000) + " s", "fraco");
   } catch (e) { log("  Qwen indisponível (" + String(e.message || e).slice(0, 100) + "): casei só pela imagem, que erra mais. Confira.", "aviso"); }
-  const N = nucleo.juntaNotas(M.notas, mat, fra);
+  // o nome do arquivo contra a frase (rápido: vetor de texto do servidor de busca)
+  let nome = [];
+  try {
+    const nomes = M.itens.map((i) => nucleo.nomeLimpo(i.caminho)), com = nomes.map((n, j) => (n ? j : -1)).filter((j) => j >= 0);
+    if (com.length) {
+      const vn = (await pedir({ cmd: "frases", textos: com.map((j) => nomes[j]) })).vet, vf = (await pedir({ cmd: "frases", textos: trechos.map((t) => t.texto) })).vet, todos = M.itens.map(() => null);
+      com.forEach((j, x) => { todos[j] = vn[x]; }); nome = nucleo.notaDoNome(todos, vf);
+    }
+  } catch (e) { log("  Não consegui comparar o nome dos arquivos com as frases (" + String(e.message || e).slice(0, 80) + ").", "aviso"); }
+  const N = nucleo.juntaNotas(M.notas, mat, fra, nome);
+  // guarda as notas da última vez (pra entender um encaixe estranho sem rodar a IA de novo)
+  try { fs.writeFileSync(path.join(cfg().indice, "dados", "material", "ultimo-encaixe.json"), JSON.stringify({ quando: new Date().toISOString(), frases: trechos.map((t, k) => ({ ini: t.ini, texto: t.texto, q: buscas[k] || "", av: !!t.sobreAvatar })), nome, itens: M.itens.map((i, j) => ({ arq: path.basename(i.caminho), tipo: i.tipo, dur: i.duracao, desc: texto[j] })), img: M.notas, mat, fra, total: N })); } catch (e) {}
   const cabe = (k, j) => M.itens[j].tipo === "imagem" || M.itens[j].duracao >= trechos[k].dur + 0.2;
   // vários criativos na mesma sequência (com espaço vazio entre eles): cada um conta como um vídeo
   let bl = []; try { bl = nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes); } catch (e) {}
@@ -112,7 +123,7 @@ async function casaMaterialDoBloco(trechos, buscas, { podeNoComeco, preso = [] }
   const fixos = []; trechos.forEach((t, k) => { const j = preso[k] && t.marcado && t.escolha ? M.itens.findIndex((i) => norm(i.caminho) === norm(t.escolha.caminho)) : -1; if (j >= 0) fixos.push({ k, j }); });
   const pares = nucleo.casaMaterial(N, { fixos, grupo: (k) => criativo[k], outros: matOpc.outros,
     repete: matOpc.repete ? { corte: nucleo.CORTE_REPETE, longe: (a, b) => Math.abs(trechos[a].ini - trechos[b].ini) >= nucleo.LONGE } : null,
-    pode: (k, j) => !preso[k] && cabe(k, j) && (matOpc.outros || !jaNoBloco(M.itens[j].caminho)) && (podeNoComeco || trechos[k].ini >= 1.5) });
+    pode: (k, j) => !preso[k] && cabe(k, j) && (!trechos[k].sobreAvatar || N[k][j] >= nucleo.CORTE_AVATAR) && (matOpc.outros || !jaNoBloco(M.itens[j].caminho)) && (podeNoComeco || trechos[k].ini >= 1.5) });
   const dono = new Map(), vezes = pares.length + fixos.length; for (const p of [...fixos, ...pares]) dono.set(p.j, (dono.get(p.j) || new Set()).add(p.k));
   trechos.forEach((t, k) => {
     const ord = M.itens.map((it, j) => ({ it, j, n: N[k][j] })).filter((x) => cabe(k, x.j)).sort((a, b) => b.n - a.n);
@@ -125,6 +136,17 @@ async function casaMaterialDoBloco(trechos, buscas, { podeNoComeco, preso = [] }
   log("📁 " + dono.size + " de " + M.itens.length + " arquivos do bloco acharam uma frase" + (vezes > dono.size ? " (" + vezes + " trechos, com repetição)" : "") + (fora.length ? "; os outros ficaram de sugestão (" + matFora.slice(0, 6).join(", ") + (fora.length > 6 ? "…" : "") + ")" : "") + ".", "ok");
   return pares.length;
 }
+// 📁 frases faladas pelo avatar (cor dele na A1): o material do bloco pode entrar por cima, se combinar muito
+async function trechosNoAvatar() {
+  try {
+    const rc = await clipesDaCor(parseInt($("v_cor").value, 10), "a", 0);
+    if (!rc.clipes.length || rc.clipes.length >= rc.todos.length) return [];
+    const { palavras } = await falaDaSequencia(cfg());
+    const base = nucleo.trechosBroll(palavras, TAMANHOS[$("r_tam").value] || TAMANHOS.medio);
+    return nucleo.limitarTrechos(base, rc.clipes.map((c) => [c.inicio, c.fim]), 1.2).map((t) => ({ ...t, sobreAvatar: true }));
+  } catch (e) { return []; }
+}
+const logSobreAvatar = (l) => { if (l.length) log("📁 " + l.length + " arquivo(s) do bloco entraram por cima do avatar, onde a frase combina muito (" + l.map((t) => Math.round(t.ini) + "s").join(", ") + "). O resto do avatar fica como está.", "ok"); };
 function seloMat(q, r) { if (!r.material) return; const a = document.createElement("span"); a.className = "selo mat"; a.textContent = "📁 bloco"; q.appendChild(a); }
 const durTxt = (op) => (op.tipo === "imagem" ? "foto" : Math.round(op.duracao || 0) + "s");
 window.addEventListener("focus", () => { atualizaMaterial(); });
