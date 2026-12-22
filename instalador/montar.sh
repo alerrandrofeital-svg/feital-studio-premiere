@@ -41,7 +41,7 @@ ffmpeg -v error -y -f lavfi -i "anoisesrc=d=0.03:c=white:a=0.9:r=48000" -af "hig
 # No lugar dos "b-" entram sons livres do sfx-padrao (síntese + Kenney CC0), com o mesmo nome; picos.json diz onde cada um bate.
 POP="$PREMIERE/../feital-pop"; DPOP="$PAC/painel/bin/feital-pop"; SP="$PREMIERE/sfx-padrao"
 mkdir -p "$DPOP"
-( cd "$POP" && tar --exclude=./dados --exclude='./comum/sons/b-*' --exclude=./comum/assets/gengibre.png --exclude='*.bat' --exclude='*.vbs' -cf - . ) | ( cd "$DPOP" && tar -xf - )
+( cd "$POP" && tar --exclude=./dados --exclude=.git --exclude=.gitignore --exclude=.env --exclude='*.log' --exclude='./comum/sons/b-*' --exclude=./comum/assets/gengibre.png --exclude='*.bat' --exclude='*.vbs' -cf - . ) | ( cd "$DPOP" && tar -xf - )
 cp "$PREMIERE/../sfx.mjs" "$DPOP/"
 DS="$DPOP/comum/sons"
 cp "$SP/pop-drop-1-kenney.wav" "$DS/b-pop.wav";            cp "$SP/ding-confirma-1-kenney.wav" "$DS/b-ding.wav"
