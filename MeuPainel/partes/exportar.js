@@ -55,7 +55,7 @@ function montaJuntando() {
       p.auto = k === 0 ? base : variacaoDe(base, k + 1);
       if (!p.exportar || (corpo && !corpo.exportar && i !== c.corpo)) return;
       const partes = corpo && i !== c.corpo ? [[p.ini, p.fim], [corpo.ini, corpo.fim]] : [[p.ini, p.fim]];
-      exp.versoes.push({ nome: (p.manual || p.auto).trim(), partes, marcada: true });
+      exp.versoes.push({ nome: (p.manual || p.auto).trim(), partes, marcada: true, criativo: n });
     });
     if (corpo && c.hooks.length) { corpo.papel = "corpo"; corpo.auto = "corpo de " + base + " (vai junto com os hooks)"; }
   });
@@ -130,11 +130,55 @@ async function montarVersoesSel() {
   if (!sel.length) throw new Error("Nenhuma versão marcada. Clique em Ler a sequência primeiro.");
   const nomes = sel.map((v) => v.nome), rep = nomes.filter((n, i) => nomes.indexOf(n) !== i);
   if (rep.length) throw new Error("Nomes repetidos: " + [...new Set(rep)].join(", "));
+  const src = { info: await jsxJson("mp_info()"), clipes: (await jsxJson("mp_clipes()")).clipes };   // a sequência original, antes de montar
   log("Montando " + sel.length + " sequência(s)…");
   const r = await jsxJson("mp_montarVersoes(" + str(JSON.stringify(sel.map((v) => ({ nome: v.nome, partes: v.partes })))) + ")");
   log(r.feitas.length + " sequência(s) na bin \"Versões (Feital Studio)\": " + r.feitas.map((f) => f.nome + " (" + f.duracao.toFixed(1) + " s)").join(", "), "ok");
   for (const e of r.erros || []) log("  " + e, "aviso");
+  if ($("e_musica").checked && $("e_juntar").checked && r.feitas.length) {
+    try { await musicaNasVersoes(src, sel, r.feitas); } catch (e) { log("Música nas versões: " + e.message, "aviso"); }
+  }
   return r.feitas;
+}
+// 🎵 a última etapa: cada versão (hook + corpo) ganha a música do criativo dela, inteira, sem recomeçar no corpo
+async function musicaNasVersoes(src, sel, feitas) {
+  const salvas = (() => { try { return JSON.parse(localStorage.getItem(chaveMusSeq(src.info.id || src.info.nome)) || "null"); } catch (e) { return null; } })();
+  const nCr = Math.max(...sel.map((v) => (v.criativo || 0) + 1));
+  const musicas = salvas && salvas.length >= nCr && salvas.every((x) => fs.existsSync(x)) ? salvas : await escolheMusicasSeq(null);
+  if (musicas !== salvas) localStorage.setItem(chaveMusSeq(src.info.id || src.info.nome), JSON.stringify(musicas));
+  const vozCortada = arqTransc(src.info, src.clipes).replace(/\.json$/, ".wav"), temCortada = fs.existsSync(vozCortada);
+  const raiz = src.info.projeto ? path.join(path.dirname(src.info.projeto), "MeuPainel-trilhas") : path.join(require("os").homedir(), "Documents", "MeuPainel-trilhas");
+  fs.mkdirSync(raiz, { recursive: true });
+  let abaixo = parseFloat($("p_vol").value); if (!(abaixo >= 6)) abaixo = 16;
+  const usadas = new Set();
+  try {
+    for (const f of feitas) {
+      const v = sel.find((x) => x.nome === f.nome); if (!v) continue;
+      // a voz da versão: os pedaços da sequência original, um depois do outro
+      const voz = []; let off = 0;
+      for (const [ini, fim] of v.partes) {
+        if (temCortada) voz.push({ midia: vozCortada, entrada: ini, saida: fim, inicio: off, fim: off + fim - ini });
+        else for (const c of src.clipes) {
+          const a = Math.max(c.inicio, ini), b = Math.min(c.fim, fim); if (b - a < 0.02 || !c.midia) continue;
+          voz.push({ midia: c.midia, entrada: c.entrada + (a - c.inicio), saida: c.entrada + (b - c.inicio), inicio: off + a - ini, fim: off + b - ini });
+        }
+        off += fim - ini;
+      }
+      const mus = musicas[(v.criativo || 0) % musicas.length];
+      log("🎵 " + f.nome + ": " + path.basename(mus) + "…");
+      const saida = path.join(raiz, f.nome.replace(/[\\/:*?"<>|]/g, "_") + "-trilha-" + carimbo() + ".wav");
+      await nucleo.trilhaComDucking({ clipes: voz, musica: mus, dur: off, saida, cfg: cfg(), abaixo });
+      await jsxJson("mp_abrirSeq(" + str(f.id) + ", " + str(f.nome) + ")");
+      const { trilhas } = await jsxJson("mp_trilhasAudio()");
+      let tri = (trilhas.find((x) => x.i !== 0 && x.vazia) || {}).i;
+      if (tri == null) { const n = trilhas.length; const g = await jsxJson("mp_garanteAudio(" + (n + 1) + ")"); if (g.trilhas <= n) throw new Error(f.nome + ": não consegui criar uma trilha de áudio pra música."); tri = n; }
+      const ri = await jsxJson("mp_inserir(" + str(JSON.stringify([{ arquivo: saida, t: 0 }])) + ", " + tri + ", \"Música\")");
+      for (const e of ri.erros || []) log("  " + e, "aviso");
+      usadas.add(mus);
+    }
+    for (const m of usadas) marcaMusicaUsada(m);
+    log("🎵 Música em " + feitas.length + " versão(ões): uma por criativo, do começo ao fim, " + abaixo + " dB abaixo da voz.", "ok");
+  } finally { try { await jsxJson("mp_abrirSeq(" + str(src.info.id) + ", " + str(src.info.nome) + ")"); } catch (e) {} }
 }
 $("bExpMontar").addEventListener("click", () => tarefa("Montar as versões", montarVersoesSel));
 $("bExpExportar").addEventListener("click", () => tarefa("Montar e exportar", async () => {

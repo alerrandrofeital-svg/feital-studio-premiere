@@ -106,9 +106,17 @@ const musicasDoPainel = () => nucleo.listarMusicas(pastasMusica());
 const musicasUsadas = () => { try { return JSON.parse(localStorage.getItem("meupainel_musicas_usadas") || "{}"); } catch (e) { return {}; } };
 function marcaMusicaUsada(cam) { const u = musicasUsadas(); u[cam] = Date.now(); const ks = Object.keys(u).sort((a, b) => u[b] - u[a]).slice(0, 300); localStorage.setItem("meupainel_musicas_usadas", JSON.stringify(Object.fromEntries(ks.map((k) => [k, u[k]])))); }
 // uma música por criativo da sequência aberta (mantém as que você já escolheu, se a quantidade bater)
+// timeline no jeito de exportar (H1 ··· H2 ··· corpo): a música não vai nos pedaços, entra em cada versão na exportação
+function criativosDaSeq(clipes) {
+  const pecas = nucleo.blocosDeClipes(clipes).map((b) => ({ ini: b.ini, fim: b.fim }));
+  const crs = nucleo.criativosHookCorpo(pecas);
+  return { pecas, crs, hookCorpo: $("e_juntar").checked && crs.some((c) => c.hooks.length && c.corpo != null) };
+}
+const chaveMusSeq = (id) => "meupainel_musicas_seq_" + id;
 async function escolheMusicasSeq(atuais) {
   const lista = musicasDoPainel(); if (!lista.length) throw new Error("Nenhuma música nas pastas de música (" + (pastasMusica().join("; ") || "nenhuma pasta achada") + ").");
-  const n = Math.max(1, nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes).length);
+  const cs = criativosDaSeq((await jsxJson("mp_clipes()")).clipes);
+  const n = Math.max(1, cs.hookCorpo ? cs.crs.length : cs.pecas.length);
   if (atuais && atuais.length === n && atuais.every((x) => fs.existsSync(x))) return atuais;
   return nucleo.escolherMusicas(lista, n, { clima: $("p_clima").value || "variar", usadas: musicasUsadas() });
 }
@@ -131,6 +139,13 @@ setTimeout(() => { try {
 async function fazTrilha(c, { escolhidas } = {}) {
   const info = await jsxJson("mp_info()");
   let { clipes } = await jsxJson("mp_clipes()");
+  if (criativosDaSeq(clipes).hookCorpo) {   // H1 ··· H2 ··· corpo: só guarda a escolha; a música entra inteira em cada versão ao exportar
+    const esc = escolhidas && escolhidas.length ? escolhidas : await escolheMusicasSeq(null);
+    localStorage.setItem(chaveMusSeq(info.id || info.nome), JSON.stringify(esc));
+    log("🎵 Timeline com hooks e corpo: a música não vai nos pedaços. Ela entra contínua em cada versão (H1+corpo, H2+corpo) quando você exportar no 📦 Exportar.", "ok");
+    esc.forEach((m, k) => log("  criativo " + (k + 1) + ": " + path.basename(m)));
+    return;
+  }
   const vozCortada = arqTransc(info, clipes).replace(/\.json$/, ".wav");
   if (fs.existsSync(vozCortada)) clipes = [{ midia: vozCortada, entrada: 0, saida: info.duracao, inicio: 0, fim: info.duracao }];
   // 🎵 das suas pastas de música (uma por criativo); "🔎 Buscar no índice" mantém o jeito antigo
