@@ -37,20 +37,19 @@ function arqTransc(info, clipes) {
 // 📝 texto do Feital Voz: cada mp3 de lá tem um .roteiro.json ao lado com o texto exato que virou voz.
 // O whisper só dá o tempo; o texto da legenda, do b-roll e dos selos vem do roteiro
 // o avatar (HeyGen/Dream Face) volta com o nome do áudio: "01 - C25 - H1 - voz - v1.mp3.mp4". Acha o texto pelo nome nas pastas do Feital Voz
-let _rotIdx = null;
+let _rotIdx = null, _rotIdxT = 0;
+// devolve o caminho do .roteiro.json do áudio, ou { texto, original } (manifesto do "Exportar escolhidos"), ou null
 function roteiroDoArquivo(midia) {
-  const base = (f) => path.basename(f).replace(/(\.(mp3|wav|m4a|mp4|mov|webm|roteiro\.json|json))+$/i, "").replace(/-nivelado-\d+LUFS$/i, "").replace(/\s*\(\d+\)$/, "").toLowerCase();
+  const base = nucleo.baseRoteiro;
   const junto = midia.replace(/\.[^.\\/]+$/, "") + ".roteiro.json"; if (fs.existsSync(junto)) return junto;
   // voz nivelada (MeuPainel-audio-nivelado/x-nivelado-14LUFS.wav): o roteiro ficou na pasta do áudio original, um nível acima
   for (const d of [path.dirname(midia), path.dirname(path.dirname(midia))]) {
     try { const f = fs.readdirSync(d).find((x) => x.toLowerCase().endsWith(".roteiro.json") && base(x) === base(midia)); if (f) return path.join(d, f); } catch (e) {}
   }
-  if (!_rotIdx) {
-    _rotIdx = {}; const home = require("os").homedir();
-    const raizes = [path.join(home, "Documents", "Editor de Video", "entrada", "Feital Voz"), path.join(home, "Documents", "Feital Voz")];
-    for (const r of raizes) { let ps = []; try { ps = fs.readdirSync(r); } catch (e) { continue; }
-      for (const p of ps) { const d = path.join(r, p, "audios"); let fs2 = []; try { fs2 = fs.readdirSync(d); } catch (e) { continue; } for (const f of fs2) if (f.endsWith(".roteiro.json")) _rotIdx[base(f)] = path.join(d, f); } }
-  }
+  // os projetos do Feital Voz, onde quer que estejam. Refaz a lista se não achou e ela tem mais de 1 min (áudio novo da fila)
+  const monta = () => { const os = require("os"); _rotIdx = nucleo.indiceRoteiros(nucleo.pastasFeitalVoz({ home: os.homedir(), appdata: process.env.APPDATA, editor: path.join(os.homedir(), "Documents", "Editor de Video") })); _rotIdxT = Date.now(); };
+  if (!_rotIdx) monta();
+  if (!_rotIdx[base(midia)] && Date.now() - _rotIdxT > 60000) monta();
   return _rotIdx[base(midia)] || null;
 }
 function aplicaRoteiro(palavras, clipes) {
@@ -60,7 +59,7 @@ function aplicaRoteiro(palavras, clipes) {
   let out = palavras.slice(), feitos = 0, soma = 0; const avisos = [];
   for (const r of runs) {
     const arq = roteiroDoArquivo(r.midia); if (!arq) continue;
-    let rot; try { rot = JSON.parse(fs.readFileSync(arq, "utf8")); } catch (e) { continue; }
+    let rot; try { rot = typeof arq === "string" ? JSON.parse(fs.readFileSync(arq, "utf8")) : arq; } catch (e) { continue; }
     const dentro = (p) => p.t >= r.ini - 0.05 && p.t < r.fim + 0.05, ws = out.filter(dentro);
     const a = nucleo.alinhaRoteiro(ws, rot);
     if (!a || a.casou < 0.6) { log("  " + path.basename(r.midia) + ": o texto do Feital Voz bateu só " + Math.round((a ? a.casou : 0) * 100) + "% com o áudio. Deixei o do whisper (o áudio pode ser de outra versão).", "aviso"); continue; }

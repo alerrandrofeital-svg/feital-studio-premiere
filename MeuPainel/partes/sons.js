@@ -49,7 +49,7 @@ const fazNivelarVoz = async () => {
       const novo = path.join(raiz, path.parse(m).name.replace(/-nivelado-\d+LUFS$/, "") + "-nivelado-" + Math.abs(alvo) + "LUFS.wav");
       await nucleo.nivelarPara(m, novo, alvo, c);
       // o roteiro do Feital Voz vai junto com a cópia nivelada (a legenda e o b-roll continuam lendo o texto dele)
-      try { const rot = roteiroDoArquivo(m), dest = novo.replace(/\.wav$/i, ".roteiro.json"); if (rot && rot !== dest) fs.copyFileSync(rot, dest); } catch (e) {}
+      try { const rot = roteiroDoArquivo(m), dest = novo.replace(/\.wav$/i, ".roteiro.json"); if (rot && rot !== dest) { if (typeof rot === "string") fs.copyFileSync(rot, dest); else fs.writeFileSync(dest, JSON.stringify(rot)); } } catch (e) {}
       const r = await jsxJson("mp_trocarMidia(" + str(m) + ", " + str(novo) + ")");
       log("  " + path.basename(m) + ": " + I.toFixed(1) + " → " + alvo + " LUFS (" + (ganho > 0 ? "+" : "") + ganho.toFixed(1) + " dB, ganho fixo; " + r.trocados + " item(ns) do projeto trocados)", "ok");
       if (r.trocados) trocou = true;
