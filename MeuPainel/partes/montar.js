@@ -16,10 +16,10 @@ let mxAjuste = {};   // o que você mudou por cima do estilo, na trilha
   let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_montar") || "{}"); } catch (e) {}
   if (s.estilo && ESTILOS_MONTAR[s.estilo]) sel.value = s.estilo;
   let era = sel.value; mxAjuste = s.ajuste || {};
-  for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) if (s[k] != null) $(k).checked = s[k];
+  for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) if (s[k] != null) $(k).checked = s[k];
   const desc = () => { $("mx_desc").textContent = ESTILOS_MONTAR[sel.value].desc; };
-  const salva = () => { if (sel.value !== era) { era = sel.value; mxAjuste = {}; } const o = { estilo: sel.value, ajuste: mxAjuste }; for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
-  for (const k of ["mx_estilo", "mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) $(k).addEventListener("change", salva);
+  const salva = () => { if (sel.value !== era) { era = sel.value; mxAjuste = {}; } const o = { estilo: sel.value, ajuste: mxAjuste }; for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
+  for (const k of ["mx_estilo", "mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) $(k).addEventListener("change", salva);
   desc();
 })();
 function aplicaEstiloMontar(id) {
@@ -141,14 +141,35 @@ async function etAcabamento(st) {
     const selos = st.selosPostos ? [] : await selosDaVez(st);
     await passo(st, "Revisor (transições, telas pretas, enquadramento" + (selos.length ? ", selos" : "") + ")", () => aplicaRevisor((x) => (x.tipo === "selo" ? temSelo(selos, x) : true)));
   }
-  log("  ✨ Quer cartões com ícone e a seta do CTA? Abra a ferramenta Animações (Feital Pop): ela sugere pela fala e você confere antes de renderizar.");
+
+}
+
+// ✨ animações do Feital Pop no fim do acabamento: sugere pela fala e para pra você conferir (no modo direto, coloca todas).
+// Devolve true quando parou na tela (o botão continua a montagem).
+async function pausaAnimacoes(st) {
+  let n = 0;
+  if (!await passo(st, "Sugerir animações (Feital Pop)", async () => { n = await popSugerir(); })) return false;
+  if (!n) { log("  Nenhuma animação sugerida pela fala."); return false; }
+  const coloca = async (s2) => { await passo(s2, "Animações do Feital Pop (render + timeline)", popColocar); };
+  if (st.direto) { await coloca(st); return false; }
+  st.fase = "escolha"; guardaMontagem();
+  const box = caixaMontar(true);
+  box.appendChild(tituloM("✨ Animações: confira antes de renderizar"));
+  box.appendChild(elM("small", "display:block;opacity:.8;margin-bottom:6px", "Desmarque o que não quiser e edite os textos (itens separados por +). O Feital Pop renderiza uma por uma e o painel põe tudo na timeline."));
+  const lista = elM("div", "", ""); box.appendChild(lista); popCaixa = lista; desenhaPop(lista);
+  const pula = botaoM("Pular as animações", "A montagem segue sem elas", () => acaoMontar("Montar: pular animações", async (s2) => { await mesmaSequencia(s2); s2.fase = "rodando"; caixaMontar(false); log("  Animações puladas."); await depoisDaEtapa(s2); }));
+  box.appendChild(pula); box.appendChild(botaoParar());
+  principal("🎬 Renderizar e colocar as animações", "Deixa o PC pesado enquanto renderiza", () => acaoMontar("Montar: animações", async (s2) => { await mesmaSequencia(s2); s2.fase = "rodando"; guardaMontagem(); caixaMontar(false); await coloca(s2); await depoisDaEtapa(s2); }));
+  log("⏸ " + n + " animação(ões) sugerida(s). Confira na tela Montar e clique em 🎬 Renderizar e colocar (ou pule).", "ok");
+  mostraCaixa();
+  return true;
 }
 
 // ---------- o andamento: rodar, parar, voltar, continuar ----------
 const paraEm = (st, id) => !st.direto && $(id).checked;
 const fazMontar = async () => {
   const id = $("mx_estilo").value, E = ESTILOS_MONTAR[id], info = await jsxJson("mp_info()");
-  const liga = { corte: $("mx_corte").checked, avatar: $("mx_avatar").checked, som: $("mx_som").checked, broll: $("mx_broll").checked, legenda: $("mx_leg").checked, acabamento: $("mx_cam").checked || $("mx_rev").checked };
+  const liga = { corte: $("mx_corte").checked, avatar: $("mx_avatar").checked, som: $("mx_som").checked, broll: $("mx_broll").checked, legenda: $("mx_leg").checked, acabamento: $("mx_cam").checked || $("mx_rev").checked || $("mx_pop").checked };
   const ordem = nucleo.ordemEtapas(liga); if (!ordem.length) throw new Error("Marque pelo menos uma etapa.");
   if (montarPend && montarPend.fase !== "fim" && !window.confirm("A montagem de \"" + montarPend.seqNome + "\" está no meio.\n\nComeçar uma nova em \"" + info.nome + "\"? A outra sequência fica como está, mas não dá mais pra continuar a montagem dela.")) return;
   if (montarPend && montarPend.fase !== "fim") log("Comecei uma montagem nova; a anterior (\"" + montarPend.seqNome + "\") ficou como estava.", "aviso");
@@ -183,6 +204,7 @@ async function segueMontagem(st, qual) {
     }
     if (ok) await etBroll(st);
   } else await { corte: etCorte, som: etSom, legenda: etLegenda, acabamento: etAcabamento }[k](st);
+  if (k === "acabamento" && $("mx_pop").checked && await pausaAnimacoes(st)) return;
   await depoisDaEtapa(st);
 }
 // uma linha do que a etapa fez, pra trilha

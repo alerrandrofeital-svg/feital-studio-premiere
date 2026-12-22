@@ -4,6 +4,7 @@ const POP_URL = { host: "127.0.0.1", port: 3950 };
 const POP_DIR = path.join(require("os").homedir(), "Documents", "Editor de Video", "projetos", "ferramentas", "feital-pop");
 const POP_SAIDA = path.join(require("os").homedir(), "Documents", "Editor de Video", "saida", "animacoes");
 let pop = null;   // { itens:[...sugestão + marcada], info }
+let popCaixa = $("pop_lista");   // onde a lista aparece: na ferramenta ou na pausa do Montar
 
 function popPedido(metodo, rota, corpo) {
   return new Promise((ok, erro) => {
@@ -28,21 +29,22 @@ async function popLigado() {
 const popFormato = (w, h) => ({ "1080x1440": "3:4", "1080x1920": "9:16", "1920x1080": "16:9", "1080x1080": "1:1" }[w + "x" + h] || (Math.abs(w / h - 0.75) < 0.02 ? "3:4" : Math.abs(w / h - 0.5625) < 0.02 ? "9:16" : Math.abs(w / h - 1.7778) < 0.02 ? "16:9" : Math.abs(w / h - 1) < 0.02 ? "1:1" : ""));
 const fmtPop = (x) => Math.floor(x / 60) + ":" + (x % 60).toFixed(1).padStart(4, "0");
 
-function desenhaPop() {
-  const box = $("pop_lista"); box.innerHTML = "";
-  if (!pop) { $("pop_acoes").style.display = "none"; return; }
+function desenhaPop(box) {
+  box = box || popCaixa; box.innerHTML = "";
+  const naTela = box === $("pop_lista");
+  if (!pop) { if (naTela) $("pop_acoes").style.display = "none"; return; }
   const marc = pop.itens.filter((x) => x.marcada).length;
   const r = document.createElement("div"); r.className = "resumo"; r.textContent = pop.itens.length + " sugestão(ões) · " + marc + " marcada(s)"; box.appendChild(r);
   const d0 = document.createElement("small"); d0.className = "desc"; d0.textContent = "☑ entra · clique no tempo pra ir até lá · o texto dá pra editar (cartões separados por +)"; box.appendChild(d0);
   for (const x of pop.itens) {
     const d = document.createElement("div"); d.className = "linha"; d.style.cssText = "margin:4px 0;align-items:center";
-    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcada; cb.addEventListener("change", () => { x.marcada = cb.checked; desenhaPop(); });
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcada; cb.addEventListener("change", () => { x.marcada = cb.checked; desenhaPop(box); });
     const sp = document.createElement("span"); sp.className = "fraco"; sp.style.cssText = "cursor:pointer;white-space:nowrap;flex:none"; sp.textContent = fmtPop(x.t) + (x.tipo === "cta" ? " 👉" : x.tipo === "numero" ? " 🔢" : x.tipo === "lista" ? " 📋" : " 🃏");
     sp.title = "Ir até lá"; sp.addEventListener("click", () => jsx("mp_irPara(" + x.t + ")"));
     const nm = document.createElement("input"); nm.style.cssText = "flex:1;min-width:0" + (x.marcada ? "" : ";opacity:.45");
     nm.value = x.tipo === "lista" ? x.dados.itens.map((c) => c.texto).join(" + ") : x.tipo === "cta" ? x.dados.texto : x.tipo === "numero" ? x.rotulo.replace(/^🔢 /, "") + "  (de " + x.dados.de + " até " + x.dados.ate + ")" : x.dados.cartoes.map((c) => c.texto).join(" + ");
     if (x.tipo === "numero") { nm.disabled = true; nm.title = "Número que conta (o valor vem da fala)"; }
-    nm.title = x.tipo === "cta" ? "Texto da seta" : "Texto dos cartões (" + x.dados.cartoes.map((c) => c.icone).join(", ") + ")";
+    nm.title = x.tipo === "cta" ? "Texto da seta" : x.tipo === "lista" ? "Itens da lista (" + x.dados.titulo + "), separados por +" : x.tipo === "numero" ? "" : "Texto dos cartões (" + x.dados.cartoes.map((c) => c.icone).join(", ") + ")";
     nm.addEventListener("change", () => {
       if (x.tipo === "cta") { x.dados.texto = nm.value.trim() || "Clique no botão abaixo"; if (!x.dados.texto.includes(x.dados.destaque)) x.dados.destaque = ""; return; }
       const t = nm.value.split("+").map((s) => s.trim()).filter(Boolean);
@@ -52,10 +54,11 @@ function desenhaPop() {
     });
     d.appendChild(cb); d.appendChild(sp); d.appendChild(nm); box.appendChild(d);
   }
-  $("pop_acoes").style.display = marc ? "block" : "none";
+  if (naTela) $("pop_acoes").style.display = marc ? "block" : "none";
 }
 
-$("bPopSugerir").addEventListener("click", () => tarefa("Sugerir animações", async () => {
+// sugere pela fala da sequência aberta; devolve quantas
+async function popSugerir() {
   const c = cfg(), { info, palavras } = await falaDaSequencia(c);
   if (!palavras || !palavras.length) throw new Error("Não tenho a fala dessa sequência. Rode a transcrição primeiro.");
   // o que já tem animação por cima (selos, animações de antes) fica de fora
@@ -67,11 +70,14 @@ $("bPopSugerir").addEventListener("click", () => tarefa("Sugerir animações", a
   const gap = parseFloat($("pop_dens").value) || 8, itens = [];
   for (const [a, b] of blocos) itens.push(...nucleo.sugerirPops(palavras.filter((p) => p.t >= a - 0.05 && p.t < b + 0.05), { gap, ocupado }));
   pop = { itens: itens.map((x) => ({ ...x, marcada: true })), info };
-  desenhaPop();
+  popCaixa = $("pop_lista"); desenhaPop();
   log(itens.length + " animação(ões) sugerida(s) em " + blocos.length + " bloco(s) da timeline" + (ocupado.length ? " (pulei " + ocupado.length + " trecho(s) que já têm selo ou animação)" : "") + ". Confira a lista e clique em 🎬 Renderizar e colocar.", "ok");
-}));
+  return itens.length;
+}
+$("bPopSugerir").addEventListener("click", () => tarefa("Sugerir animações", popSugerir));
 
-$("bPopColocar").addEventListener("click", () => tarefa("Renderizar e colocar as animações", async () => {
+// renderiza as marcadas no Feital Pop e põe na timeline
+async function popColocar() {
   const sel = (pop ? pop.itens : []).filter((x) => x.marcada);
   if (!sel.length) throw new Error("Nenhuma animação marcada. Clique em 🔍 Sugerir animações primeiro.");
   const c = cfg(), info = await jsxJson("mp_info()");
@@ -106,4 +112,5 @@ $("bPopColocar").addEventListener("click", () => tarefa("Renderizar e colocar as
   log("✨ " + r.colocados + " animação(ões) na V" + r.trilha + (tt.criada ? " (trilha nova)" : "") + " e " + rs.inseridos + " som(ns) nas trilhas de SFX" + (rs.pulados ? " (" + rs.pulados + " sem espaço)" : "") + ".", "ok");
   for (const f of feitos) f.x.marcada = false;
   desenhaPop();
-}));
+}
+$("bPopColocar").addEventListener("click", () => tarefa("Renderizar e colocar as animações", popColocar));
