@@ -10,6 +10,7 @@ module.exports = Object.assign({},
   require("./nucleo/broll.js"),       // b-roll automático: trechos, buscas (Qwen/palavras), texto na imagem
   require("./nucleo/material.js"),    // material deste bloco: casa uma pasta com as frases
   require("./nucleo/corte.js"),       // corte de silêncio e de takes repetidos
+  require("./nucleo/encaixe.js"),     // encaixar avatar: acha cada trecho de voz dentro dos vídeos do HeyGen
   require("./nucleo/avatar.js"),      // trechos do avatar: regras e % aprendido
   require("./nucleo/viradas.js"),     // avatar em vai-e-volta (Dream Face): onde ele volta no tempo
   require("./nucleo/camera.js"),      // punch-in, câmera no rosto e enquadramento

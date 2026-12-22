@@ -614,6 +614,40 @@ function mp_inserirAudio(caminho, trilha, nomeBin) {
   } catch (e) { return mp_erro(e); }
 }
 
+// ================= encaixar avatar (vídeos do HeyGen de volta na timeline) =================
+// listaJson = [{arq, de, ate, t, nome, escala}] (de/ate = tempo dentro do vídeo; t = tempo na sequência).
+// Cada item vira um subclipe só de vídeo (bin "Avatar (encaixado)") posto em t na trilha de vídeo "trilha" (0 = V1).
+// Onde a trilha já tem clipe, pula (salvo "forcar"): nunca apaga nada sem você pedir.
+function mp_encaixarAvatar(listaJson, trilha, forcar) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    if (trilha >= s.videoTracks.numTracks) return mp_erro("A sequência só tem " + s.videoTracks.numTracks + " trilha(s) de vídeo.");
+    var l = eval("(" + listaJson + ")"), bin = mp_bin("Avatar (encaixado)"), tr = s.videoTracks[trilha], feitos = 0, erros = [], fps = 30;
+    try { fps = 1 / s.getSettings().videoFrameRate.seconds; } catch (e0) {}
+    var TK = 254016000000, tempoQ = function (x) { var t = new Time(); t.ticks = String(Math.round(Math.round(x * fps) / fps * TK)); return t; };
+    for (var i = 0; i < l.length; i++) {
+      var L = l[i], t0 = Math.round(L.t * fps) / fps, t1 = Math.round((L.t + L.ate - L.de) * fps) / fps, rot = L.nome;
+      var ocupado = false;
+      for (var k = 0; k < tr.clips.numItems; k++) { var c = tr.clips[k]; if (c.start.seconds < t1 - 0.01 && c.end.seconds > t0 + 0.01) ocupado = true; }
+      if (ocupado && !forcar) { erros.push(rot + ": a V" + (trilha + 1) + " já tem clipe nesse trecho, deixei como estava"); continue; }
+      try {
+        var item = mp_achaNaBin(bin, L.arq);
+        if (!item) { app.project.importFiles([L.arq], true, bin, false); item = mp_achaNaBin(bin, L.arq); }
+        if (!item) { erros.push(rot + ": o Premiere não importou " + L.arq); continue; }
+        var sub = item.createSubClip(rot, mp_tempo(L.de + 0.001), mp_tempo(L.de + (t1 - t0) + 0.001), 0, 1, 0);   // só vídeo: a voz continua a da A1
+        try { sub.moveBin(bin); } catch (e1) {}
+        tr.overwriteClip(sub, tempoQ(t0));
+        var cl = null; for (var z = 0; z < tr.clips.numItems; z++) if (Math.abs(tr.clips[z].start.seconds - t0) < 0.02) cl = tr.clips[z];
+        if (!cl) { erros.push(rot + ": não entrou na timeline"); continue; }
+        if (Math.abs(cl.end.seconds - t1) > 0.001) { try { cl.end = tempoQ(t1); } catch (e2) {} }
+        if (L.escala) mp_poeEscala(cl, L.escala);
+        feitos++;
+      } catch (e3) { erros.push(rot + ": " + e3); }
+    }
+    return mp_ok({ feitos: feitos, erros: erros });
+  } catch (e) { return mp_erro(e); }
+}
+
 // ================= exportar versões (H1/H2 + corpo) =================
 // Pedaços da sequência ativa: blocos de conteúdo separados por espaço vazio (modo "espacos")
 // ou começando em cada marcador (modo "marcadores"). Considera só as trilhas de vídeo.

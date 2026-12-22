@@ -286,3 +286,55 @@ const fazExportarCor = async (op = {}) => {
   try { require("child_process").exec('explorer "' + pasta + '"'); } catch (e) {}
 };
 $("bAvExportar").addEventListener("click", () => tarefa("Exportar trechos por cor (.mp3)", () => fazExportarCor()));
+
+// ---------- 🧩 encaixar os vídeos do avatar (HeyGen) ----------
+try { $("v_encPasta").value = localStorage.getItem("meupainel_encPasta") || ""; } catch (e) {}
+const salvaEnc = () => { try { localStorage.setItem("meupainel_encPasta", $("v_encPasta").value.trim()); } catch (e) {} };
+$("v_encPasta").addEventListener("change", salvaEnc);
+$("v_encPastaBtn").addEventListener("click", async () => { const p = await escolhePasta("Pasta com os vídeos do avatar", $("v_encPasta").value || $("v_pasta").value); if (p) { $("v_encPasta").value = p; salvaEnc(); } });
+const fazEncaixarAvatar = async () => {
+  const c = cfg(), info = await jsxJson("mp_info()"), pasta = $("v_encPasta").value.trim();
+  if (!pasta || !fs.existsSync(pasta)) throw new Error("Escolha a pasta com os vídeos do avatar (📁).");
+  const videos = fs.readdirSync(pasta).filter((f) => /\.(mp4|mov|mkv|webm|m4v)$/i.test(f)).map((f) => path.join(pasta, f));
+  if (!videos.length) throw new Error("Não achei vídeos (.mp4/.mov) em " + pasta + ".");
+  const corN = parseInt($("v_cor").value, 10), tc = trilhaCor(), r = await clipesDaCor(corN, tc.tipo, tc.idx);
+  if (!r.clipes.length) throw new Error("Não achei clipes " + CORES_ROT[corN] + " na " + r.fonte + ". Pinte os trechos do avatar primeiro.");
+  const blocos = nucleo.blocosRosa(r.clipes).filter((b) => b.fim - b.ini > 0.2);
+  log(blocos.length + " trecho(s) " + CORES_ROT[corN] + " na " + r.fonte + "; lendo o som de " + videos.length + " vídeo(s)…");
+  // som dos vídeos + tamanho da imagem (pra preencher o quadro com zoom, sem faixa)
+  const ffprobe = path.join(path.dirname(c.ffmpeg || "ffmpeg"), "ffprobe.exe");
+  const sons = [], tam = [];
+  for (const v of videos) {
+    sons.push(await nucleo.lerAudio(v, c.ffmpeg || "ffmpeg"));
+    let w = 0, h = 0; try { [w, h] = String(await nucleo.rodar(fs.existsSync(ffprobe) ? ffprobe : "ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", v])).trim().split(",").map(Number); } catch (e) {}
+    tam.push({ w, h });
+  }
+  // som de cada trecho da timeline, procurado em todos os vídeos
+  const tmp = path.join(require("os").tmpdir(), "FeitalStudio-encaixe-" + carimbo()); fs.mkdirSync(tmp, { recursive: true });
+  const achados = [];
+  for (const [i, b] of blocos.entries()) {
+    const pedacos = b.clipes.map((k) => ({ clipe: k, ini: r.clipes[k].entrada, fim: r.clipes[k].saida })).filter((p) => r.clipes[p.clipe].midia);
+    if (!pedacos.length) { achados.push(videos.map(() => null)); continue; }
+    const wav = path.join(tmp, "trecho-" + (i + 1) + ".wav");
+    await nucleo.audioDosPedacos(pedacos, r.clipes, wav, c);
+    const som = await nucleo.lerAudio(wav, c.ffmpeg || "ffmpeg");
+    achados.push(sons.map((v) => (v.length >= som.length ? nucleo.acharTrecho(som, v) : null)));
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
+  const pares = nucleo.escolherPares(blocos, achados);
+  const lista = [];
+  for (const p of pares) {
+    const quando = fmt(p.ini) + " (" + (p.fim - p.ini).toFixed(1) + " s)";
+    if (p.video < 0) { log("  " + quando + ": não achei em nenhum vídeo (melhor nota " + Math.max(0, p.nota).toFixed(2) + ")", "aviso"); continue; }
+    const v = videos[p.video], durV = sons[p.video].length / nucleo.SR_ENCAIXE, ate = Math.min(p.off + (p.fim - p.ini), durV);
+    const t = tam[p.video], escala = t.w && t.h ? +(Math.max(info.largura / t.w, info.altura / t.h) * 100).toFixed(1) : 0;
+    lista.push({ arq: v.replace(/\\/g, "/"), de: p.off, ate, t: p.ini, nome: "avatar " + (p.i + 1) + " - " + path.basename(v), escala });
+    log("  " + quando + " → " + path.basename(v) + " em " + fmt(p.off) + " (nota " + p.nota.toFixed(2) + ")" + (p.repete != null ? " ⚠ mesmo pedaço do trecho " + (p.repete + 1) : "") + (ate < p.off + (p.fim - p.ini) - 0.05 ? " ⚠ o vídeo acaba antes do trecho" : ""));
+  }
+  if (!lista.length) throw new Error("Nenhum trecho casou com os vídeos. Confira se são os vídeos feitos com os áudios exportados daqui.");
+  const res = await jsxJson("mp_encaixarAvatar(" + str(JSON.stringify(lista)) + ", 0, false)");
+  for (const e of res.erros || []) log("  " + e, "aviso");
+  log("🧩 " + res.feitos + " de " + blocos.length + " trecho(s) do avatar na V1 (bin \"Avatar (encaixado)\"). Refaça a legenda pra ela ficar no estilo do avatar nesses trechos.", res.feitos === blocos.length ? "ok" : "aviso");
+};
+$("bAvEncaixar").addEventListener("click", () => tarefa("Encaixar os vídeos do avatar", fazEncaixarAvatar));
