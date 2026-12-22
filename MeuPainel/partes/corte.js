@@ -99,18 +99,52 @@ const P_CAMPOS = ["p_corte", "p_nivel", "p_sfx", "p_trilha", "p_musica", "p_vol"
 for (const k of P_CAMPOS) $(k).addEventListener("change", () => { const s = {}; for (const x of P_CAMPOS) s[x] = $(x).type === "checkbox" ? $(x).checked : $(x).value; try { localStorage.setItem("meupainel_primeiro", JSON.stringify(s)); } catch (e) {} });
 
 // trilha: busca no índice de áudio, faz o ducking com a voz da sequência e coloca em 0 s
-async function fazTrilha(c) {
+// 🎵 pastas de música do painel (cada subpasta = um clima) e as que já foram usadas (pra variar entre os testes)
+const MUSICA_PADRAO = ["F:/Assets vídeos/Banco de ÁUDIO/Músicas", "F:/Assets vídeos/Organizado/Criativos e projetos/2026-08 Agosto/musicas para criativos não excluir", path.join(require("os").homedir(), "Documents", "Feital Studio", "musicas")];
+const pastasMusica = () => { const v = ($("p_mpastas") && $("p_mpastas").value.trim()) || ""; return (v ? v.split(";") : MUSICA_PADRAO).map((x) => x.trim()).filter((x) => x && fs.existsSync(x)); };
+const musicasDoPainel = () => nucleo.listarMusicas(pastasMusica());
+const musicasUsadas = () => { try { return JSON.parse(localStorage.getItem("meupainel_musicas_usadas") || "{}"); } catch (e) { return {}; } };
+function marcaMusicaUsada(cam) { const u = musicasUsadas(); u[cam] = Date.now(); const ks = Object.keys(u).sort((a, b) => u[b] - u[a]).slice(0, 300); localStorage.setItem("meupainel_musicas_usadas", JSON.stringify(Object.fromEntries(ks.map((k) => [k, u[k]])))); }
+// uma música por criativo da sequência aberta (mantém as que você já escolheu, se a quantidade bater)
+async function escolheMusicasSeq(atuais) {
+  const lista = musicasDoPainel(); if (!lista.length) throw new Error("Nenhuma música nas pastas de música (" + (pastasMusica().join("; ") || "nenhuma pasta achada") + ").");
+  const n = Math.max(1, nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes).length);
+  if (atuais && atuais.length === n && atuais.every((x) => fs.existsSync(x))) return atuais;
+  return nucleo.escolherMusicas(lista, n, { clima: $("p_clima").value || "variar", usadas: musicasUsadas() });
+}
+// opções do clima: as subpastas das pastas de música
+function atualizaClimas() {
+  const climas = nucleo.climasDe(musicasDoPainel());
+  for (const sel of [$("p_clima"), ...document.querySelectorAll('[data-espelho="p_clima"]')]) {
+    if (!sel) continue; const v = sel.value || localStorage.getItem("meupainel_clima") || "variar";
+    [...sel.options].filter((o) => o.dataset.clima).forEach((o) => o.remove());
+    for (const c of climas) { const o = document.createElement("option"); o.value = c; o.dataset.clima = "1"; o.textContent = "🎵 " + c; sel.insertBefore(o, sel.querySelector('option[value="indice"]')); }
+    sel.value = [...sel.options].some((o) => o.value === v) ? v : "variar";
+  }
+}
+setTimeout(() => { try {
+  const pm = $("p_mpastas"); pm.value = localStorage.getItem("meupainel_musica_pastas") || ""; pm.placeholder = MUSICA_PADRAO.join(" ; ");
+  pm.addEventListener("change", () => { localStorage.setItem("meupainel_musica_pastas", pm.value.trim()); atualizaClimas(); });
+  $("p_clima").addEventListener("change", () => localStorage.setItem("meupainel_clima", $("p_clima").value));
+  atualizaClimas();
+} catch (e) {} }, 1500);
+async function fazTrilha(c, { escolhidas } = {}) {
   const info = await jsxJson("mp_info()");
   let { clipes } = await jsxJson("mp_clipes()");
   const vozCortada = arqTransc(info, clipes).replace(/\.json$/, ".wav");
   if (fs.existsSync(vozCortada)) clipes = [{ midia: vozCortada, entrada: 0, saida: info.duracao, inicio: 0, fim: info.duracao }];
-  const q = $("p_musica").value.trim() || "trilha calma inspiradora";
-  if (!srv) log("Carregando a IA de busca (só na primeira vez)…");
-  const r = await pedir({ cmd: "buscar_audio", q, n: 15, tipo: "musica" });
-  const lista = r.resultados.filter((x) => (x.duracao || 0) >= 20);
-  const m = lista.find((x) => x.duracao >= info.duracao) || lista[0];
-  if (!m) throw new Error("Não achei música pra \"" + q + "\".");
-  log("Trilha: " + m.caminho.split(/[\\/]/).pop() + " (" + Math.round(m.duracao) + " s)");
+  // 🎵 das suas pastas de música (uma por criativo); "🔎 Buscar no índice" mantém o jeito antigo
+  let m = null;
+  if (!escolhidas && $("p_clima").value !== "indice" && musicasDoPainel().length) escolhidas = await escolheMusicasSeq(null);
+  if (!escolhidas || !escolhidas.length) {
+    const q = $("p_musica").value.trim() || "trilha calma inspiradora";
+    if (!srv) log("Carregando a IA de busca (só na primeira vez)…");
+    const r = await pedir({ cmd: "buscar_audio", q, n: 15, tipo: "musica" });
+    const lista = r.resultados.filter((x) => (x.duracao || 0) >= 20 && fs.existsSync(x.caminho));
+    m = lista.find((x) => x.duracao >= info.duracao) || lista[0];
+    if (!m) throw new Error("Não achei música pra \"" + q + "\".");
+    log("Trilha: " + m.caminho.split(/[\\/]/).pop() + " (" + Math.round(m.duracao) + " s)");
+  }
   const raiz = info.projeto ? path.join(path.dirname(info.projeto), "MeuPainel-trilhas") : path.join(require("os").homedir(), "Documents", "MeuPainel-trilhas");
   fs.mkdirSync(raiz, { recursive: true });
   // a música vai numa trilha vazia, que não seja a A1 (voz) nem a trilha dos SFX
@@ -134,7 +168,9 @@ async function fazTrilha(c) {
       : b.clipes.map((i) => ({ ...seqClipes[i], inicio: seqClipes[i].inicio - b.ini, fim: seqClipes[i].fim - b.ini }));
     const saida = path.join(raiz, info.nome.replace(/[\\/:*?"<>|]/g, "_") + (blocos.length > 1 ? "-criativo" + (k + 1) : "") + "-trilha-" + carimbo() + ".wav");
     log("Criativo " + (k + 1) + "/" + blocos.length + ": ajustando o volume da música pela voz…");
-    const duck = await nucleo.trilhaComDucking({ clipes: voz, musica: m.caminho, dur, saida, cfg: c, abaixo, inicioMusica: m.duracao > dur + 20 ? Math.min(8, m.duracao * 0.05) : 0 });
+    const mus = escolhidas ? { caminho: escolhidas[k % escolhidas.length], duracao: 0 } : m;
+    if (escolhidas) { log("  🎵 " + path.basename(mus.caminho)); marcaMusicaUsada(mus.caminho); }
+    const duck = await nucleo.trilhaComDucking({ clipes: voz, musica: mus.caminho, dur, saida, cfg: c, abaixo, inicioMusica: mus.duracao > dur + 20 ? Math.min(8, mus.duracao * 0.05) : 0 });
     const ri = await jsxJson("mp_inserir(" + str(JSON.stringify([{ arquivo: saida, t: b.ini }])) + ", " + tri + ", \"Música\")");
     for (const e of ri.erros || []) log("  " + e, "aviso");
     log("  música na A" + (tri + 1) + " em " + fmt(b.ini) + ": volume constante, " + abaixo + " dB abaixo da voz (sem pontos de volume).", "ok");

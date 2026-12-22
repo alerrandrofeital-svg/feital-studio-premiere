@@ -16,10 +16,10 @@ let mxAjuste = {};   // o que você mudou por cima do estilo, na trilha
   let s = {}; try { s = JSON.parse(localStorage.getItem("meupainel_montar") || "{}"); } catch (e) {}
   if (s.estilo && ESTILOS_MONTAR[s.estilo]) sel.value = s.estilo;
   let era = sel.value; mxAjuste = s.ajuste || {};
-  for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) if (s[k] != null) $(k).checked = s[k];
+  for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg", "mx_p_som"]) if (s[k] != null) $(k).checked = s[k];
   const desc = () => { $("mx_desc").textContent = ESTILOS_MONTAR[sel.value].desc; };
-  const salva = () => { if (sel.value !== era) { era = sel.value; mxAjuste = {}; } const o = { estilo: sel.value, ajuste: mxAjuste }; for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
-  for (const k of ["mx_estilo", "mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg"]) $(k).addEventListener("change", salva);
+  const salva = () => { if (sel.value !== era) { era = sel.value; mxAjuste = {}; } const o = { estilo: sel.value, ajuste: mxAjuste }; for (const k of ["mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg", "mx_p_som"]) o[k] = $(k).checked; try { localStorage.setItem("meupainel_montar", JSON.stringify(o)); } catch (e) {} desc(); };
+  for (const k of ["mx_estilo", "mx_corte", "mx_avatar", "mx_som", "mx_leg", "mx_broll", "mx_cam", "mx_rev", "mx_pop", "mx_plano", "mx_homens", "mx_p_corte", "mx_p_avatar", "mx_p_broll", "mx_p_leg", "mx_p_som"]) $(k).addEventListener("change", salva);
   desc();
 })();
 function aplicaEstiloMontar(id) {
@@ -100,7 +100,30 @@ async function etAvatar(st, modo) {
 async function garanteSom(st) { if (!st.som) { st.som = true; await etSom(st); } }
 async function etSom(st) {
   if ($("p_sfx").checked) await passo(st, "SFX pela fala", fazSfxFala);
-  await passo(st, "Trilha", () => fazTrilha(cfg()));
+  await passo(st, "Trilha", () => fazTrilha(cfg(), { escolhidas: st.musicas }));
+  st.musicasOk = false;
+}
+// 🎵 lista da pré-conferência: uma linha por criativo, com ▶ ouvir e 🔄 trocar
+let _ouvindo = null;
+function desenhaMusicas(st) {
+  const box = caixaMontar(true);
+  box.appendChild(tituloM("🎵 Música de cada criativo"));
+  box.appendChild(textoM("Uma diferente pra cada um, longe das que você usou por último. ▶ ouve, 🔄 troca por outra do mesmo clima."));
+  const lista = musicasDoPainel();
+  (st.musicas || []).forEach((cam, k) => {
+    const m = lista.find((x) => x.caminho === cam) || { nome: path.basename(cam), clima: "" };
+    const linha = elM("div", "display:flex;gap:6px;align-items:center;margin:3px 0");
+    linha.appendChild(elM("small", "opacity:.7;min-width:18px", (k + 1) + "."));
+    const txt = elM("div", "flex:1;min-width:0"); txt.appendChild(elM("div", "white-space:nowrap;overflow:hidden;text-overflow:ellipsis", m.nome)); txt.appendChild(elM("small", "opacity:.6;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", m.clima)); linha.appendChild(txt);
+    const ouvir = elM("button", "width:auto;padding:2px 8px", "▶"); ouvir.title = "Ouvir (clique de novo pra parar)";
+    ouvir.onclick = () => { const era = _ouvindo && _ouvindo.src; if (_ouvindo) { _ouvindo.pause(); _ouvindo = null; } if (era && decodeURI(era).endsWith(cam.replace(/\\/g, "/"))) return; _ouvindo = new Audio("file:///" + cam.replace(/\\/g, "/")); _ouvindo.volume = 0.6; _ouvindo.play().catch(() => {}); };
+    const troca = elM("button", "width:auto;padding:2px 8px", "🔄"); troca.title = "Trocar por outra do mesmo clima";
+    troca.onclick = () => { const mesmo = lista.filter((x) => x.clima === m.clima); const nova = nucleo.escolherMusicas(mesmo.length > 1 ? mesmo : lista, 1, { clima: "todas", usadas: musicasUsadas(), evitar: st.musicas })[0]; if (nova) { st.musicas[k] = nova; guardaMontagem(); desenhaMusicas(st); } };
+    linha.appendChild(ouvir); linha.appendChild(troca); box.appendChild(linha);
+  });
+  principal("Colocar e seguir", "Põe essas músicas e segue a montagem", () => acaoMontar("Montar: música", (s) => { if (_ouvindo) { _ouvindo.pause(); _ouvindo = null; } s.musicasOk = true; s.fase = "rodando"; return segueMontagem(s, "som"); }));
+  box.appendChild(botaoM("Sortear de novo", "Outras músicas pra todos", () => { st.musicas = null; escolheMusicasSeq(null).then((m) => { st.musicas = m; guardaMontagem(); desenhaMusicas(st); }); }));
+  box.appendChild(botaoParar());
 }
 async function escolheBroll(st) {
   const ok = await passo(st, "Escolher b-rolls pela fala", () => sugereBroll({ avatar: st.avatar }));
@@ -203,6 +226,10 @@ async function segueMontagem(st, qual) {
       catch (e) { log("Não consegui montar o plano (" + e.message + "); sigo direto.", "aviso"); st.fase = "rodando"; }
     }
     if (ok) await etBroll(st);
+  } else if (k === "som" && paraEm(st, "mx_p_som") && !st.musicasOk && $("p_clima").value !== "indice") {
+    // 🎵 pré-conferência: mostra a música de cada criativo antes de pôr (ouvir / trocar), igual ao plano do b-roll
+    try { st.musicas = await escolheMusicasSeq(st.musicas); st.fase = "escolha"; guardaMontagem(); desenhaMusicas(st); return mostraCaixa(); }
+    catch (e) { log("Não consegui escolher as músicas (" + e.message + "); sigo direto.", "aviso"); await etSom(st); }
   } else await { corte: etCorte, som: etSom, legenda: etLegenda, acabamento: etAcabamento }[k](st);
   if (k === "acabamento" && $("mx_pop").checked && await pausaAnimacoes(st)) return;
   await depoisDaEtapa(st);

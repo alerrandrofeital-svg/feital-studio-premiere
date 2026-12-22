@@ -225,7 +225,8 @@
         <div class="cab"><h3>Música e sons</h3><span class="estTxt"></span><input type="checkbox" class="chave" id="mx_som" checked aria-label="Pôr música e sons" /></div>
         <p class="tRes">Trilha com volume fixo, abaixo da voz</p><div class="vaga"></div>
         <details class="ajustar"><summary>Ajustar</summary><div class="opcoes">
-          <label class="opcao em-pe">Que música buscar<input type="text" data-espelho="p_musica" placeholder="trilha calma inspiradora" /></label>
+          <label class="opcao em-pe">Clima da música<select data-espelho="p_clima"></select></label>
+          <label class="opcao">Parar pra eu conferir a música<input type="checkbox" class="chave" id="mx_p_som" checked /></label>
           <label class="opcao">Volume<select data-espelho="p_vol"></select></label>
           <label class="opcao">Efeitos pela fala<input type="checkbox" class="chave" data-espelho="p_sfx" /></label>
         </div></details></div></li>
@@ -283,8 +284,10 @@
       <label class="check"><input type="checkbox" id="p_nivel" checked /> nivelar a voz (padrão de redes sociais, −14 LUFS)</label>
       <label class="check"><input type="checkbox" id="p_trilha" checked /> trilha com volume constante abaixo da voz</label>
       <div class="linha" style="margin:4px 0 0 22px">
-        <input id="p_musica" title="O que buscar no índice de áudio" placeholder="trilha calma inspiradora" />
+        <select id="p_clima" title="De onde vem a música: as suas pastas de música (cada subpasta = um clima) ou a busca no índice"><option value="variar">🎵 Variar: um clima por criativo</option><option value="todas">🎵 Qualquer clima (sem repetir)</option><option value="indice">🔎 Buscar no índice pelo texto ao lado</option></select>
+        <input id="p_musica" title="O que buscar no índice de áudio (só com 🔎 Buscar no índice)" placeholder="trilha calma inspiradora" />
         <select id="p_vol" title="Volume da música (constante, sem pontos de volume)" style="width:auto"><option value="20">música baixa (20 dB abaixo da voz)</option><option value="16" selected>música média (16 dB abaixo)</option><option value="12">música alta (12 dB abaixo)</option></select>
+        <input id="p_mpastas" title="Pastas de música do painel, separadas por ;  (cada subpasta vira um clima)" placeholder="pastas de música (separe com ;)" />
         <select id="p_atr" title="Trilha de áudio da música" style="width:auto"><option value="2">A3</option><option value="3">A4</option><option value="4">A5</option><option value="1">A2</option></select>
       </div>
       <label class="check"><input type="checkbox" id="p_leg" checked /> legenda animada (estilo da ferramenta Legenda)</label>
