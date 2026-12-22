@@ -5,10 +5,11 @@ const E_CAMPOS = ["e_primeiro", "e_sufixo", "e_extra", "e_sep", "e_pasta", "e_pr
   for (const k of E_CAMPOS) if (s[k] != null) $(k).value = s[k];
   if (s.e_direto != null) $("e_direto").checked = s.e_direto;
   if (s.e_iniciar != null) $("e_iniciar").checked = s.e_iniciar;
+  if (s.e_juntar != null) $("e_juntar").checked = s.e_juntar;
   if (!s.e_qual_v2 || !$("e_qual").value) $("e_qual").value = "00 - Match Source - Medium bitrate.epr";   // padrão: taxa de bits média
   $("e_presetLinha").style.display = $("e_qual").value === "custom" ? "flex" : "none"; })();
-const salvaExp = () => { const s = {}; for (const k of E_CAMPOS) s[k] = $(k).value; s.e_direto = $("e_direto").checked; s.e_iniciar = $("e_iniciar").checked; s.e_qual_v2 = true; try { localStorage.setItem("meupainel_exp", JSON.stringify(s)); } catch (e) {} };
-for (const k of E_CAMPOS.concat(["e_direto", "e_iniciar"])) $(k).addEventListener("change", salvaExp);
+const salvaExp = () => { const s = {}; for (const k of E_CAMPOS) s[k] = $(k).value; s.e_direto = $("e_direto").checked; s.e_iniciar = $("e_iniciar").checked; s.e_juntar = $("e_juntar").checked; s.e_qual_v2 = true; try { localStorage.setItem("meupainel_exp", JSON.stringify(s)); } catch (e) {} };
+for (const k of E_CAMPOS.concat(["e_direto", "e_iniciar", "e_juntar"])) $(k).addEventListener("change", salvaExp);
 $("e_qual").addEventListener("change", () => { $("e_presetLinha").style.display = $("e_qual").value === "custom" ? "flex" : "none"; });
 // a predefinição tem que ser da MESMA versão do Premiere aberto (o Media Encoder 2025 não lê a do 2026)
 async function presetCerto() {
@@ -39,7 +40,28 @@ function variacaoDe(nome, k) {
   const m = /^([A-Za-z]*\d+(?:V\d+)?)(_\d+(?=$|[\s_]))?(.*)$/.exec(nome);
   return m ? m[1] + "_" + k + m[3] : nome + "_" + k;
 }
+// 🧩 hook + corpo: cada hook vira um arquivo com o corpo do mesmo criativo (C25 = H1+corpo, C25_2 = H2+corpo)
+function montaJuntando() {
+  const extra = $("e_extra").value.trim() ? " " + $("e_extra").value.trim() : "", suf = $("e_sufixo").value.trim();
+  exp.criativos = nucleo.criativosHookCorpo(exp.pecas); exp.versoes = [];
+  exp.pecas.forEach((p) => { p.papel = null; p.auto = ""; });
+  exp.criativos.forEach((c, n) => {
+    const corpo = c.corpo != null ? exp.pecas[c.corpo] : null;
+    const cod = (corpo && corpo.codigo) || c.hooks.map((i) => exp.pecas[i].codigo).find(Boolean);
+    const base = cod ? cod + suf + extra : nomeVersao(n, 1);
+    const alvos = c.hooks.length ? c.hooks : [c.corpo];
+    alvos.forEach((i, k) => {
+      const p = exp.pecas[i]; p.papel = i === c.corpo ? "so-corpo" : (corpo ? "hook" : "hook-sem-corpo");
+      p.auto = k === 0 ? base : variacaoDe(base, k + 1);
+      if (!p.exportar || (corpo && !corpo.exportar && i !== c.corpo)) return;
+      const partes = corpo && i !== c.corpo ? [[p.ini, p.fim], [corpo.ini, corpo.fim]] : [[p.ini, p.fim]];
+      exp.versoes.push({ nome: (p.manual || p.auto).trim(), partes, marcada: true });
+    });
+    if (corpo && c.hooks.length) { corpo.papel = "corpo"; corpo.auto = "corpo de " + base + " (vai junto com os hooks)"; }
+  });
+}
 function montaVersoes() {
+  if ($("e_juntar").checked) return montaJuntando();
   let n = -1, k = 1, cab = null, base = null;   // base = último nome digitado num criativo: os de baixo continuam a numeração dele
   exp.pecas.forEach((p, i) => {
     if (i > 0 && p.link && cab) { k++; p.auto = variacaoDe(cab.manual || cab.auto, k); return; }
@@ -53,24 +75,30 @@ function montaVersoes() {
 function desenhaExp() {
   const box = $("e_lista"); box.innerHTML = "";
   if (!exp) { $("e_acoes").style.display = "none"; return; }
-  const criativos = exp.pecas.filter((p, i) => i === 0 || !p.link).length;
+  const juntar = $("e_juntar").checked;
+  const criativos = juntar ? exp.criativos.length : exp.pecas.filter((p, i) => i === 0 || !p.link).length;
   const r = document.createElement("div"); r.className = "resumo";
   r.textContent = exp.pecas.length + " bloco(s) · " + criativos + " criativo(s) · " + exp.versoes.length + " pra exportar";
   box.appendChild(r);
-  const t1 = document.createElement("small"); t1.className = "desc"; t1.textContent = "☑ exporta · 🔗 = variação de hook do bloco de cima · clique no tempo pra ir até o bloco · o nome dá pra editar"; box.appendChild(t1);
+  const t1 = document.createElement("small"); t1.className = "desc"; t1.textContent = juntar ? "☑ exporta (desmarcar o corpo pula o criativo inteiro) · clique no tempo pra ir até o bloco · o nome dá pra editar"
+    : "☑ exporta · 🔗 = variação de hook do bloco de cima · clique no tempo pra ir até o bloco · o nome dá pra editar"; box.appendChild(t1);
   exp.pecas.forEach((p, i) => {
     const d = document.createElement("div"); d.className = "linha"; d.style.margin = "4px 0"; d.style.alignItems = "center";
-    if (p.link) d.style.marginLeft = "14px";
+    if (!juntar && p.link) d.style.marginLeft = "14px";
+    if (juntar && p.papel === "corpo") d.style.marginLeft = "14px";
+    if (juntar && i > 0 && (p.papel === "hook" || p.papel === "so-corpo") && exp.pecas[i - 1].papel !== "hook") d.style.marginTop = "10px";
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = p.exportar; cb.title = "Exportar este bloco";
     cb.addEventListener("change", () => { p.exportar = cb.checked; montaVersoes(); desenhaExp(); });
     const lk = document.createElement("button"); lk.textContent = "🔗"; lk.title = i === 0 ? "O primeiro bloco não tem bloco de cima" : (p.link ? "É variação do bloco de cima (clique pra separar)" : "Marcar como variação de hook do bloco de cima");
     lk.style.cssText = "width:auto;margin:0;padding:3px 6px;flex:none;" + (p.link ? "opacity:1;border-color:rgb(var(--c1l))" : "opacity:.35");
     lk.disabled = i === 0;
+    if (juntar) { const ehCorpo = p.papel === "corpo" || p.papel === "so-corpo"; lk.textContent = ehCorpo ? "📄" : "🎣"; lk.title = ehCorpo ? "Corpo" : "Hook"; lk.disabled = true; lk.style.opacity = "1"; }
     lk.addEventListener("click", () => { p.link = !p.link; p.manual = null; exp.pecas.forEach((q) => (q.manual = q.manual)); montaVersoes(); desenhaExp(); });
     const sp = document.createElement("span"); sp.className = "fraco"; sp.style.cssText = "cursor:pointer;white-space:nowrap;flex:none"; sp.textContent = fmtT(p.ini) + " · " + (p.fim - p.ini).toFixed(0) + "s";
     sp.title = "Ir até o bloco" + (p.nome ? " (" + p.nome + ")" : ""); sp.addEventListener("click", () => jsx("mp_irPara(" + p.ini + ")"));
     const nm = document.createElement("input"); nm.value = p.manual || p.auto; nm.style.flex = "1"; nm.style.minWidth = "0"; if (!p.exportar) nm.style.opacity = ".45";
     nm.title = "Nome do arquivo (apague pra voltar ao automático)";
+    if (juntar && p.papel === "corpo") { nm.disabled = true; nm.title = "O corpo entra em todos os hooks de cima"; nm.style.fontStyle = "italic"; }
     nm.addEventListener("change", () => { const v = nm.value.trim(); p.manual = v && v !== p.auto ? v : null; montaVersoes(); desenhaExp(); });
     d.appendChild(cb); d.appendChild(lk); d.appendChild(sp); d.appendChild(nm); box.appendChild(d);
   });
@@ -78,13 +106,23 @@ function desenhaExp() {
   if (!$("e_pasta").value) jsxJson("mp_info()").then((i) => { if (!$("e_pasta").value) $("e_pasta").value = i.projeto ? path.join(path.dirname(i.projeto), "Exportados") : ""; }).catch(() => {});
 }
 // nomes refeitos quando muda o primeiro número / sufixo
-for (const k of ["e_primeiro", "e_sufixo", "e_extra"]) $(k).addEventListener("change", () => { if (exp) { montaVersoes(); desenhaExp(); } });
+for (const k of ["e_primeiro", "e_sufixo", "e_extra", "e_juntar"]) $(k).addEventListener("change", () => { if (exp) { montaVersoes(); desenhaExp(); } });
 
 $("bExpAnalisar").addEventListener("click", () => tarefa("Ler a sequência pra exportar", async () => {
   const r = await jsxJson("mp_pedacosExport(" + str($("e_sep").value) + ", 0.3)");
   exp = { pecas: r.pedacos.map((p) => ({ ...p, link: false, exportar: true, manual: null })), fps: r.fps };
+  // código do criativo (C25…) pelo nome dos clipes da A1/V1 que caem em cada bloco
+  try {
+    const cl = (await jsxJson("mp_clipes()")).clipes;
+    for (const p of exp.pecas) for (const c of cl) if (c.fim > p.ini + 0.05 && c.inicio < p.fim - 0.05) { p.codigo = nucleo.codigoDoNome(c.nome) || nucleo.codigoDoNome(path.basename(c.midia || "")); if (p.codigo) break; }
+  } catch (e) {}
   montaVersoes(); desenhaExp();
-  log(r.pedacos.length + " bloco(s) na sequência. Marque 🔗 nas variações de hook e desmarque o que não vai exportar.", "ok");
+  if ($("e_juntar").checked) {
+    const semCod = exp.criativos.filter((c) => ![c.corpo, ...c.hooks].some((i) => i != null && exp.pecas[i].codigo)).length;
+    const sobra = exp.criativos.some((c) => c.corpo == null);
+    log(r.pedacos.length + " bloco(s) → " + exp.criativos.length + " criativo(s), " + exp.versoes.length + " vídeo(s) (cada hook + o corpo dele)." + (semCod ? " " + semCod + " criativo(s) sem código no nome do áudio: numerei a partir do primeiro." : "") + " Confira a lista antes de montar.", "ok");
+    if (sobra) log("Tem hook no fim sem corpo depois: ele sai sozinho. Confira se não falta um corpo.", "aviso");
+  } else log(r.pedacos.length + " bloco(s) na sequência. Marque 🔗 nas variações de hook e desmarque o que não vai exportar.", "ok");
 }));
 
 async function montarVersoesSel() {

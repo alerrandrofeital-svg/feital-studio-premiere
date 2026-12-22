@@ -541,7 +541,8 @@
         <input id="e_sufixo" title="Resto do nome (vem depois do número)" placeholder="_DEZ_A_TEMA" />
       </div>
       <input id="e_extra" title="Termo extra no fim do nome (opcional)" placeholder="termo extra no fim (opcional)" style="margin-top:6px" />
-      <small class="desc">Cada bloco da timeline vira um arquivo. Marque 🔗 nas variações de hook: o bloco vira C175_2 (do criativo de cima) em vez de C176. Os nomes podem ser editados na lista.</small>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="e_juntar" checked /> 🧩 juntar cada hook com o corpo (H1 ··· H2 ··· corpo → C25 = H1+corpo, C25_2 = H2+corpo)</label>
+      <small class="desc" id="e_dica">Bloco com menos de 20 s é hook; os hooks antes de um corpo são daquele criativo. O código (C25…) vem do nome do áudio; se não tiver, numera a partir do primeiro. Os nomes podem ser editados na lista.</small>
       <div class="linha" style="margin-top:6px">
         <select id="e_sep" title="Como separar os pedaços"><option value="espacos">separar pelos espaços vazios</option><option value="marcadores">separar pelos marcadores</option></select>
       </div>

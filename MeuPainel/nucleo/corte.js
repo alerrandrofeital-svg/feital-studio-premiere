@@ -94,4 +94,22 @@ function posicionarPedacos(manter, clipes, { espaco = 2.0, fps = 30 } = {}) {
   });
 }
 
-module.exports = { frasesDe, repeteTake, subtrair, planoDeCorte, blocosDeClipes, posicionarPedacos };
+// Criativos "hook + corpo": na timeline vem H1 ··· H2 ··· CORPO, de novo pra cada criativo.
+// Bloco curto (< hookMax s) é hook; os hooks antes de um corpo são daquele corpo.
+// Devolve [{hooks:[índices], corpo: índice | null}] (corpo null = hooks sobrando no fim, sem corpo depois).
+function criativosHookCorpo(pecas, { hookMax = 20 } = {}) {
+  const out = []; let hooks = [];
+  pecas.forEach((p, i) => {
+    if (p.fim - p.ini < hookMax) hooks.push(i);
+    else { out.push({ hooks, corpo: i }); hooks = []; }
+  });
+  if (hooks.length) out.push({ hooks, corpo: null });
+  return out;
+}
+// Código do criativo no nome do arquivo: "01 - C25 (2) - H1 - ... .mp3" → "C25"; "C107V2_DEZ..." → "C107V2"
+function codigoDoNome(nome) {
+  const m = /(?:^|[^A-Za-z0-9])(C\d+(?:V\d+)?)(?![0-9])/i.exec(String(nome || ""));
+  return m ? m[1].toUpperCase() : "";
+}
+
+module.exports = { frasesDe, repeteTake, subtrair, planoDeCorte, blocosDeClipes, posicionarPedacos, criativosHookCorpo, codigoDoNome };
