@@ -62,6 +62,27 @@ async function analisaRevisor(palavras, { leve } = {}) {
   desenhaRev();
   return r;
 }
+// medidor da meta ⅓ avatar / ⅓ b-roll / ⅓ cartões, com os trechos longos sem cartão nenhum
+function medidorTercos(m) {
+  const d = document.createElement("div"); d.style.cssText = "margin:6px 0 8px";
+  if (!m.total) return d;
+  const PARTES = [["avatar", "👤 Avatar", "#8c51ff"], ["broll", "🎞️ B-roll", "#516fff"], ["cartoes", "🃏 Cartões", "#f08c00"]];
+  const barra = document.createElement("div"); barra.style.cssText = "display:flex;height:12px;border-radius:6px;overflow:hidden;background:#333;position:relative";
+  for (const [k, , cor] of PARTES) { const s = document.createElement("div"); s.style.cssText = "width:" + m.pct[k] + "%;background:" + cor; barra.appendChild(s); }
+  for (const x of [33.3, 66.6]) { const t = document.createElement("div"); t.style.cssText = "position:absolute;top:0;bottom:0;left:" + x + "%;width:1px;background:rgba(255,255,255,.7)"; barra.appendChild(t); }
+  const leg = document.createElement("small"); leg.style.cssText = "display:block;margin-top:3px";
+  leg.textContent = PARTES.map(([k, nome]) => nome + " " + m.pct[k] + "%").join(" · ") + "  (meta: ⅓ cada)";
+  const longe = PARTES.map(([k, nome]) => [nome, m.pct[k] - 33]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+  const dica = document.createElement("small"); dica.className = "fraco"; dica.style.display = "block";
+  dica.textContent = Math.abs(longe[1]) <= 8 ? "Bem equilibrado 🎉" : longe[0].replace(/^\S+ /, "") + (longe[1] > 0 ? " sobrando " : " faltando ") + Math.abs(longe[1]) + " pontos." + (m.buracos.length ? " Trechos longos sem cartão:" : "");
+  d.appendChild(barra); d.appendChild(leg); d.appendChild(dica);
+  if (m.buracos.length) { const l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:3px";
+    for (const b of m.buracos.slice(0, 12)) { const w = document.createElement("span"); w.appendChild(botaoTempo(b.ini)); const sm = document.createElement("small"); sm.textContent = b.dur.toFixed(0) + " s"; w.appendChild(sm); l.appendChild(w); }
+    if (m.buracos.length > 12) { const sm = document.createElement("small"); sm.textContent = "+" + (m.buracos.length - 12); l.appendChild(sm); }
+    d.appendChild(l); }
+  d.title = "Em cada instante conta o que aparece por cima: cartão/selo/animação, senão b-roll, senão o avatar. Legenda e flash não contam.";
+  return d;
+}
 function desenhaRev() {
   const box = $("rv_lista"); box.innerHTML = "";
   if (!rev) { $("rv_acoes").style.display = "none"; return; }
@@ -70,6 +91,7 @@ function desenhaRev() {
   r.textContent = rev.resumo.planos + " plano(s) · média " + (rev.resumo.media || 0).toFixed(1) + " s por plano" + (rev.resumo.criativos > 1 ? " · " + rev.resumo.criativos + " criativos" : "") +
     " · " + (rev.sug.length ? rev.sug.length + " sugestão(ões): " + Object.keys(cont).map((k) => RV_ICONE[k] + " " + cont[k]).join("  ") : "nada a sugerir 🎉");
   box.appendChild(r);
+  try { box.appendChild(medidorTercos(nucleo.medirTercos(nucleo.mapaComAvatar(rev.mapa, avReserva(rev.mapa.nome))))); } catch (e) {}
   rev.sug.forEach((x) => {
     const d = document.createElement("label"); d.className = "check take"; d.title = x.detalhe;
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcado;
