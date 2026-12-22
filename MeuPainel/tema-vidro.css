@@ -76,6 +76,8 @@ button:active { transform: translateY(1px); }
 button small { color: var(--fraco); }
 
 /* ---------- botões principais: gota brilhante (Frutiger Aero) ---------- */
+/* subtítulo dentro do botão colorido: quase branco (cinza some no roxo) */
+#bTrans small, #bBuscar small, #g_buscar small, #bPrimeiro small, #bLegAnim small, #bAuto small, #bAutoColocar small, #bExpExportar small, #bFala small, #bCortar small, #bLegRefaz small, #bPunch small { color: #f1ecff; }
 #bTrans, #bBuscar, #g_buscar, #bPrimeiro, #bLegAnim, #bAuto, #bAutoColocar, #bExpExportar, #bFala, #bCortar, #bLegRefaz, #bPunch {
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 14px;

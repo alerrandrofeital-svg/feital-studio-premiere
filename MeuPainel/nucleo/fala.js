@@ -75,8 +75,23 @@ async function transcreverClipe(clipe, cfg, log) {
   return tiraNaoFala(palavras);
 }
 // o whisper às vezes escreve o que não é fala: [MÚSICA DE FUNDO], (risos), ♪ … — tira esses pedaços (vêm em vários tokens)
+// Frase inventada pelo whisper num silêncio ("se inscreva no canal", "até a próxima", "tchau tchau"): as palavras vêm
+// grudadas no mesmo instante. 6+ palavras começando juntas = inventada; de 2 a 5 só se for uma das frases clássicas
+// (o whisper às vezes espreme 3 palavras de fala real no mesmo tempo: "de três semanas", "o preparo e").
+const INVENTADA = /^(tchau|ate a proxima|ate logo|se inscreva|inscrevase|inscreva se|obrigad[oa] por assistir|legendas? (pela|por)|ative o sininho|deixe seu like)/;
+function tiraInventadas(lista) {
+  const out = [], semAc = (x) => String(x.palavra || x.bruto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "");
+  for (let i = 0; i < lista.length;) {
+    let j = i + 1; while (j < lista.length && Math.abs(lista[j].t - lista[i].t) < 0.005) j++;
+    const g = lista.slice(i, j), frase = g.map(semAc).join(" ");
+    if (!(g.length >= 6 || (g.length >= 2 && INVENTADA.test(frase)))) out.push(...g);
+    i = j;
+  }
+  return out;
+}
 function tiraNaoFala(lista) {
   const out = []; let dentro = 0, n = 0;
+  lista = tiraInventadas(lista);
   for (const x of lista) {
     const s = String(x.bruto != null ? x.bruto : x.palavra || "").trim();
     const abre = (s.match(/[\[(]/g) || []).length, fecha = (s.match(/[\])]/g) || []).length;
@@ -203,4 +218,4 @@ function sincronizarPalavras(palavras, { vozWav, mixWav, blocos, cfg = {} }) {
   return { palavras: out, relatorio: rel };
 }
 
-module.exports = { transcreverClipe, tiraNaoFala, detectarSilencios, transcreverBlocos, envelope, deslocamento, sincronizarPalavras, marcasDeSecao };
+module.exports = { transcreverClipe, tiraNaoFala, tiraInventadas, detectarSilencios, transcreverBlocos, envelope, deslocamento, sincronizarPalavras, marcasDeSecao };

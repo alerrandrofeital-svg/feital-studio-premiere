@@ -44,7 +44,7 @@
     .res:hover .btnEtq, .gop:hover .btnEtq, .btnEtq.tem { opacity: 1; }
     .etq { position: fixed; z-index: 80; width: 250px; padding: 8px; border-radius: 10px; background: rgba(var(--f), 0.97); border: 1px solid rgba(var(--c1l), 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); font-size: 11px; display: none; }
     .etq .tit { color: #fff; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .etq .grupo { color: var(--fraco); margin: 6px 0 3px; font-size: 10px; }
+    .etq .grupo { color: var(--fraco); margin: 6px 0 3px; font-size: 11px; }
     .etq .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .etq .chipE { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 10px; background: rgba(var(--c1), 0.3); color: #fff; }
     .etq .chipE.auto { background: rgba(255, 255, 255, 0.1); color: #d8ccff; }
@@ -52,10 +52,10 @@
     .etq input { margin-top: 6px; }
     .etq .linha button { flex: 1; padding: 4px 6px; font-size: 11px; text-align: center; }
     .etq .linha button.on { border-color: var(--destaque); background: rgba(var(--c1), 0.35); }
-    button.mini { width: auto; margin: 6px 0 0; padding: 3px 8px; font-size: 10px; color: var(--fraco); background: transparent; border-style: dashed; box-shadow: none; border-radius: 8px; }
+    button.mini { width: auto; margin: 6px 0 0; padding: 3px 8px; font-size: 11px; color: var(--fraco); background: transparent; border-style: dashed; box-shadow: none; border-radius: 8px; }
     button.mini:hover { color: #fff; }
-    .res .nome { font-size: 10px; padding: 3px 4px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .res .dur { position: absolute; top: 3px; right: 3px; font-size: 10px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.7); color: #fff; }
+    .res .nome { font-size: 11px; padding: 3px 4px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .res .dur { position: absolute; top: 3px; right: 3px; font-size: 11px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.7); color: #fff; }
     .res.ok { border-color: var(--ok); }
     .auto { margin-top: 6px; max-height: 520px; overflow: auto; }
     .trecho { display: flex; gap: 6px; padding: 6px; margin-bottom: 5px; border: 1px solid var(--borda); border-radius: 6px; background: #161616; }
@@ -87,7 +87,7 @@
     .faixa button { width: 26px; height: 26px; margin: 0; padding: 0; text-align: center; flex: none; }
     .faixa .txt { flex: 1; min-width: 0; }
     .faixa .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font-size: 11px; }
-    .faixa .tags { color: var(--fraco); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .faixa .tags { color: var(--fraco); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .faixa.tocando { border-color: var(--destaque); } .faixa.ok { border-color: var(--ok); }
     .aviso { margin-top: 6px; color: var(--aviso); font-size: 11px; }
     .aviso:empty { display: none; }
@@ -143,9 +143,9 @@
     .galeria .info { font-size: 11px; color: var(--fraco); margin-bottom: 6px; }
     .galeria .grade { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tam, 170px), 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; padding-right: 2px; }
     .gop { position: relative; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #000; cursor: pointer; }
-    .gop .dur { position: absolute; top: 4px; right: 4px; font-size: 10px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.75); color: #fff; z-index: 2; }
+    .gop .dur { position: absolute; top: 4px; right: 4px; font-size: 11px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.75); color: #fff; z-index: 2; }
     .gop .usado { position: absolute; top: 4px; left: 4px; font-size: 9px; padding: 0 4px; border-radius: 3px; background: rgba(255,196,107,.9); color: #000; z-index: 2; }
-    .gop .nome { font-size: 10px; padding: 3px 5px; color: var(--tint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #15121f; }
+    .gop .nome { font-size: 11px; padding: 3px 5px; color: var(--tint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #15121f; }
     .gop:hover { border-color: rgb(var(--c1l)); } .gop.sel { border-color: var(--destaque); }
     .galeria .rodape { display: flex; gap: 6px; margin-top: 8px; } .galeria .rodape button { margin: 0; text-align: center; }
   </style>
@@ -324,7 +324,7 @@
     <select id="l_leve"><option value="faixa">leve: só a faixa da legenda (~2× mais rápido)</option><option value="faixa23">mais leve: faixa em 2/3 (~4×, texto um pouco menos nítido)</option><option value="completo">completo: tela inteira</option></select>
     <label class="check" style="margin-top:6px"><input type="checkbox" id="l_cor_on" /> legenda só nos trechos com rótulo:</label>
     <div class="linha" style="margin:4px 0 0 22px">
-      <select id="l_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+      <select id="l_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#a26fd1">● Roxo</option><option value="9" style="color:#6680e0">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d752a7">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#a27c62">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
       <select id="l_cor_tri" title="Trilha de onde ler as cores" style="flex:0 0 64px"><option value="a0">A1</option><option value="a1">A2</option><option value="v0">V1</option></select>
       <button id="bPintarSel" title="Pinta os clipes selecionados na timeline com esta cor, de um jeito que o painel consegue ler" style="flex:none;width:auto;margin:0;padding:5px 8px">🎨 Pintar a seleção</button>
     </div>
@@ -376,7 +376,7 @@
     <label class="check"><input type="checkbox" id="r_cor_on" /> só pôr b-roll onde o rótulo da fala for:</label>
     <div class="linha" style="margin:4px 0 0 22px">
       <select id="r_cor_modo" title="Só nos trechos dessa cor, ou em todos menos ela"><option value="so">só nesta cor</option><option value="fora">fora desta cor</option></select>
-      <select id="r_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40" selected>● Floresta</option><option value="6" style="color:#e06fa8">● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+      <select id="r_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40" selected>● Floresta</option><option value="6" style="color:#e06fa8">● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#a26fd1">● Roxo</option><option value="9" style="color:#6680e0">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d752a7">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#a27c62">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
       <select id="r_cor_tri" title="Trilha de onde ler as cores" style="flex:0 0 64px"><option value="a0">A1</option><option value="a1">A2</option><option value="a2">A3</option><option value="v0">V1</option></select>
     </div>
     <label for="r_evitar">Evitar arquivos cujo caminho tenha (separe por vírgula)</label>
@@ -435,7 +435,7 @@
       <summary>✨ Transições</summary>
       <small class="desc">Nas entradas e saídas do avatar (pela cor do clipe na timeline). As transições se revezam entre as marcadas, cada uma com o som dela. Use depois do punch-in, porque os dois mexem no efeito Transformar.</small>
       <div class="linha" style="margin-top:6px">
-        <select id="t_cor" title="Cor dos trechos do avatar"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+        <select id="t_cor" title="Cor dos trechos do avatar"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#a26fd1">● Roxo</option><option value="9" style="color:#6680e0">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d752a7">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#a27c62">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
         <select id="t_tri" title="Trilha onde está a cor" style="flex:0 0 64px"><option value="a0">A1</option><option value="a1">A2</option><option value="v0">V1</option><option value="v1">V2</option><option value="v2">V3</option></select>
         <select id="t_dur" title="Velocidade" style="flex:0 0 96px"><option value="0.2">rápida</option><option value="0.3" selected>média</option><option value="0.45">lenta</option></select>
       </div>
@@ -518,7 +518,7 @@
       <summary>🎨 Exportar trechos por cor (.mp3)</summary>
       <small class="desc">Pega os clipes de uma cor de rótulo na trilha escolhida. Pedaços da mesma cor colados um no outro viram um bloco; cada bloco (ou cada criativo inteiro) vira um .mp3. Criativos = grupos de clipes separados por espaço vazio.</small>
       <div class="linha" style="margin-top:6px">
-        <select id="v_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#9358ca">● Roxo</option><option value="9" style="color:#4060d8">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d23a9b">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#8b5b3b">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
+        <select id="v_cor" title="Cor do rótulo"><option value="0" style="color:#a58bdc">● Violeta</option><option value="1" style="color:#8c94e8">● Íris</option><option value="2" style="color:#2fc2a4">● Caribe</option><option value="3" style="color:#d29fe2">● Lavanda</option><option value="4" style="color:#2c9fd9">● Cerúleo</option><option value="5" style="color:#4f9a40">● Floresta</option><option value="6" style="color:#e06fa8" selected>● Rosa</option><option value="7" style="color:#ee9a30">● Manga</option><option value="8" style="color:#a26fd1">● Roxo</option><option value="9" style="color:#6680e0">● Azul</option><option value="10" style="color:#27a7a3">● Verde-azulado</option><option value="11" style="color:#d752a7">● Magenta</option><option value="12" style="color:#c6a57f">● Bronzeado</option><option value="13" style="color:#5eb14b">● Verde</option><option value="14" style="color:#a27c62">● Marrom</option><option value="15" style="color:#e2d43d">● Amarelo</option></select>
         <select id="v_trilha" title="Trilha" style="flex:0 0 70px"><option value="a0">A1</option><option value="a1">A2</option><option value="a2">A3</option><option value="a3">A4</option><option value="v0">V1</option><option value="v1">V2</option><option value="v2">V3</option></select>
         <button id="bCores" title="Ver as cores usadas nessa trilha">🔍</button>
       </div>

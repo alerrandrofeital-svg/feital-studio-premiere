@@ -79,7 +79,15 @@ function medidorTercos(m) {
   if (m.buracos.length) { const l = document.createElement("div"); l.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:3px";
     for (const b of m.buracos.slice(0, 12)) { const w = document.createElement("span"); w.appendChild(botaoTempo(b.ini)); const sm = document.createElement("small"); sm.textContent = b.dur.toFixed(0) + " s"; w.appendChild(sm); l.appendChild(w); }
     if (m.buracos.length > 12) { const sm = document.createElement("small"); sm.textContent = "+" + (m.buracos.length - 12); l.appendChild(sm); }
-    d.appendChild(l); }
+    d.appendChild(l);
+    const bt = document.createElement("button"); bt.style.cssText = "margin-top:5px"; bt.textContent = "✨ Sugerir animações nesses trechos";
+    bt.title = "Abre a ferramenta Animações (Feital Pop) só com sugestões dentro dos trechos sem cartão";
+    bt.addEventListener("click", () => tarefa("Sugerir animações nos trechos sem cartão", async () => {
+      const n = await popSugerir({ so: m.buracos.map((b) => [b.ini, b.fim]) });
+      if (window.mpAbrirAba) window.mpAbrirAba("pop");
+      if (!n) log("A fala desses trechos não tem palavra de tema, número, lista nem CTA. Ali vale um cartão feito à mão.", "aviso");
+    }));
+    d.appendChild(bt); }
   d.title = "Em cada instante conta o que aparece por cima: cartão/selo/animação, senão b-roll, senão o avatar. Legenda e flash não contam.";
   return d;
 }

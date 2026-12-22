@@ -57,8 +57,8 @@ function desenhaPop(box) {
   if (naTela) $("pop_acoes").style.display = marc ? "block" : "none";
 }
 
-// sugere pela fala da sequência aberta; devolve quantas
-async function popSugerir() {
+// sugere pela fala da sequência aberta; devolve quantas. `so` = [[ini, fim]…] limita aos trechos (vindo do medidor do Revisor)
+async function popSugerir({ so } = {}) {
   const c = cfg(), { info, palavras } = await falaDaSequencia(c);
   if (!palavras || !palavras.length) throw new Error("Não tenho a fala dessa sequência. Rode a transcrição primeiro.");
   // o que já tem animação por cima (selos, animações de antes) fica de fora
@@ -69,12 +69,13 @@ async function popSugerir() {
   try { const b = nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes); if (b.length) blocos = b.map((x) => [x.ini, x.fim]); } catch (e) {}
   const gap = parseFloat($("pop_dens").value) || 8, itens = [];
   for (const [a, b] of blocos) itens.push(...nucleo.sugerirPops(palavras.filter((p) => p.t >= a - 0.05 && p.t < b + 0.05), { gap, ocupado }));
+  if (so) { const dentro = itens.filter((x) => so.some(([a, b]) => x.t >= a - 0.3 && x.t < b)); itens.length = 0; itens.push(...dentro); }
   pop = { itens: itens.map((x) => ({ ...x, marcada: true })), info };
   popCaixa = $("pop_lista"); desenhaPop();
   log(itens.length + " animação(ões) sugerida(s) em " + blocos.length + " bloco(s) da timeline" + (ocupado.length ? " (pulei " + ocupado.length + " trecho(s) que já têm selo ou animação)" : "") + ". Confira a lista e clique em 🎬 Renderizar e colocar.", "ok");
   return itens.length;
 }
-$("bPopSugerir").addEventListener("click", () => tarefa("Sugerir animações", popSugerir));
+$("bPopSugerir").addEventListener("click", () => tarefa("Sugerir animações", () => popSugerir()));
 
 // renderiza as marcadas no Feital Pop e põe na timeline
 async function popColocar() {
