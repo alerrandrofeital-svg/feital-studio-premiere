@@ -174,7 +174,7 @@ function desenhaResultados(lista) {
 }
 
 async function confereNovos() {
-  try { const r = await pedir({ cmd: "contar" }); $("b_aviso").textContent = r.novos > 0 ? `${r.novos} arquivo(s) novo(s) nas pastas ainda não estão no índice. Clique em "Atualizar índice".` : ""; } catch (e) {}
+  try { const r = await pedir({ cmd: "contar" }); $("b_aviso").textContent = r.novos > 0 ? `${r.novos} arquivo(s) novo(s) nas pastas ainda não estão no índice. Clique em "Atualizar índice".` : ""; $("bRefazIndice").style.display = r.antigos > 0 ? "" : "none"; $("bRefazIndice").textContent = `⏱ refazer ${r.antigos} vídeo(s) do índice antigo`; } catch (e) {}
 }
 const buscar = () => tarefa("Buscar b-roll", async () => {
   const q = $("b_busca").value.trim(); if (!q) { log("Digite o que você procura.", "aviso"); return; }
@@ -188,14 +188,14 @@ const buscar = () => tarefa("Buscar b-roll", async () => {
 $("bBuscar").addEventListener("click", buscar);
 $("b_busca").addEventListener("keydown", (e) => { if (e.key === "Enter") buscar(); });
 
-$("bIndice").addEventListener("click", () => tarefa("Atualizar índice de assets", async () => {
+async function rodaIndice(refaz) {
   const c = cfg();
   if (!c.python) throw new Error(IA_AUSENTE);
   if (!fs.existsSync(c.python)) throw new Error("Não achei o Python do índice em: " + c.python);
   let ci = {}; try { ci = JSON.parse(fs.readFileSync(arqConfigIndice(c), "utf8")); } catch (e) {}
   if (!(ci.pastas || []).length) throw new Error("Nenhuma pasta de vídeos escolhida. Vá em ⚙️ Ajustes > Pastas do b-roll e adicione as suas pastas de assets.");
   if (process.env.HF_HOME && !fs.existsSync(process.env.HF_HOME)) log("Primeira vez: o painel vai baixar a IA de busca (uns 3 GB). Depois disso funciona sem internet.", "aviso");
-  const roteiro = [["indexar.py"], ["indexar_siglip.py"], ["varrer_projetos.py"]];
+  const roteiro = [refaz ? ["indexar.py", "--mais-quadros"] : ["indexar.py"], ["indexar_siglip.py"], ["varrer_projetos.py"]];
   if (Array.isArray(ci.pastasAudio)) roteiro.push(["indexar_audio.py", "--varrer"]);   // só quando a pessoa escolheu pastas de áudio (no PC do editor o áudio é indexado à parte)
   for (const [script, ...args] of roteiro) {
   if (!fs.existsSync(path.join(c.indice, script))) continue;
@@ -211,5 +211,8 @@ $("bIndice").addEventListener("click", () => tarefa("Atualizar índice de assets
   });
   }
   try { srv && srv.kill(); } catch (e) {}   // o servidor recarrega com os vetores novos (a IA de imagem só liga se eles existirem)
-  log("Índice atualizado.", "ok"); $("b_aviso").textContent = "";
-}));
+  log("Índice atualizado.", "ok"); $("b_aviso").textContent = ""; if (refaz) $("bRefazIndice").style.display = "none";
+}
+$("bIndice").addEventListener("click", () => tarefa("Atualizar índice de assets", () => rodaIndice(false)));
+// índice de versão antiga (3 quadros por vídeo): refaz com mais quadros, pro b-roll começar no segundo certo. Se parar no meio, continua depois
+$("bRefazIndice").addEventListener("click", () => tarefa("Refazer índice antigo", () => rodaIndice(true)));

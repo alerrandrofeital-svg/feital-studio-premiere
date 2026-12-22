@@ -13,6 +13,7 @@ function versaoMaior(a, b) {
 }
 // da release do GitHub: versão, notas e o instalador do painel (não o pacote de IA)
 const EXE_PAINEL = /^Setup[ .]Feital[ .]Studio[ .][\d.]+\.exe$/i;
+const EXE_IA = /^Setup[ .]Feital[ .]Studio[ .]IA[ .][\d.]+\.exe$/i;
 function leRelease(r, padrao = EXE_PAINEL) {
   const exe = (r.assets || []).find((a) => padrao.test(a.name));
   return { versao: String(r.tag_name || "").replace(/^v/i, ""), titulo: r.name || "", notas: r.body || "", pagina: r.html_url || "",
@@ -26,7 +27,7 @@ function pede(url, { json = false, destino = null, progresso = null, voltas = 5 
         res.resume(); if (!voltas) return falha(new Error("redirecionou demais"));
         return pede(new URL(res.headers.location, url).href, { json, destino, progresso, voltas: voltas - 1 }).then(ok, falha);
       }
-      if (res.statusCode !== 200) { res.resume(); return falha(new Error("o GitHub respondeu " + res.statusCode)); }
+      if (res.statusCode !== 200) { res.resume(); return falha(new Error("o site respondeu " + res.statusCode)); }
       if (destino) {
         const total = parseInt(res.headers["content-length"], 10) || 0, tmp = destino + ".baixando"; let feito = 0;
         const out = fs.createWriteStream(tmp);
@@ -39,7 +40,7 @@ function pede(url, { json = false, destino = null, progresso = null, voltas = 5 
       let txt = ""; res.setEncoding("utf8"); res.on("data", (c) => (txt += c));
       res.on("end", () => { try { ok(json ? JSON.parse(txt) : txt); } catch (e) { falha(e); } });
     });
-    req.setTimeout(30000, () => req.destroy(new Error("sem resposta do GitHub (internet?)")));
+    req.setTimeout(30000, () => req.destroy(new Error("sem resposta do site (internet?)")));
     req.on("error", falha);
   });
 }
@@ -47,4 +48,4 @@ function pede(url, { json = false, destino = null, progresso = null, voltas = 5 
 const ultimaVersao = async (repo = REPO, padrao = EXE_PAINEL) => leRelease(await pede("https://api.github.com/repos/" + repo + "/releases/latest", { json: true }), padrao);
 const baixarInstalador = (exe, destino, progresso) => pede(exe.url, { destino, progresso });
 
-module.exports = { versaoMaior, leRelease, ultimaVersao, baixarInstalador, REPO };
+module.exports = { versaoMaior, leRelease, ultimaVersao, baixarInstalador, REPO, EXE_IA };

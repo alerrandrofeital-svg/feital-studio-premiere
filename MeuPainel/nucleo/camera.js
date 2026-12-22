@@ -137,4 +137,11 @@ function centrosEstaveis(lista, rostos, { junta = 0.15 } = {}) {
   fecha();
   return out;
 }
-module.exports = { centrosEstaveis, eventosPunchin, dimensoesVideo, caminhoCamera, escalaCobre };
+// Python + rosto.py da câmera no rosto: o do editor (pasta estilos) ou o do pacote Feital Studio IA (bin/py + bin/indice). null = não tem
+function iaDoRosto(c) {
+  const fs = require("fs"), path = require("path"), tem = (p) => fs.existsSync(p);
+  if (c.estilos) { const py = path.join(c.estilos, ".venv", "Scripts", "python.exe"), sc = path.join(c.estilos, "rosto.py"); if (tem(py) && tem(sc)) return { py, sc }; }
+  if (c.python && c.indice) { const sc = path.join(c.indice, "rosto.py"); if (tem(c.python) && tem(sc) && tem(path.join(path.dirname(c.python), "Lib", "site-packages", "mediapipe"))) return { py: c.python, sc }; }
+  return null;
+}
+module.exports = { iaDoRosto, centrosEstaveis, eventosPunchin, dimensoesVideo, caminhoCamera, escalaCobre };

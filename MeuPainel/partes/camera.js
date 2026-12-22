@@ -4,12 +4,12 @@
 for (const k of ["cm_modo", "cm_forca"]) $(k).addEventListener("change", () => { try { localStorage.setItem("meupainel_cam", JSON.stringify({ modo: $("cm_modo").value, forca: $("cm_forca").value })); } catch (e) {} });
 // acha o rosto no vídeo inteiro (uma vez por arquivo; fica guardado)
 function rostoDe(midia, c) {
-  const py = path.join(c.estilos || "", ".venv", "Scripts", "python.exe"), sc = path.join(c.estilos || "", "rosto.py");
-  if (!fs.existsSync(py) || !fs.existsSync(sc)) return Promise.reject(new Error("Não achei as IAs de estilo em: " + c.estilos + " (⚙️ Ajustes)."));
+  const ia = nucleo.iaDoRosto(c); if (!ia) return Promise.reject(new Error("A câmera no rosto precisa do pacote Feital Studio IA 1.1.0 ou mais novo. Em Ajustes → Atualizações, clique em 🩺 Verificar os 3 apps e instale por lá."));
+  const { py, sc } = ia;
   const st = fs.statSync(midia), chave = require("crypto").createHash("md5").update(midia + "|" + st.size + "|" + st.mtimeMs).digest("hex").slice(0, 16);
   const out = path.join(require("os").homedir(), "AppData", "Roaming", "MeuPainel", "rostos", chave + ".json");
   return new Promise((ok, falha) => {
-    const p = cpr.spawn(py, ["-u", sc, midia, out], { cwd: c.estilos, windowsHide: true, env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8", GLOG_minloglevel: "2", TF_CPP_MIN_LOG_LEVEL: "3" }) });
+    const p = cpr.spawn(py, ["-u", sc, midia, out], { cwd: path.dirname(sc), windowsHide: true, env: Object.assign({}, process.env, { PYTHONIOENCODING: "utf-8", GLOG_minloglevel: "2", TF_CPP_MIN_LOG_LEVEL: "3" }) });
     let err = "";
     p.stderr.on("data", (d) => { err = (err + d.toString("utf8")).slice(-1500); });
     p.on("exit", (code) => {

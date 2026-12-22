@@ -247,7 +247,7 @@ def main():
                 atuais = indexar.varrer(indexar.config()["pastas"])
                 velho = {i["caminho"]: i for i in itens}; chaves = {indexar.chave(i) for i in itens}
                 novos = [a for a in atuais if not (a["caminho"] in velho and velho[a["caminho"]]["tamanho"] == a["tamanho"] and velho[a["caminho"]]["mtime"] == a["mtime"]) and indexar.chave(a) not in chaves]
-                responde({"id": pid, "ok": True, "novos": len(novos), "total": len(atuais), "indexados": len(itens)}); continue
+                responde({"id": pid, "ok": True, "novos": len(novos), "total": len(atuais), "indexados": len(itens), "antigos": sum(1 for i in itens if len(i.get("miniaturas") or []) > 1 and i.get("qv") != quadros.VERSAO)}); continue
             if p["cmd"] == "buscar_audio":
                 a = audio_pronto()
                 if not a: responde({"id": pid, "ok": False, "erro": "O índice de áudio ainda não foi criado. Escolha as pastas de áudio em Ajustes e clique em Atualizar índice."}); continue

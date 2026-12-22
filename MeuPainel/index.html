@@ -402,6 +402,7 @@
     <div id="b_aviso" class="aviso"></div>
     <div id="b_res" class="resultados"></div>
     <button id="bIndice" class="mini" title="Processa só os arquivos novos, alterados ou movidos nas suas pastas de assets. Use quando adicionar vídeos novos.">🔄 atualizar índice de assets</button>
+    <button id="bRefazIndice" class="mini" style="display:none" title="Estes vídeos foram indexados por uma versão antiga. Refazer deixa o b-roll começar no segundo que mais combina. Pode demorar em bibliotecas grandes; se parar, continua de onde estava."></button>
   </details>
   </section>
   <section class="aba" id="aba-cam">
@@ -619,6 +620,7 @@
     <button id="bAtualiz" style="margin-top:6px">🔄 Verificar atualização<small>Confere no GitHub se tem versão nova. O painel também confere sozinho uma vez por dia.</small></button>
     <div id="atu_res"></div>
     <button id="bVerificar" style="margin-top:6px">🩺 Verificar os 3 apps<small>Painel, Feital Pop e Feital Voz: confere arquivos, programas e versões, e mostra como consertar</small></button>
+    <small id="ver_andamento" style="display:block;margin-top:6px"></small>
     <div id="ver_res"></div>
   </details>
   <details open id="caixaPastas">
@@ -750,6 +752,7 @@
   <script src="partes/trilha.js"></script>
   <script src="partes/gaveta.js"></script>
   <script src="partes/atualizar.js"></script>
+  <script src="partes/complementos.js"></script>
   <script src="partes/verificador.js"></script>
   <script src="partes/rodape.js"></script>
 </body>

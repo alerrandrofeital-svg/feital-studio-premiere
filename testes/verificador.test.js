@@ -8,9 +8,9 @@ function painelBom(T) {
   fs.mkdirSync(path.join(T, "sfx")); fs.writeFileSync(path.join(T, "sfx", "a.wav"), "x"); fs.writeFileSync(path.join(T, "hf.mjs"), "x"); grande(path.join(T, "m.bin"), 60e6);
   return { ffmpeg: "ffmpeg", whisper: process.execPath, node: process.execPath, modelo: path.join(T, "m.bin"), hyperframes: path.join(T, "hf.mjs"), pastaSfx: path.join(T, "sfx"), python: "", indice: "" };
 }
-test("painel: tudo certo; a IA que falta é opcional, não erro", async () => {
-  const T = pasta(), l = await n.verificaPainel({ cfg: painelBom(T), versao: "2.0.0", nova: NOVA, portatil: true });
-  assert.deepEqual(l.filter((i) => i.estado !== "ok").map((i) => [i.nome, i.estado]), [["Busca de b-roll por IA", "opcional"]]); assert.equal(n.piorEstado(l), "ok"); fs.rmSync(T, { recursive: true });
+test("painel: tudo certo; o que falta da IA e do Qwen é aviso com botão, não erro", async () => {
+  const T = pasta(), l = await n.verificaPainel({ cfg: painelBom(T), versao: "2.0.0", nova: NOVA, portatil: true, musicas: 40, qwen: { ligado: true, instalado: true, faltam: ["qwen3:8b"] } });
+  assert.deepEqual(l.filter((i) => i.estado !== "ok").map((i) => [i.estado, i.acao]), [["aviso", "instalar-ia"], ["aviso", "instalar-ia"], ["aviso", "instalar-qwen"]]); assert.equal(n.piorEstado(l), "aviso"); assert.match(l.at(-1).texto, /40/); fs.rmSync(T, { recursive: true });
 });
 test("painel: programa sumido, modelo cortado e sons vazios viram erro com conserto; versão velha pede atualizar", async () => {
   const T = pasta(), c = painelBom(T); grande(c.modelo, 1000); fs.rmSync(path.join(T, "sfx", "a.wav")); c.ffmpeg = path.join(T, "ffmpeg.exe"); fs.rmSync(c.hyperframes);
@@ -44,4 +44,30 @@ test("tela: um botão por app, e o do Pop não repete o do painel", () => {
   const i = (app, estado, acao) => ({ app, nome: "n", texto: "t", estado, acao });
   assert.equal(b([i("painel", "aviso", "atualizar-painel"), i("painel", "erro", "reinstalar-painel"), i("pop", "erro", "reinstalar-painel"), i("voz", "aviso", "atualizar-voz")]), "🧰 Reinstalar o painel e o Pop|⬇️ Atualizar o Feital Voz");
   assert.equal(b([i("painel", "ok"), i("pop", "erro", "reinstalar-painel"), i("voz", "opcional", "instalar-voz")]), "🧰 Reinstalar o painel e o Pop|⬇️ Instalar o Feital Voz");
+});
+test("câmera no rosto: acha a IA do editor ou a do pacote; sem o MediaPipe não vale", () => {
+  const T = pasta(), py = path.join(T, "py", "python.exe"), ind = path.join(T, "indice"), c = { estilos: path.join(T, "estilos"), python: py, indice: ind };
+  fs.mkdirSync(path.dirname(py)); fs.mkdirSync(ind); fs.writeFileSync(py, "x"); fs.writeFileSync(path.join(ind, "rosto.py"), "x"); assert.equal(n.iaDoRosto(c), null, "pacote IA 1.0.0");
+  fs.mkdirSync(path.join(T, "py", "Lib", "site-packages", "mediapipe"), { recursive: true }); assert.equal(n.iaDoRosto(c).py, py);
+  const v = path.join(T, "estilos", ".venv", "Scripts"); fs.mkdirSync(v, { recursive: true }); fs.writeFileSync(path.join(v, "python.exe"), "x"); fs.writeFileSync(path.join(T, "estilos", "rosto.py"), "x"); assert.equal(n.iaDoRosto(c).py, path.join(v, "python.exe")); fs.rmSync(T, { recursive: true });
+});
+test("qwen: vê o que falta, baixa com progresso e reclama de erro ou queda no meio", async () => {
+  let modo = "bom"; const pedidos = [];
+  const s = http.createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => {
+    if (q.url === "/api/tags") return r.end(JSON.stringify({ models: [{ name: "qwen3:8b" }, { name: "outro:1b" }] }));
+    pedidos.push(JSON.parse(b).model); r.write('{"status":"pulling","digest":"a","total":100,"completed":40}\n{"status":"pulling","digest":"b","to'); r.write('tal":100}\n');
+    r.end(modo === "bom" ? '{"digest":"a","total":100,"completed":100}\n{"digest":"b","total":100,"completed":100}\n{"status":"success"}' : modo === "erro" ? '{"error":"sem espaço"}\n' : ""); }); });
+  await new Promise((ok) => s.listen(0, "127.0.0.1", ok)); const url = "http://127.0.0.1:" + s.address().port, p = [];
+  assert.deepEqual((await n.estadoQwen({ url })).faltam, ["qwen3-vl:8b"]);
+  await n.baixaModelo("qwen3-vl:8b", (f, t) => p.push(f / t), { url }); assert.equal(p.at(-1), 1); assert.deepEqual(pedidos, ["qwen3-vl:8b"]);
+  modo = "erro"; await assert.rejects(n.baixaModelo("x", null, { url }), /sem espaço/); modo = "cai"; await assert.rejects(n.baixaModelo("x", null, { url }), /parou no meio/);
+  s.closeAllConnections(); await new Promise((ok) => s.close(ok)); const e = await n.estadoQwen({ url, exe: "" }); assert.deepEqual([e.ligado, e.instalado, e.faltam.length], [false, false, 2]);
+});
+test("release: o painel e o pacote de IA não se confundem", () => {
+  const r = { tag_name: "v1.6.0", assets: [{ name: "Setup.Feital.Studio.IA.1.1.0.exe" }, { name: "Setup.Feital.Studio.1.6.0.exe" }] };
+  assert.equal(n.leRelease(r).exe.nome, "Setup.Feital.Studio.1.6.0.exe"); assert.equal(n.leRelease(r, n.EXE_IA).exe.nome, "Setup.Feital.Studio.IA.1.1.0.exe");
+});
+test("tela: IA e Qwen ganham um botão cada, além do de atualizar", () => {
+  const p = abrir(), i = (estado, acao) => ({ app: "painel", nome: "n", texto: "t", estado, acao });
+  assert.equal(p.roda("ver={itens:" + JSON.stringify([i("aviso", "atualizar-painel"), i("aviso", "instalar-ia"), i("aviso", "instalar-ia"), i("aviso", "instalar-qwen")]) + "};desenhaVer('x');$('ver_res').children.filter(e=>e.tagName==='BUTTON').length"), 3);
 });

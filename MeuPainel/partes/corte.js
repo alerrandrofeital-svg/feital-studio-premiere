@@ -101,6 +101,7 @@ for (const k of P_CAMPOS) $(k).addEventListener("change", () => { const s = {}; 
 // trilha: busca no índice de áudio, faz o ducking com a voz da sequência e coloca em 0 s
 // 🎵 pastas de música do painel (cada subpasta = um clima) e as que já foram usadas (pra variar entre os testes)
 const MUSICA_PADRAO = ["F:/Assets vídeos/Banco de ÁUDIO/Músicas", "F:/Assets vídeos/Organizado/Criativos e projetos/2026-08 Agosto/musicas para criativos não excluir", path.join(require("os").homedir(), "Documents", "Feital Studio", "musicas")];
+if (PORTATIL) MUSICA_PADRAO.push(path.join(DIR, "dados", "musicas"));   // as que vêm no instalador (feitas com IA, livres pra usar)
 const pastasMusica = () => { const v = ($("p_mpastas") && $("p_mpastas").value.trim()) || ""; return (v ? v.split(";") : MUSICA_PADRAO).map((x) => x.trim()).filter((x) => x && fs.existsSync(x)); };
 const musicasDoPainel = () => nucleo.listarMusicas(pastasMusica());
 const musicasUsadas = () => { try { return JSON.parse(localStorage.getItem("meupainel_musicas_usadas") || "{}"); } catch (e) { return {}; } };

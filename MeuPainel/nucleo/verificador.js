@@ -2,7 +2,7 @@
 // app respondendo e versão. Só lê; quem conserta são os botões da tela (partes/verificador.js).
 // Cada item: { app, nome, estado: "ok" | "aviso" | "erro" | "opcional", texto, acao? }
 const fs = require("fs"), path = require("path"), http = require("http"), cp = require("child_process");
-const { versaoMaior } = require("./atualizar.js");
+const { versaoMaior } = require("./atualizar.js"), { iaDoRosto } = require("./camera.js");
 const REPO_VOZ = "alerrandrofeital-svg/feital-voz", EXE_VOZ = /^Feital-Voz-Instalador\.exe$/i;
 
 // arquivo existe e tem pelo menos "min" bytes (antivírus e download cortado deixam arquivo vazio ou pela metade)
@@ -36,7 +36,9 @@ function itemVersao(app, tenho, nova, acao) {
 
 // ---------- painel ----------
 // portatil = instalado pelo Setup (os programas moram dentro do painel; reinstalar conserta)
-async function verificaPainel({ cfg, versao, nova, portatil = false }) {
+// qwen = resultado do estadoQwen(); musicas = quantas o painel acha
+const TEM_ROSTO = (c) => { try { return !!iaDoRosto(c); } catch (e) { return false; } };
+async function verificaPainel({ cfg, versao, nova, portatil = false, qwen = null, musicas = null }) {
   const app = "painel", conserto = portatil ? "reinstalar-painel" : undefined, out = [itemVersao(app, versao, nova, "atualizar-painel")];
   const ruim = (nome, texto) => out.push({ app, nome, estado: "erro", texto, acao: conserto }), bom = (nome, texto) => out.push({ app, nome, estado: "ok", texto });
   const probe = path.isAbsolute(cfg.ffmpeg) ? path.join(path.dirname(cfg.ffmpeg), "ffprobe" + path.extname(cfg.ffmpeg)) : "ffprobe";
@@ -49,7 +51,14 @@ async function verificaPainel({ cfg, versao, nova, portatil = false }) {
   let sons = 0; try { sons = fs.readdirSync(cfg.pastaSfx).filter((x) => /\.(wav|mp3)$/i.test(x)).length; } catch (e) {}
   if (sons) bom("Sons padrão", sons + " sons"); else ruim("Sons padrão", "a pasta de sons está vazia ou não existe");
   if (cfg.python && temArquivo(cfg.python) && temArquivo(path.join(cfg.indice || "", "servidor.py"))) bom("Busca de b-roll por IA", "instalada");
-  else out.push({ app, nome: "Busca de b-roll por IA", estado: "opcional", texto: "não instalada (é o pacote opcional Setup Feital Studio IA)" });
+  else out.push({ app, nome: "Busca de b-roll por IA", estado: "aviso", texto: "falta o pacote Setup Feital Studio IA; sem ele não tem busca de b-roll", acao: portatil ? "instalar-ia" : undefined });
+  if (TEM_ROSTO(cfg)) bom("Câmera no rosto", "instalada");
+  else out.push({ app, nome: "Câmera no rosto", estado: "aviso", texto: "falta o pacote Setup Feital Studio IA 1.1.0 ou mais novo", acao: portatil ? "instalar-ia" : undefined });
+  if (qwen) {
+    if (qwen.ligado && !qwen.faltam.length) bom("Qwen (lê o roteiro e casa o material)", "ligado, com os 2 modelos");
+    else out.push({ app, nome: "Qwen (lê o roteiro e casa o material)", estado: "aviso", acao: "instalar-qwen", texto: qwen.ligado ? "falta baixar: " + qwen.faltam.join(" e ") : qwen.instalado ? "o Ollama está instalado, mas fechado" : "não instalado; sem ele o painel casa só pela imagem e erra mais" });
+  }
+  if (musicas != null) out.push(musicas ? { app, nome: "Músicas", estado: "ok", texto: musicas + " nas pastas" } : { app, nome: "Músicas", estado: "aviso", texto: "nenhuma nas pastas de música" });
   return out;
 }
 

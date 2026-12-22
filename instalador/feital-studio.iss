@@ -2,7 +2,7 @@
 ; Antes de compilar, rode montar.sh (monta a pasta "pacote").
 ; Compilar: ISCC.exe feital-studio.iss
 
-#define Versao "1.5.2"
+#define Versao "1.6.0"
 
 [Setup]
 AppId={{6C1D7F2A-4E7B-4B7C-9E2F-FE17A1500D10}
@@ -29,8 +29,8 @@ ArchitecturesAllowed=x64compatible
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Messages]
-pt.WelcomeLabel2=Isto vai instalar o painel Feital Studio no Adobe Premiere Pro 2025.%n%nFeche o Premiere antes de continuar.%n%nJá vem tudo junto: FFmpeg, transcrição (whisper), legendas animadas e os sons padrão. Não precisa de internet.%n%nA busca de b-roll por IA é opcional: instale depois o Setup Feital Studio IA.
-pt.FinishedLabel=Pronto! Abra o Premiere e vá em Janela → Extensões → Feital Studio.%n%nNa primeira vez, clique em "Testar conexão" na aba Ajustes.
+pt.WelcomeLabel2=Isto vai instalar o painel Feital Studio no Adobe Premiere Pro 2025.%n%nFeche o Premiere antes de continuar.%n%nJá vem tudo junto: FFmpeg, transcrição (whisper), legendas animadas, sons e 40 músicas. Não precisa de internet.%n%nPara o painel funcionar completo, instale depois o Setup Feital Studio IA e o Qwen: o botão Verificar os 3 apps, em Ajustes, faz isso.
+pt.FinishedLabel=Pronto! Abra o Premiere e vá em Janela → Extensões → Feital Studio.%n%nNa primeira vez, vá em Ajustes → Atualizações e clique em "Verificar os 3 apps": ele mostra o que falta e instala.
 
 [InstallDelete]
 ; versão anterior do painel: apaga o código, mas a pasta é reescrita logo depois

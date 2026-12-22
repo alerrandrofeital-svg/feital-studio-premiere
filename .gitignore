@@ -12,3 +12,5 @@ __pycache__/
 instalador/iscc.log
 _backup-indice/
 _backup-revisor/
+instalador/iscc-ia.log
+instalador/montar.log

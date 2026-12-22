@@ -12,6 +12,8 @@ printf 'python312.zip\n.\nLib\\site-packages\n..\\indice\nimport site\n' > "$P/p
 PIP=(-m pip install --disable-pip-version-check --no-warn-script-location --target "$T" --only-binary=:all: --platform win_amd64 --python-version 3.12 --implementation cp)
 "$V" "${PIP[@]}" torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
 "$V" "${PIP[@]}" --upgrade transformers==5.24.0 sentence-transformers==6.3.0 librosa==1.0.1 soundfile sentencepiece pillow numpy scipy "torch==2.14.1" --extra-index-url https://download.pytorch.org/whl/cpu
+# câmera no rosto (MediaPipe). Sem dependências automáticas: ele pediria o opencv-contrib, bem maior
+"$V" "${PIP[@]}" --no-deps mediapipe==1.4.0 opencv-python-headless==5.1.0.95 absl-py flatbuffers matplotlib contourpy cycler fonttools kiwisolver pyparsing python-dateutil six sounddevice cffi pycparser
 # limpeza: caches e testes não vão no instalador
 find "$T" -name "__pycache__" -type d -prune -exec rm -rf {} + 
 du -sh "$P/py"; echo "pacote-ia pronto"

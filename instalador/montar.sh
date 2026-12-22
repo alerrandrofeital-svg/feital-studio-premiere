@@ -28,11 +28,19 @@ cp -r "$(dirname "$HF")" "$PAC/painel/bin/hf/node_modules"
 # (copiados do índice do editor para indice/ no repositório, e de lá para o pacote)
 ORIG="$PREMIERE/../indice-assets"; mkdir -p "$PREMIERE/indice" "$PAC/painel/bin/indice"
 [ -d "$ORIG" ] && cp "$ORIG"/{servidor,material,indexar,indexar_siglip,indexar_audio,varrer_audio,varrer_projetos,duplicados,categorias,buscar,quadros,teste_quadros}.py "$PREMIERE/indice/"
-cp "$PREMIERE/indice"/*.py "$PAC/painel/bin/indice/"
+# câmera no rosto: o script e o modelo (o MediaPipe vem no Setup IA)
+EST="$PREMIERE/../estilos"; mkdir -p "$PREMIERE/indice/modelos"
+[ -d "$EST" ] && cp "$EST/rosto.py" "$PREMIERE/indice/" && cp "$EST/modelos/blaze_face_short_range.tflite" "$PREMIERE/indice/modelos/"
+cp "$PREMIERE/indice"/*.py "$PAC/painel/bin/indice/"; cp -r "$PREMIERE/indice/modelos" "$PAC/painel/bin/indice/"
 
 # dados: sons próprios (gerados pelo sfx.mjs), regras, correções e ideias de b-roll
 cp -r "$PREMIERE/sfx-padrao" "$PAC/painel/dados/"
 cp "$PREMIERE/correcoes.txt" "$PREMIERE/ideias-broll.txt" "$PAC/painel/dados/"
+# músicas: SÓ as feitas aqui com o ACE-Step (pastas "IA - ..."). Nada do banco pessoal entra
+MUS="/f/Assets vídeos/Banco de ÁUDIO/Músicas"; mkdir -p "$PAC/painel/dados/musicas"
+for c in "Documentário" "Explicativo leve" "Médico" "Thriller leve"; do cp -r "$MUS/IA - $c" "$PAC/painel/dados/musicas/"; done
+N=$(find "$PAC/painel/dados/musicas" -type f | wc -l); FORA=$(find "$PAC/painel/dados/musicas" -type f ! -name "IA - *.mp3" | wc -l)
+[ "$N" -ge 40 ] && [ "$FORA" -eq 0 ] || { echo "músicas erradas: $N arquivos, $FORA fora do padrão"; exit 1; }
 # clique de mouse próprio (no lugar do clique do banco pessoal)
 ffmpeg -v error -y -f lavfi -i "anoisesrc=d=0.03:c=white:a=0.9:r=48000" -af "highpass=f=1800,lowpass=f=9000,afade=t=out:st=0.003:d=0.027,volume=3" "$PAC/painel/dados/sfx-padrao/clique.wav"
 

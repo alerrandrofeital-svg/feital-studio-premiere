@@ -76,7 +76,7 @@ if (PORTATIL) {
     ffmpeg: D("bin", "ffmpeg.exe"), whisper: D("bin", "whisper", "whisper-cli.exe"), modelo: D("bin", "whisper", "ggml-small.bin"),
     pastaSfx: D("dados", "sfx-padrao"), correcoes: D("dados", "correcoes.txt"), ideias: D("dados", "ideias-broll.txt"),
     hyperframes: D("bin", "hf", "node_modules", "hyperframes", "bin", "hyperframes.mjs"), node: D("bin", "node.exe"),
-    python: "", indice: "",
+    python: "", indice: "", estilos: "",
   });
   // ffmpeg/ffprobe chamados pelo nome (e pelo HyperFrames) acham a cópia do painel
   process.env.PATH = BIN + path.delimiter + path.join(BIN, "whisper") + path.delimiter + (process.env.PATH || "");
