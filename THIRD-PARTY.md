@@ -1,6 +1,6 @@
 # Programas de terceiros incluídos no instalador
 
-O código deste repositório (painel, scripts e sons em `sfx-padrao/`) é do autor. O instalador (`Setup Feital Studio x.y.z.exe`, nas Releases) **também leva** os programas abaixo, sem modificação, cada um sob a sua própria licença:
+O código deste repositório (painel, scripts e os sons de síntese em `sfx-padrao/`) é do autor. Os sons `sfx-padrao/*-kenney.wav` são do [Kenney](https://kenney.nl) (pacotes Interface Sounds, UI Audio, Sci-fi Sounds e Casino Audio), em **CC0** (domínio público); detalhes em `sfx-padrao/LICENCAS.txt`. O instalador (`Setup Feital Studio x.y.z.exe`, nas Releases) **também leva** os programas abaixo, sem modificação, cada um sob a sua própria licença:
 
 | Programa | Para que serve | Licença | Código-fonte |
 |---|---|---|---|

@@ -52,18 +52,20 @@ async function abreJanela(titulo, inicial, { ver, lugares, varios } = {}) {
 }
 
 // ---------- configurações ----------
+// sem o Setup (rodando do código): tudo relativo à pasta do usuário, nada preso a um PC só
+const CASA = require("os").homedir(), FERR = path.join(CASA, "Documents", "Editor de Video", "projetos", "ferramentas");
 const PADRAO = {
   ffmpeg: "ffmpeg",
-  whisper: "C:\\Users\\conde\\whisper.cpp\\whisper-cli.exe",
-  modelo: "C:\\Users\\conde\\whisper.cpp\\models\\ggml-small.bin",
-  idioma: "pt", intervalo: "0.8", trilha: "2", pastaSfx: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/sfx-padrao",
-  correcoes: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/correcoes.txt",
-  hyperframes: "C:/Users/conde/.claude/skills/hyperframes/scripts/plugin-cli.mjs",
+  whisper: path.join(CASA, "whisper.cpp", "whisper-cli.exe"),
+  modelo: path.join(CASA, "whisper.cpp", "models", "ggml-small.bin"),
+  idioma: "pt", intervalo: "0.8", trilha: "2", pastaSfx: DIR && fs.existsSync(path.join(DIR, "..", "sfx-padrao")) ? path.join(DIR, "..", "sfx-padrao") : path.join(FERR, "premiere", "sfx-padrao"),
+  correcoes: path.join(FERR, "premiere", "correcoes.txt"),
+  hyperframes: path.join(CASA, ".claude", "skills", "hyperframes", "scripts", "plugin-cli.mjs"),
   node: "C:/Program Files/nodejs/node.exe",
-  python: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/indice-assets/.venv/Scripts/python.exe",
-  indice: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/indice-assets",
-  ideias: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/premiere/ideias-broll.txt",
-  estilos: "C:/Users/conde/Documents/Editor de Video/projetos/ferramentas/estilos",
+  python: path.join(FERR, "indice-assets", ".venv", "Scripts", "python.exe"),
+  indice: path.join(FERR, "indice-assets"),
+  ideias: path.join(FERR, "premiere", "ideias-broll.txt"),
+  estilos: path.join(FERR, "estilos"),
 };
 // Versão instalada pelo Setup (outro PC): os programas e os dados vêm dentro da pasta do painel.
 const BIN = DIR ? path.join(DIR, "bin") : "";

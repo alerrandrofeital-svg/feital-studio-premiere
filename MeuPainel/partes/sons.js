@@ -1,6 +1,6 @@
 // partes/sons.js — SFX: biblioteca, nível da voz, SFX pela fala e nos marcadores
 // ---------- 🎚️ biblioteca e nível dos SFX ----------
-const MRHORSE = "C:/Users/conde/AppData/Local/MisterHorse/ProductManager/Products";
+const MRHORSE = path.join(require("os").homedir(), "AppData", "Local", "MisterHorse", "ProductManager", "Products").replace(/\\/g, "/");
 (function () { let o = {}; try { o = JSON.parse(localStorage.getItem("meupainel_som") || "{}"); } catch (e) {}
   $("s_pastas").value = o.pastas != null ? o.pastas : (fs.existsSync(MRHORSE) ? MRHORSE.replace(/\//g, "\\") : "");
   if (o.bib != null) $("s_bib").checked = o.bib; if (o.nivel != null) $("s_nivel").checked = o.nivel; if (o.alvo) $("s_alvo").value = o.alvo; if (o.voz) $("n_alvo").value = o.voz; })();

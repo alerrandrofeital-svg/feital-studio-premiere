@@ -1,0 +1,13 @@
+Sons desta pasta
+================
+
+Feitos por nós (síntese, código em gerar.mjs; mesmo autor do painel):
+  whoosh-*.wav, zoom-in.wav, zoom-out.wav, riser.wav, impacto-grave.wav, impacto-curto.wav,
+  flash-camera-shutter.wav, ding.wav, pop.wav, tick.wav, bloop-divertido.wav (e clique.wav, gerado pelo instalador)
+
+Arquivos terminados em "-kenney.wav":
+  Kenney (www.kenney.nl), pacotes "Interface Sounds", "UI Audio", "Sci-fi Sounds" e "Casino Audio".
+  Licença Creative Commons Zero (CC0) — domínio público: http://creativecommons.org/publicdomain/zero/1.0/
+  Convertidos para WAV 48 kHz, com o silêncio do começo cortado e o volume nivelado.
+  Os glitch-*-kenney.wav juntam um trecho de "computerNoise" (Sci-fi Sounds) com os "glitch" (Interface Sounds).
+  Crédito não é obrigatório pela CC0, mas fica aqui como agradecimento.

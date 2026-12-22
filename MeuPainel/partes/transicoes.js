@@ -5,7 +5,8 @@ const CLIQUE_PADRAO = "F:\\Assets vídeos\\Banco de ÁUDIO\\Efeitos sonoros úte
 (function () { let o = {}; try { o = JSON.parse(localStorage.getItem("meupainel_trans") || "{}"); } catch (e) {}
   for (const k of T_CAMPOS) if (o[k] != null) { if ($(k).type === "checkbox") $(k).checked = o[k]; else $(k).value = o[k]; }
   if (o.t_cor == null) $("t_cor").value = $("v_cor").value;
-  if (!$("t_click_arq").value) $("t_click_arq").value = fs.existsSync(CLIQUE_PADRAO) ? CLIQUE_PADRAO : path.join(cfg().pastaSfx || "", "clique.wav"); })();
+  if (!$("t_click_arq").value) { const p = cfg().pastaSfx || "", k = path.join(p, "clique-mouse-kenney.wav");
+    $("t_click_arq").value = fs.existsSync(CLIQUE_PADRAO) ? CLIQUE_PADRAO : fs.existsSync(k) ? k : path.join(p, "clique.wav"); } })();
 const pintaTcor = () => { const o = $("t_cor").selectedOptions[0]; $("t_cor").style.color = o ? o.style.color : ""; };
 for (const k of T_CAMPOS) $(k).addEventListener("change", () => { pintaTcor(); const o = {}; for (const x of T_CAMPOS) o[x] = $(x).type === "checkbox" ? $(x).checked : $(x).value; try { localStorage.setItem("meupainel_trans", JSON.stringify(o)); } catch (e) {} });
 pintaTcor();
