@@ -4,16 +4,47 @@ const fs = require("fs");
 const path = require("path");
 const { rodar } = require("./base.js");
 
+// Onde a música toca de verdade: {dur, ini, fim} em segundos (sem o silêncio/fade do começo e do fim)
+function trechoUtil(musica, cfg = {}) {
+  return new Promise((ok) => {
+    const p = cp.spawn(cfg.ffmpeg || "ffmpeg", ["-v", "error", "-i", musica, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { windowsHide: true });
+    const ps = []; p.stdout.on("data", (d) => ps.push(d)); p.stderr.on("data", () => {}); p.on("error", () => ok(null));
+    p.on("close", () => {
+      const b = Buffer.concat(ps), J = 2000, n = Math.floor(b.length / 2 / J), e = [];   // janelas de 0,25 s
+      if (!n) return ok(null);
+      for (let k = 0; k < n; k++) { let q = 0; for (let i = 0; i < J; i++) { const v = b.readInt16LE((k * J + i) * 2) / 32768; q += v * v; } e.push(10 * Math.log10(q / J + 1e-10)); }
+      const med = e.slice().sort((x, y) => x - y)[Math.floor(n / 2)];
+      const ini = e.findIndex((x) => x > med - 10); let fim = n - 1; while (fim > ini && e[fim] <= med - 7) fim--;
+      ok({ dur: b.length / 2 / 8000, ini: ini * 0.25, fim: (fim + 1) * 0.25 });
+    });
+  });
+}
+// Música mais curta que o vídeo: repete misturando o fim com o começo (4 s), em vez de sumir e recomeçar do zero.
+// Devolve o .wav pronto, ou null se não precisa (a música já cobre) ou se ela é curta demais pra emendar.
+async function musicaEmendada({ musica, dur, saida, cfg = {}, inicio = 0, mistura = 4 }) {
+  const u = await trechoUtil(musica, cfg); if (!u || u.dur - inicio >= dur) return null;
+  const volta = u.fim - u.ini, x = Math.min(mistura, volta / 4), prim = u.fim - inicio;
+  if (volta < 8 || prim < 2 * x) return null;
+  const n = 1 + Math.max(1, Math.ceil((dur - prim) / (volta - x))); if (n > 60) return null;
+  const ins = []; let fc = "", ult = "[m0]";
+  for (let k = 0; k < n; k++) {
+    ins.push("-ss", (k ? u.ini : inicio).toFixed(3), "-t", (k ? volta : prim).toFixed(3), "-i", musica);
+    fc += "[" + k + ":a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[m" + k + "];";
+  }
+  for (let k = 1; k < n; k++) { fc += ult + "[m" + k + "]acrossfade=d=" + x.toFixed(3) + ":c1=qsin:c2=qsin[x" + k + "];"; ult = "[x" + k + "]"; }
+  await rodar(cfg.ffmpeg || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...ins, "-filter_complex", fc + ult + "atrim=0:" + dur.toFixed(3) + "[a]", "-map", "[a]", "-c:a", "pcm_s16le", saida]);
+  return saida;
+}
+
 // Monta a voz da V1/A1 (clipes nos tempos da sequência), repete/corta a música até "dur",
 // e comprime a música guiada pela voz. Sai um .wav pronto pra entrar numa trilha de áudio em 0 s.
 async function trilhaComDucking({ clipes, musica, dur, saida, cfg, volume = 0.22, inicioMusica = 0, abaixar = 10, abaixo = 16 }) {
   const ff = cfg.ffmpeg || "ffmpeg";
+  const emendada = await musicaEmendada({ musica, dur, saida: saida.replace(/\.wav$/i, "") + "-emenda.wav", cfg, inicio: inicioMusica });
+  if (emendada) { musica = emendada; inicioMusica = 0; }
   const usados = clipes.filter((c) => c.midia && fs.existsSync(c.midia));
   if (!usados.length) throw new Error("Nenhum clipe com mídia na V1/A1 pra servir de voz.");
   const midias = [...new Set(usados.map((c) => c.midia))];
-  const ins = []; midias.forEach((m) => ins.push("-i", m));
-  ins.push("-stream_loop", "-1", "-ss", String(inicioMusica), "-i", musica);
-  const iMus = midias.length;
   let fc = "";
   const voz = usados.map((c, k) => {
     const i = midias.indexOf(c.midia);
@@ -55,7 +86,7 @@ async function trilhaComDucking({ clipes, musica, dur, saida, cfg, volume = 0.22
   const ganhoMus = isFinite(lVoz) && isFinite(lMus) ? Math.max(-40, Math.min(20, lVoz - abaixo - lMus)) : Math.max(-40, Math.min(20, med - abaixo - medMus));
   const fc2 = "[0:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:" + dur.toFixed(3) + ",volume=" + ganhoMus.toFixed(1) + "dB,afade=t=in:d=1,afade=t=out:st=" + Math.max(0, dur - 2.5).toFixed(2) + ":d=2.5[a]";
   await rodar(ff, ["-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "-1", "-ss", String(inicioMusica), "-i", musica, "-filter_complex", fc2, "-map", "[a]", "-t", dur.toFixed(3), "-c:a", "pcm_s16le", saida]);
-  try { fs.unlinkSync(guiaArq); } catch (e) {}
+  for (const f of [guiaArq, emendada]) if (f) try { fs.unlinkSync(f); } catch (e) {}
   return { saida, falas, vozDb: med, abaixar };
 }
 // Junta os pedaços que ficam no corte (tempo da mídia de cada clipe) num .wav só, na ordem. Devolve a duração.
@@ -144,4 +175,4 @@ async function sfxNivelado(arq, cfg = {}, alvoM = -16) {
   return comGanho(arq, saida, Math.max(-30, Math.min(30, alvoM + 10 - pico)), cfg);
 }
 
-module.exports = { trilhaComDucking, audioDosPedacos, chavesDucking, medirLoudness, comGanho, nivelarPara, sfxNivelado };
+module.exports = { trilhaComDucking, trechoUtil, musicaEmendada, audioDosPedacos, chavesDucking, medirLoudness, comGanho, nivelarPara, sfxNivelado };
