@@ -33,4 +33,32 @@ function indiceRoteiros(pastas) {
   }
   return idx;
 }
-module.exports = { baseRoteiro, pastasFeitalVoz, indiceRoteiros };
+// 📄 texto avulso (áudio feito fora: Fish Audio, gravação…): .json de blocos do Feital Voz, o .txt dele ("PRONTO PRA VOZ") ou texto qualquer
+function blocosDoTexto(conteudo) {
+  const t = String(conteudo || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  try { const j = JSON.parse(t); const bl = Array.isArray(j) ? j : j.blocos; if (Array.isArray(bl)) return bl.filter((b) => b && (b.texto || b.original)).map((b) => ({ rotulo: b.rotulo || "", texto: b.texto || b.original, ...(b.original && b.original !== b.texto ? { original: b.original } : {}) })); } catch (e) {}
+  let corpo = t;
+  const ini = t.indexOf("PRONTO PRA VOZ");
+  if (ini >= 0) { corpo = t.slice(t.indexOf("\n", ini) + 1); const fim = corpo.search(/\n=+ [A-ZÇÃÕÉ ]+ =+/); if (fim >= 0) corpo = corpo.slice(0, fim); }
+  const out = []; let atual = null;
+  for (const linha of corpo.split("\n")) {
+    const cab = linha.match(/^\s*\[([^\]]{1,80})\]\s*$/);
+    if (cab) { atual = { rotulo: cab[1].trim(), texto: "" }; out.push(atual); continue; }
+    if (!linha.trim()) { if (!cab && atual && !/\[/.test(corpo.slice(0, 1)) && ini < 0) atual = null; continue; }
+    if (!atual) { atual = { rotulo: "", texto: "" }; out.push(atual); }
+    atual.texto += (atual.texto ? " " : "") + linha.trim();
+  }
+  return out.filter((b) => b.texto.trim());
+}
+// qual pedaço do texto é esse áudio: 1 a 4 blocos seguidos (hook + corpo no mesmo áudio), nota = min(quanto do texto foi falado, quanto da fala está no texto)
+function melhorTrecho(palavras, blocos, alinha) {
+  let melhor = null;
+  for (let i = 0; i < blocos.length; i++) for (let n = 1; n <= 4 && i + n <= blocos.length; n++) {
+    const g = blocos.slice(i, i + n), rot = { texto: g.map((b) => b.texto).join(" "), original: g.some((b) => b.original) ? g.map((b) => b.original || b.texto).join(" ") : "" };
+    const a = alinha(palavras, rot); if (!a) continue;
+    const fala = palavras.length || 1, nota = Math.min(a.casou, Math.min(1, a.palavras.length / fala));
+    if (!melhor || nota > melhor.nota) melhor = { nota, rotulo: g.map((b) => b.rotulo).filter(Boolean).join(" + "), texto: rot.texto, ...(rot.original ? { original: rot.original } : {}) };
+  }
+  return melhor;
+}
+module.exports = { baseRoteiro, pastasFeitalVoz, indiceRoteiros, blocosDoTexto, melhorTrecho };

@@ -23,3 +23,13 @@ test("acha o texto do Feital Voz: escolhidos (manifesto) e projeto fora da pasta
   assert.ok(idx[n.baseRoteiro("Corpo - v2-nivelado-14LUFS.wav")], "projeto fora da pasta padrão, voz nivelada");
   fs.rmSync(T, { recursive: true, force: true });
 });
+test("texto avulso: lê o .txt do Feital Voz e acha o pedaço de cada áudio (hook + corpo juntos também)", () => {
+  const txt = "Roteiro 1\n\n=============== PRONTO PRA VOZ ===============\n\n[C27 · H1]\nVocê tem quatorze dias pra testar.\n\n[C27 · Corpo]\nO chá de cravo desincha a próstata.\nE destrava a circulação.\n\n\n=============== ROTEIRO ORIGINAL ===============\n\nnão conta";
+  const b = n.blocosDoTexto(txt);
+  assert.deepEqual(b.map((x) => x.rotulo), ["C27 · H1", "C27 · Corpo"]);
+  const fala = (s) => s.split(" ").map((x, i) => ({ palavra: x, bruto: x, t: i * 0.4, f: i * 0.4 + 0.35 }));
+  assert.equal(n.melhorTrecho(fala("o cha de cravo desincha a prostata e distrava a circulacao"), b, n.alinhaRoteiro).rotulo, "C27 · Corpo");
+  assert.equal(n.melhorTrecho(fala("voce tem quatorze dias pra testar o cha de cravo desincha a prostata e destrava a circulacao"), b, n.alinhaRoteiro).rotulo, "C27 · H1 + C27 · Corpo");
+  const j = n.blocosDoTexto(JSON.stringify({ blocos: [{ rotulo: "H1", texto: "tem quatorze dias", original: "tem 14 dias" }] }));
+  assert.deepEqual(j, [{ rotulo: "H1", texto: "tem quatorze dias", original: "tem 14 dias" }]);
+});

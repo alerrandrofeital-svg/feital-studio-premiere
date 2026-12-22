@@ -38,10 +38,13 @@ function arqTransc(info, clipes) {
 // O whisper só dá o tempo; o texto da legenda, do b-roll e dos selos vem do roteiro
 // o avatar (HeyGen/Dream Face) volta com o nome do áudio: "01 - C25 - H1 - voz - v1.mp3.mp4". Acha o texto pelo nome nas pastas do Feital Voz
 let _rotIdx = null, _rotIdxT = 0;
+const DIR_ROT_MAO = path.join(process.env.APPDATA || require("os").homedir(), "MeuPainel", "roteiros");
 // devolve o caminho do .roteiro.json do áudio, ou { texto, original } (manifesto do "Exportar escolhidos"), ou null
 function roteiroDoArquivo(midia) {
   const base = nucleo.baseRoteiro;
   const junto = midia.replace(/\.[^.\\/]+$/, "") + ".roteiro.json"; if (fs.existsSync(junto)) return junto;
+  // 📄 texto escolhido à mão pra esse áudio (botão "Usar um texto")
+  const mao = path.join(DIR_ROT_MAO, base(midia) + ".roteiro.json"); if (fs.existsSync(mao)) return mao;
   // voz nivelada (MeuPainel-audio-nivelado/x-nivelado-14LUFS.wav): o roteiro ficou na pasta do áudio original, um nível acima
   for (const d of [path.dirname(midia), path.dirname(path.dirname(midia))]) {
     try { const f = fs.readdirSync(d).find((x) => x.toLowerCase().endsWith(".roteiro.json") && base(x) === base(midia)); if (f) return path.join(d, f); } catch (e) {}
@@ -71,6 +74,37 @@ function aplicaRoteiro(palavras, clipes) {
   log("📝 Texto do Feital Voz em " + feitos + " áudio(s) (bateu " + Math.round((soma / feitos) * 100) + "% em média). O whisper ficou só com o tempo.", "ok");
   if (avisos.length) log("  Vale ouvir: " + avisos.slice(0, 8).join(" · ") + (avisos.length > 8 ? " · +" + (avisos.length - 8) : ""), "aviso");
   return out;
+}
+// 📄 áudio feito fora do Feital Voz (Fish Audio, gravação…): escolhe o texto (o .blocos.json / .txt da pasta "textos" do
+// Feital Voz, ou um .txt qualquer) e o painel acha sozinho qual pedaço é cada áudio da A1. Vale pra legenda, b-roll e selos.
+async function fazUsarTexto() {
+  const r = window.cep && window.cep.fs.showOpenDialog(false, false, "Texto do roteiro (.txt ou .json do Feital Voz)", null, ["txt", "json"]);
+  const arqTexto = r && r.data && r.data[0]; if (!arqTexto) return;
+  const blocos = nucleo.blocosDoTexto(fs.readFileSync(arqTexto, "utf8"));
+  if (!blocos.length) throw new Error("Não achei texto em " + path.basename(arqTexto) + ".");
+  log("📄 " + path.basename(arqTexto) + ": " + blocos.length + " bloco(s) de texto.");
+  const c = cfg(), info = await jsxJson("mp_info()"), { clipes } = await jsxJson("mp_clipes()"), arq = arqTransc(info, clipes);
+  let palavras = (await falaDaSequencia(c)).palavras || [];
+  if (palavras.some((p) => p.rot)) {   // já tinha texto: volta pro whisper puro pra casar com o novo
+    try { fs.unlinkSync(arq); } catch (e) {}
+    const liga = $("c_roteiroVoz").checked; $("c_roteiroVoz").checked = false;
+    try { palavras = (await falaDaSequencia(c)).palavras || []; } finally { $("c_roteiroVoz").checked = liga; }
+  }
+  const cls = clipes.filter((x) => x.midia).sort((a, b) => a.inicio - b.inicio), runs = [];
+  for (const x of cls) { const u = runs[runs.length - 1]; if (u && u.midia === x.midia) u.fim = Math.max(u.fim, x.fim); else runs.push({ midia: x.midia, ini: x.inicio, fim: x.fim }); }
+  fs.mkdirSync(DIR_ROT_MAO, { recursive: true });
+  let feitos = 0;
+  for (const run of runs) {
+    const ws = palavras.filter((p) => p.t >= run.ini - 0.05 && p.t < run.fim + 0.05); if (!ws.length) continue;
+    const m = nucleo.melhorTrecho(ws, blocos, nucleo.alinhaRoteiro);
+    if (!m || m.nota < 0.6) { log("  " + path.basename(run.midia) + ": nenhum pedaço do texto bateu (" + Math.round((m ? m.nota : 0) * 100) + "%). Fica com o whisper.", "aviso"); continue; }
+    fs.writeFileSync(path.join(DIR_ROT_MAO, nucleo.baseRoteiro(run.midia) + ".roteiro.json"), JSON.stringify({ app: "texto escolhido", arquivo: arqTexto, rotulo: m.rotulo, texto: m.texto, ...(m.original ? { original: m.original } : {}) }));
+    log("  " + path.basename(run.midia) + " → " + (m.rotulo || "texto") + " (bateu " + Math.round(m.nota * 100) + "%)", "ok"); feitos++;
+  }
+  if (!feitos) return;
+  const liga = $("c_roteiroVoz").checked; $("c_roteiroVoz").checked = true;
+  try { const novas = aplicaRoteiro(palavras, clipes); if (novas !== palavras) fs.writeFileSync(arq, JSON.stringify(novas)); } finally { $("c_roteiroVoz").checked = liga; }
+  log("📄 Pronto: a transcrição de \"" + info.nome + "\" usa esse texto em " + feitos + " áudio(s). Refaça a legenda se ela já estava na timeline.", "ok");
 }
 async function falaDaSequencia(c) {
   const info = await jsxJson("mp_info()");
@@ -543,4 +577,5 @@ const fazColocarBroll = async () => {
 };
 $("bAutoColocar").addEventListener("click", () => tarefa("Colocar b-rolls automáticos", fazColocarBroll));
 // 📝 a opção do Feital Voz fica guardada neste PC
+$("bUsarTexto") && $("bUsarTexto").addEventListener("click", () => tarefa("📄 Usar um texto", fazUsarTexto));
 (function () { const k = "meupainel_roteiroVoz", el = $("c_roteiroVoz"); if (!el) return; if (localStorage.getItem(k) === "0") el.checked = false; el.addEventListener("change", () => localStorage.setItem(k, el.checked ? "1" : "0")); })();

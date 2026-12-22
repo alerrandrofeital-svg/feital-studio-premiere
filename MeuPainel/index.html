@@ -653,6 +653,8 @@
     </select>
     <label class="opcao">Usar o texto do Feital Voz<input type="checkbox" class="chave" id="c_roteiroVoz" checked /></label>
     <small class="desc">Áudio gerado no Feital Voz vem com o texto exato ao lado (.roteiro.json). O whisper só marca o tempo; a legenda, o b-roll e os selos usam o texto do roteiro (com os números e o "Dr." do documento). Áudio sem esse arquivo continua só com o whisper.</small>
+    <button id="bUsarTexto" title="Áudio feito fora do Feital Voz (Fish Audio, gravação): escolha o texto e o painel acha qual pedaço é cada áudio da sequência aberta">📄 Usar um texto (áudio feito fora)</button>
+    <small class="desc">Escolha o <b>.blocos.json</b> ou o <b>.txt</b> da pasta "textos" do projeto no Feital Voz (ou qualquer .txt com o roteiro). Serve pra sequência aberta; o painel casa cada áudio com o pedaço certo do texto.</small>
   </details>
   <details id="caixaProgramas">
     <summary>🧩 Programas e caminhos</summary>
