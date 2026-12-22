@@ -2,7 +2,7 @@
 ; Antes de compilar, rode montar.sh (monta a pasta "pacote").
 ; Compilar: ISCC.exe feital-studio.iss
 
-#define Versao "1.5.1"
+#define Versao "1.5.2"
 
 [Setup]
 AppId={{6C1D7F2A-4E7B-4B7C-9E2F-FE17A1500D10}
@@ -58,6 +58,15 @@ begin
   Result := False;
   if Exec(ExpandConstant('{sys}\cmd.exe'), '/c tasklist /FI "IMAGENAME eq Adobe Premiere Pro.exe" | find /I "Premiere" >nul', '', SW_HIDE, ewWaitUntilTerminated, Res) then
     Result := (Res = 0);
+end;
+
+// o Feital Pop fica ligado escondido (bin\node.exe) mesmo com o Premiere fechado: desliga só ele, senão o node.exe fica preso
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Res: Integer;
+begin
+  Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -WindowStyle Hidden -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''' + ExpandConstant('{app}\bin\node.exe') + ''' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, Res);
+  Result := '';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;

@@ -12,8 +12,9 @@ function versaoMaior(a, b) {
   return false;
 }
 // da release do GitHub: versão, notas e o instalador do painel (não o pacote de IA)
-function leRelease(r) {
-  const exe = (r.assets || []).find((a) => /^Setup[ .]Feital[ .]Studio[ .][\d.]+\.exe$/i.test(a.name));
+const EXE_PAINEL = /^Setup[ .]Feital[ .]Studio[ .][\d.]+\.exe$/i;
+function leRelease(r, padrao = EXE_PAINEL) {
+  const exe = (r.assets || []).find((a) => padrao.test(a.name));
   return { versao: String(r.tag_name || "").replace(/^v/i, ""), titulo: r.name || "", notas: r.body || "", pagina: r.html_url || "",
     exe: exe ? { nome: exe.name, url: exe.browser_download_url, tamanho: exe.size } : null };
 }
@@ -42,7 +43,8 @@ function pede(url, { json = false, destino = null, progresso = null, voltas = 5 
     req.on("error", falha);
   });
 }
-const ultimaVersao = async () => leRelease(await pede("https://api.github.com/repos/" + REPO + "/releases/latest", { json: true }));
+// sem nada = o painel; com repo e padrão do nome = outro app (Feital Voz)
+const ultimaVersao = async (repo = REPO, padrao = EXE_PAINEL) => leRelease(await pede("https://api.github.com/repos/" + repo + "/releases/latest", { json: true }), padrao);
 const baixarInstalador = (exe, destino, progresso) => pede(exe.url, { destino, progresso });
 
 module.exports = { versaoMaior, leRelease, ultimaVersao, baixarInstalador, REPO };

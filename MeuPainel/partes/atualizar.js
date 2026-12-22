@@ -23,17 +23,21 @@ async function confereAtualiz(calado) {
   else if (!calado) log("✅ Você está na versão mais nova (" + VERSAO + ").", "ok");
   desenhaAtualiz(atuNova ? "" : "Você está na versão mais nova (" + VERSAO + ").");
 }
+// baixa um instalador para Downloads (reaproveita se já estiver lá inteiro) e abre
+async function baixaEAbre(exe, depois, nome) {
+  const pasta = path.join(require("os").homedir(), "Downloads"), dest = path.join(fs.existsSync(pasta) ? pasta : require("os").tmpdir(), nome || exe.nome.replace(/\./g, " ").replace(/ exe$/i, ".exe"));
+  if (!fs.existsSync(dest) || fs.statSync(dest).size !== exe.tamanho) {
+    let ult = -1;
+    log("⬇️ Baixando " + path.basename(dest) + " (" + Math.round(exe.tamanho / 1048576) + " MB)…");
+    await nucleo.baixarInstalador(exe, dest, (f, t) => { const p = t ? Math.floor((100 * f) / t / 10) * 10 : -1; if (p > ult) { ult = p; desenhaAtualiz("Baixando… " + p + "%"); } });
+  }
+  log("✅ Baixado em " + dest + ". Abrindo o instalador. " + depois, "ok");
+  desenhaAtualiz("Instalador aberto. " + depois);
+  require("child_process").spawn("cmd.exe", ["/c", "start", "", dest], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+}
 async function baixaAtualiz() {
   if (!atuNova || !atuNova.exe) throw new Error("Clique em Verificar atualização primeiro.");
-  const pasta = path.join(require("os").homedir(), "Downloads"), dest = path.join(fs.existsSync(pasta) ? pasta : require("os").tmpdir(), atuNova.exe.nome.replace(/\./g, " ").replace(/ exe$/i, ".exe"));
-  if (!fs.existsSync(dest) || fs.statSync(dest).size !== atuNova.exe.tamanho) {
-    let ult = -1;
-    log("⬇️ Baixando " + path.basename(dest) + "…");
-    await nucleo.baixarInstalador(atuNova.exe, dest, (f, t) => { const p = t ? Math.floor((100 * f) / t / 10) * 10 : -1; if (p > ult) { ult = p; desenhaAtualiz("Baixando… " + p + "%"); } });
-  }
-  log("✅ Baixado em " + dest + ". Abrindo o instalador: siga os passos e reinicie o Premiere no fim.", "ok");
-  desenhaAtualiz("Instalador aberto. Siga os passos e reinicie o Premiere no fim.");
-  require("child_process").spawn("cmd.exe", ["/c", "start", "", dest], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  await baixaEAbre(atuNova.exe, "Siga os passos e reinicie o Premiere no fim.");
 }
 $("atu_versao").textContent = "Você tem a versão " + VERSAO + ".";
 $("bAtualiz").addEventListener("click", () => tarefa("Verificar atualização", () => confereAtualiz(false)));

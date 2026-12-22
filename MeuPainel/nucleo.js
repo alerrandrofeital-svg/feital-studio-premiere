@@ -24,5 +24,6 @@ module.exports = Object.assign({},
   require("./nucleo/musica.js"),      // músicas das suas pastas, uma por criativo, sem repetir  // onde estão os textos do Feital Voz (legenda pelo roteiro)
   require("./nucleo/popcontrato.js"), // o que o painel precisa do Feital Pop (confere quando o Pop muda)
   require("./nucleo/etapas.js"),
+  require("./nucleo/verificador.js"), // 🩺 painel, Feital Pop e Feital Voz: arquivos, programas e versões
   require("./nucleo/atualizar.js"),   // verificar atualização no GitHub e baixar o instalador      // ordem das etapas do Montar
 );
