@@ -100,6 +100,21 @@ async function textoNoVideo(arquivos, cfg = {}) {
   const out = {}; for (const a of arquivos) { const k = chave(a); out[a] = (k && cache[k]) || { tem: false, txt: "" }; }
   return out;
 }
+// Ponto de entrada do b-roll no clipe: o segundo do quadro que mais combina com a frase (op.melhorSeg, vem da busca no índice),
+// sem passar do fim do clipe (entrada + dur <= duração). Sem esse segundo (índice antigo, material do bloco): até 1 s depois do começo.
+function entradaBroll(op, dur) {
+  const total = (op && op.duracao) || dur, folga = Math.max(0, total - dur), seg = op ? Number(op.melhorSeg) : NaN;
+  if (op && op.melhorSeg != null && Number.isFinite(seg)) return +Math.max(0, Math.min(folga, seg)).toFixed(3);
+  return +Math.max(0, Math.min(1.0, folga / 3)).toFixed(3);
+}
+// Qual miniatura mostrar: a do quadro mais perto de op.melhorSeg (op.tempos = segundo de cada miniatura); sem tempos, a do meio.
+function miniaturaDoMelhor(op) {
+  const mins = (op && op.miniaturas) || [], ts = (op && op.tempos) || [], seg = op ? Number(op.melhorSeg) : NaN;
+  if (!mins.length) return -1;
+  if (ts.length !== mins.length || op.melhorSeg == null || !Number.isFinite(seg)) return Math.floor(mins.length / 2);
+  let k = 0; ts.forEach((t, i) => { if (Math.abs(t - seg) < Math.abs(ts[k] - seg)) k = i; });
+  return k;
+}
 // b-roll gruda no corte do avatar: se o avatar (V1) apareceria menos de `raio` s antes/depois do b-roll, estica o b-roll até o corte
 function grudaNosCortes(lista, cortes, raio = 0.5) {
   const cs = [...new Set(cortes.map((c) => +c.toFixed(3)))].sort((a, b) => a - b), out = lista.map((x) => ({ ...x })).sort((a, b) => a.t - b.t);
@@ -147,4 +162,4 @@ Responda só JSON: {"buscas":[{"i":${ids[0]},"q":"..."}, ...]} com exatamente es
   return out;
 }
 
-module.exports = { trechosBroll, consultaDe, lerIdeias, ideiaPara, textoNoVideo, grudaNosCortes, buscasVisuais, ollamaGerar, ollamaChat };
+module.exports = { entradaBroll, miniaturaDoMelhor, trechosBroll, consultaDe, lerIdeias, ideiaPara, textoNoVideo, grudaNosCortes, buscasVisuais, ollamaGerar, ollamaChat };

@@ -24,13 +24,14 @@ def classificar(verbose=True):
     import numpy as np, torch
     from sentence_transformers import SentenceTransformer
     itens = json.loads((DADOS / "indice.json").read_text(encoding="utf-8"))
-    V = np.load(DADOS / "vetores.npy").astype("float32")
+    sys.path.insert(0, str(Path(__file__).resolve().parent)); import quadros
+    Q = quadros.de_clip(np.load(DADOS / "vetores.npy").astype("float32"), itens)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     m = SentenceTransformer("clip-ViT-B-32", device=dev)
     nomes = list(FRASES)
     T = {c: m.encode(FRASES[c], normalize_embeddings=True, convert_to_numpy=True) for c in nomes}
-    # nota de cada categoria = média nos 3 quadros da melhor frase daquela categoria
-    notas = np.stack([np.einsum("nfd,kd->nfk", V, T[c]).max(axis=2).mean(axis=1) for c in nomes], axis=1)   # (n, cats)
+    # nota de cada categoria = média nos quadros do arquivo da melhor frase daquela categoria
+    notas = np.stack([Q.media((Q.F @ T[c].T).max(axis=1)) for c in nomes], axis=1)   # (n, cats)
     prob = np.exp(notas * 100); prob /= prob.sum(axis=1, keepdims=True)
     for k, it in enumerate(itens):
         j = int(prob[k].argmax())

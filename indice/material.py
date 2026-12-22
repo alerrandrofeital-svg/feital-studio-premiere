@@ -89,11 +89,12 @@ def notas(fontes, buscas, sig, sig_texto, dev, S=None):
         np.save(arq, v); vets.append(v)
     if not (sig and buscas and itens): return itens, ruins, [[0.0] * len(itens) for _ in buscas]
     amostra = None
-    if S is not None:
-        a = S[::4]; a = a[a.any(axis=(1, 2))]; amostra = a if len(a) > 50 else None
+    if S is not None:      # S = quadros.Quadros do índice (SigLIP); 1 a cada 4 itens, só os que têm vetor
+        a = S.itens(np.arange(0, S.n, 4)); tem = a.max(np.abs(a.F).max(axis=1)) > 0
+        amostra = (a, tem) if tem.sum() > 50 else None
     def linha(t):
         q = sig_texto(t); s = np.array([float((v @ q).max()) for v in vets])
-        if amostra is not None: r = (amostra @ q).max(axis=1); return (s - r.mean()) / (r.std() + 1e-6)
+        if amostra is not None: r = amostra[0].max(amostra[0].F @ q)[amostra[1]]; return (s - r.mean()) / (r.std() + 1e-6)
         return (s - 0.02) / 0.03   # sem índice próprio: média e desvio típicos do SigLIP 2
     M = [linha(b.get("q") or b["fala"]) + linha(b["fala"]) for b in buscas]
     return itens, ruins, [[round(float(x), 2) for x in l] for l in M]

@@ -1,7 +1,7 @@
 """Agrupa arquivos repetidos do índice (não apaga nada).
 
 - Idênticos: mesmo tamanho + mesma "assinatura" (pedaço do começo e do fim do arquivo), mesmo com outro nome.
-- Quase iguais: mesmo clipe reexportado/redimensionado/cortado — os 3 quadros quase idênticos pra IA e duração parecida.
+- Quase iguais: mesmo clipe reexportado/redimensionado/cortado — 3 quadros (começo, meio, fim) quase idênticos pra IA e duração parecida.
 Em cada grupo, o representante é o de maior resolução (depois o maior arquivo). A busca mostra só ele.
 Uso: python duplicados.py [--relatorio]
 """
@@ -27,7 +27,10 @@ def assinatura(caminho, tam):
 def agrupar(salvar=True):
     import numpy as np
     itens = json.loads((DADOS / "indice.json").read_text(encoding="utf-8"))
-    V = np.load(DADOS / "vetores.npy").astype("float32")
+    sys.path.insert(0, str(AQUI)); import quadros
+    Q = quadros.de_clip(np.load(DADOS / "vetores.npy").astype("float32"), itens)
+    T3 = Q.tres()                                   # 3 quadros por item (começo, meio, fim) para comparar quadro a quadro
+    V = Q.F[T3]                                     # (n, 3, 512)
     n = len(itens)
     pai = list(range(n))
     def acha(x):
@@ -56,7 +59,9 @@ def agrupar(salvar=True):
     def pixels(k):
         if k not in peq:
             arr = []
-            for m in (itens[k].get("miniaturas") or [])[:3]:
+            ms = itens[k].get("miniaturas") or []
+            if len(ms) > 3: ms = [ms[i] for i in (0, round((len(ms) - 1) * 0.5), len(ms) - 1)]   # os mesmos 3 de Q.tres()
+            for m in ms[:3]:
                 try: arr.append(np.asarray(Image.open(m).convert("RGB").resize((64, 36)), dtype="float32"))
                 except Exception: pass
             peq[k] = arr

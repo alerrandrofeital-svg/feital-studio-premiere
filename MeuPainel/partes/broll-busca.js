@@ -121,7 +121,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && etqAlvo)
 let scrubAtivo = null;
 function quadroScrub(r) {
   const q = document.createElement("div"); q.className = "quadro";
-  const mins = r.miniaturas || [], meio = mins.length ? urlArq(mins[Math.floor(mins.length / 2)]) : "";
+  const mins = r.miniaturas || [], meio = mins.length ? urlArq(mins[nucleo.miniaturaDoMelhor(r)]) : "";   // o quadro que mais combina com a busca
   const img = document.createElement("img"); img.src = meio; q.appendChild(img);
   const barra = document.createElement("div"); barra.className = "barra"; q.appendChild(barra);
   let v = null, pronto = false, alvo = 0, buscando = false;

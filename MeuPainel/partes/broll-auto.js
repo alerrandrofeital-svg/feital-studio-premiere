@@ -138,7 +138,7 @@ function repetida(bib, usados, tr, feitos) {
   if (!usada || (livre && nota(usada) - nota(livre) < FOLGA_REPETE)) return null;
   return feitos.every((t) => !t.marcado || !t.escolha || t.escolha.caminho !== usada.caminho || Math.abs(t.ini - tr.ini) >= nucleo.LONGE) ? usada : null;
 }
-const iniDo = (op, dur) => Math.max(0, Math.min(1.0, ((op.duracao || dur) - dur) / 3));
+const iniDo = (op, dur) => nucleo.entradaBroll(op, dur);   // começa no segundo que mais combina com a frase (sem passar do fim do clipe)
 
 // 🔗 cenas emendadas: tr.liga = esta cena continua o vídeo da cena de cima (um clipe só cobrindo as duas, sem corte)
 const fimTr = (x) => x.ini + x.dur;   // (tr.fim é usado pela busca como "acabaram os resultados")

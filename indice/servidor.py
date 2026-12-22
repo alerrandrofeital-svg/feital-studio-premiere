@@ -21,7 +21,7 @@ def responde(d):
 def main():
     import numpy as np, torch
     from sentence_transformers import SentenceTransformer
-    import indexar
+    import indexar, quadros
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     modelo = SentenceTransformer(indexar.MODELO_TXT, device=dev)
     cache = {"mtime": None}
@@ -42,18 +42,14 @@ def main():
             e = e if torch.is_tensor(e) else e.pooler_output
             return torch.nn.functional.normalize(e.float(), dim=-1)[0].cpu().numpy().astype("float32")
     def sig_vetores(c):
-        # vetores do SigLIP na ordem do índice atual (pela chave caminho|tamanho|data); quem não tem fica zerado
+        # vetores do SigLIP na ordem do índice atual (pela chave caminho|tamanho|data), um ou mais quadros por item,
+        # com o segundo de cada quadro (quadros.Quadros). Quem não tem vetor fica com 1 quadro zerado (S_tem = False).
         arq_v, arq_c = indexar.DADOS / "siglip-vetores.npy", indexar.DADOS / "siglip-chaves.json"
         if not sig or not arq_v.exists() or not arq_c.exists(): return None
-        m = (arq_v.stat().st_mtime, c["mtime"])
+        m = (arq_v.stat().st_mtime, arq_c.stat().st_mtime, c["mtime"])
         if c.get("S_mtime") == m: return c.get("S")
         import indexar_siglip
-        Vs = np.load(arq_v); pos = {k: n for n, k in enumerate(json.loads(arq_c.read_text(encoding="utf-8")))}
-        S = np.zeros((len(c["itens"]), Vs.shape[1], Vs.shape[2]), dtype="float32")
-        tem = np.zeros(len(c["itens"]), dtype=bool)
-        for k, it in enumerate(c["itens"]):
-            n = pos.get(indexar_siglip.chave(it))
-            if n is not None: S[k] = Vs[n]; tem[k] = bool(Vs[n].any())
+        S, tem = quadros.siglip_alinhado(c["itens"], arq_v, arq_c, indexar_siglip.chave)
         c["S"], c["S_tem"], c["S_mtime"] = S, tem, m
         return S
 
@@ -66,11 +62,11 @@ def main():
         if c.get("T_mtime") == c.get("S_mtime"): return c["T"]
         com = np.stack([sig_texto(q) for q in ("a video frame with big caption text written on the screen", "a tiktok video with text overlay and subtitles", "a screenshot with words and letters on top of the image")])
         sem = np.stack([sig_texto(q) for q in ("a clean video frame without any text", "a cinematic stock footage shot with no words", "a photo of a scene with no writing")])
-        T = np.median((S @ com.T).max(axis=2) - (S @ sem.T).max(axis=2), axis=1)
+        T = S.mediana((S.F @ com.T).max(axis=1) - (S.F @ sem.T).max(axis=1))
         T[~c["S_tem"]] = 0.0
         ver = np.stack([sig_texto(q) for q in ("a plain green screen chroma key background", "a solid bright green screen with nothing on it", "a blank solid color background")])
         cena = np.stack([sig_texto(q) for q in ("a video frame of a real scene with people or objects", "a photo of a kitchen, a person, food or nature", "a cinematic stock footage shot")])
-        G = np.median((S @ ver.T).max(axis=2) - (S @ cena.T).max(axis=2), axis=1)
+        G = S.mediana((S.F @ ver.T).max(axis=1) - (S.F @ cena.T).max(axis=1))
         G[~c["S_tem"]] = -1.0
         c["T"], c["G"], c["T_mtime"] = T.astype("float32"), G.astype("float32"), c.get("S_mtime")
         return c["T"]
@@ -83,13 +79,13 @@ def main():
         if S is None: return None
         if c.get("P_mtime") == c.get("S_mtime"): return c["P"]
         def tx(qs): return np.stack([sig_texto(q) for q in qs])
-        ok = np.maximum((S @ tx(("a photo of an elderly man", "an old man with gray hair", "a senior man in his sixties", "a grandfather", "a middle aged man")).T).max(axis=2),
-                        (S @ tx(("a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something", "an empty room")).T).max(axis=2))
-        mul = ((S @ tx(("a photo of a woman", "an elderly woman with gray hair", "a young woman", "a girl", "a grandmother")).T).max(axis=2) - ok).max(axis=1)
-        jov = ((S @ tx(("a young man in his twenties", "a teenage boy", "a child", "a baby")).T).max(axis=2) - ok).max(axis=1)
+        ok = np.maximum((S.F @ tx(("a photo of an elderly man", "an old man with gray hair", "a senior man in his sixties", "a grandfather", "a middle aged man")).T).max(axis=1),
+                        (S.F @ tx(("a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something", "an empty room")).T).max(axis=1))
+        mul = S.max((S.F @ tx(("a photo of a woman", "an elderly woman with gray hair", "a young woman", "a girl", "a grandmother")).T).max(axis=1) - ok)
+        jov = S.max((S.F @ tx(("a young man in his twenties", "a teenage boy", "a child", "a baby")).T).max(axis=1) - ok)
         # casal / mulher ao fundo: o homem em primeiro plano esconde a mulher nas notas acima; compara com "homem sozinho"
-        so = (S @ tx(("a man alone", "a single man by himself", "an elderly man alone", "a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something")).T).max(axis=2)
-        cas = ((S @ tx(("a man and a woman together", "a couple sitting on a bed", "a man with his wife", "a woman in the background behind a man")).T).max(axis=2) - so).max(axis=1)
+        so = (S.F @ tx(("a man alone", "a single man by himself", "an elderly man alone", "a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something")).T).max(axis=1)
+        cas = S.max((S.F @ tx(("a man and a woman together", "a couple sitting on a bed", "a man with his wife", "a woman in the background behind a man")).T).max(axis=1) - so)
         P = np.maximum(np.maximum(mul, jov), cas - (CASAL_FORTE - PESSOA_FORTE)); P[~c["S_tem"]] = -1.0
         # o nome do arquivo também conta: "old-woman-taking-a-pill" passou pela imagem (senhora de cabelo curto)
         import re as _re
@@ -106,9 +102,9 @@ def main():
         if S is None: return None
         if c.get("F_mtime") == c.get("S_mtime"): return c["F"]
         def tx(qs): return np.stack([sig_texto(q) for q in qs])
-        fr = (S @ tx(("a supplement bottle with a brand label", "a jar of capsules, product packshot", "a product package held up to the camera", "a bottle of dietary supplement pills on a table", "a branded product box advertisement")).T).max(axis=2)
-        ok = (S @ tx(("a person", "a man talking", "food in a kitchen", "a glass of tea", "a landscape", "a 3d render of human anatomy", "a doctor", "an empty glass jar")).T).max(axis=2)
-        F = (fr - ok).max(axis=1); F[~c["S_tem"]] = -1.0
+        fr = (S.F @ tx(("a supplement bottle with a brand label", "a jar of capsules, product packshot", "a product package held up to the camera", "a bottle of dietary supplement pills on a table", "a branded product box advertisement")).T).max(axis=1)
+        ok = (S.F @ tx(("a person", "a man talking", "food in a kitchen", "a glass of tea", "a landscape", "a 3d render of human anatomy", "a doctor", "an empty glass jar")).T).max(axis=1)
+        F = S.max(fr - ok); F[~c["S_tem"]] = -1.0
         c["F"], c["F_mtime"] = F.astype("float32"), c.get("S_mtime")
         return c["F"]
 
@@ -118,8 +114,9 @@ def main():
         m = arq.stat().st_mtime
         if cache["mtime"] != m:
             cache.pop("durs", None); cache.pop("nrel", None); cache.pop("naoBroll", None)
-            cache.update(mtime=m, itens=json.loads(arq.read_text(encoding="utf-8")),
-                         V=np.load(indexar.DADOS / "vetores.npy").astype("float32"), N=np.load(indexar.DADOS / "nomes.npy").astype("float32"))
+            its = json.loads(arq.read_text(encoding="utf-8"))
+            cache.update(mtime=m, itens=its, Q=quadros.de_clip(np.load(indexar.DADOS / "vetores.npy").astype("float32"), its), N=np.load(indexar.DADOS / "nomes.npy").astype("float32"))
+            for k0 in ("S", "S_mtime", "pos", "pos_nt"): cache.pop(k0, None)
         return cache
 
     def bonus(c, consulta):
@@ -266,12 +263,14 @@ def main():
                 c = indice()
                 if not c: responde({"id": pid, "ok": False, "erro": "O índice ainda não foi criado. Clique em Atualizar índice."}); continue
                 q = modelo.encode([p["q"]], normalize_embeddings=True, convert_to_numpy=True)[0].astype("float32")
-                img = (c["V"] @ q).max(axis=1); nome = c["N"] @ q
+                Q = c["Q"]; sq = Q.F @ q; img = Q.max(sq); nome = c["N"] @ q
+                seg = Q.melhor_seg(sq)                                       # segundo do quadro que mais combina (IA antiga)
                 S = sig_vetores(c)
                 if S is not None:
                     # notas em "desvios": imagem pelo SigLIP 2 (quem ainda não tem vetor usa a IA antiga) + nome da pasta/arquivo
                     z = lambda a: (a - a.mean()) / (a.std() + 1e-6)
-                    si = (S @ sig_texto(p["q"])).max(axis=1)
+                    ss = S.F @ sig_texto(p["q"]); si = S.max(ss)
+                    seg = np.where(c["S_tem"], S.melhor_seg(ss), seg)        # com SigLIP: o segundo vem dele
                     zi = np.where(c["S_tem"], z(np.where(c["S_tem"], si, si[c["S_tem"]].mean() if c["S_tem"].any() else 0)), z(img))
                     nota = 0.78 * zi + 0.22 * z(nome) + 0.8 * bonus(c, p["q"])
                     pena = 0.25
@@ -317,6 +316,7 @@ def main():
                     vistos.add(dup)
                     res.append({"caminho": it["caminho"], "rel": it["rel"], "tipo": it["tipo"], "duracao": it.get("duracao") or 0,
                                 "largura": it.get("largura"), "altura": it.get("altura"), "miniaturas": it.get("miniaturas") or [], "versoes": it.get("versoes", 1), "nota": round(float(nota[k]), 4),
+                                "melhorSeg": round(float(seg[k]), 2) if it["tipo"] == "video" else 0, "tempos": it.get("tempos"),
                                 "escolhidoPara": razao[k][0] if k in razao else None, "texto": round(float(Tt[k]), 4) if Tt is not None else None} | info_de(c, it["caminho"], k))
                     if len(res) >= int(p.get("n", 24)): break
                 responde({"id": pid, "ok": True, "resultados": res}); continue

@@ -18,12 +18,14 @@ def buscar(consulta, n=12, pasta=None, tipo=None, peso_nome=0.25):
     import numpy as np, torch
     from sentence_transformers import SentenceTransformer
     itens = json.loads((DADOS / "indice.json").read_text(encoding="utf-8"))
-    V = np.load(DADOS / "vetores.npy").astype("float32"); N = np.load(DADOS / "nomes.npy").astype("float32")
+    sys.path.insert(0, str(AQUI)); import quadros
+    Q = quadros.de_clip(np.load(DADOS / "vetores.npy").astype("float32"), itens); N = np.load(DADOS / "nomes.npy").astype("float32")
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     q = SentenceTransformer(MODELO_TXT, device=dev).encode([consulta], normalize_embeddings=True, convert_to_numpy=True)[0].astype("float32")
-    img = (V @ q).max(axis=1)              # melhor quadro de cada arquivo
+    sq = Q.F @ q; img = Q.max(sq)          # melhor quadro de cada arquivo
+    seg = Q.melhor_seg(sq)                 # e o segundo dele
     nome = N @ q                           # pasta + nome do arquivo
-    sys.path.insert(0, str(AQUI)); import indexar
+    import indexar
     nota = (1 - peso_nome) * img + peso_nome * nome + 0.06 * indexar.bonus_nome(itens, consulta)
     ordem = np.argsort(-nota)
     res, vistos = [], set()
@@ -35,7 +37,7 @@ def buscar(consulta, n=12, pasta=None, tipo=None, peso_nome=0.25):
         dup = (Path(it["caminho"]).name.lower(), it["tamanho"])   # mesmo arquivo em duas pastas
         if dup in vistos: continue
         vistos.add(dup)
-        res.append({**it, "nota": round(float(nota[k]), 4), "nota_imagem": round(float(img[k]), 4)})
+        res.append({**it, "nota": round(float(nota[k]), 4), "nota_imagem": round(float(img[k]), 4), "melhorSeg": round(float(seg[k]), 2)})
         if len(res) >= n: break
     return res
 
@@ -72,4 +74,4 @@ if __name__ == "__main__":
     if a.folha: folha(res, a.folha, f'"{a.consulta}"')
     if a.json: print(json.dumps(res, ensure_ascii=False))
     else:
-        for i, r in enumerate(res, 1): print(f'{i:2d}. {r["nota"]:.3f}  {r["caminho"]}')
+        for i, r in enumerate(res, 1): print(f'{i:2d}. {r["nota"]:.3f}  {r["caminho"]}' + (f'  (melhor em {r["melhorSeg"]:.1f}s)' if r["tipo"] == "video" else ""))
