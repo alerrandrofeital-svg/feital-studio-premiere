@@ -15,13 +15,25 @@ O código deste repositório (painel, scripts e os sons de síntese em `sfx-padr
 | **GSAP** 3.15 (GreenSock) | animações do Feital Pop (ferramenta Animações) | GSAP Standard License (uso gratuito) | https://gsap.com/standard-license |
 | Fontes **Inter**, **Montserrat**, **Nunito** e **Poppins** (no Feital Pop) | letras dos cartões animados | SIL Open Font License 1.1 | https://fonts.google.com/ |
 
-**Pacote opcional `Setup Feital Studio IA`** (busca de b-roll e música):
+**Músicas** (`dados/musicas`, a partir da 1.6.0): 40 faixas instrumentais geradas pelo autor com o [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT; o projeto permite uso comercial das músicas geradas). Pode usar nos seus vídeos. Como são feitas por IA, não há garantia de que uma plataforma nunca vá reconhecer trecho parecido com o de outra música.
+
+**Pacote `Setup Feital Studio IA`** (busca de b-roll e música, câmera no rosto):
 
 | Programa | Para que serve | Licença | Código-fonte |
 |---|---|---|---|
 | **Python** 3.12 (embeddable) | roda a busca por IA | PSF License | https://www.python.org/ |
 | **PyTorch** (CPU), **transformers**, **sentence-transformers**, **tokenizers**, **safetensors**, **huggingface-hub** | IA de imagem, texto e áudio | BSD-3-Clause / Apache-2.0 | https://pytorch.org/ · https://github.com/huggingface |
 | **numpy**, **scipy**, **scikit-learn**, **pillow**, **librosa**, **soundfile**, **sentencepiece** e dependências | cálculo, imagens e áudio | BSD / ISC / MIT / HPND / Apache-2.0 (licença de cada um em `bin/py/Lib/site-packages/*.dist-info`) | https://pypi.org/ |
+
+A partir da 1.1.0, para a câmera no rosto:
+
+| Programa | Para que serve | Licença | Código-fonte |
+|---|---|---|---|
+| **MediaPipe** 1.4 e o modelo **BlazeFace** (Google; o modelo vai no instalador do painel) | acha o rosto no vídeo | Apache-2.0 | https://github.com/google-ai-edge/mediapipe |
+| **OpenCV** (headless) | lê os quadros do vídeo | Apache-2.0 (traz FFmpeg LGPL) | https://github.com/opencv/opencv-python |
+| **matplotlib**, **absl-py**, **flatbuffers**, **sounddevice** e dependências | pedidas pelo MediaPipe | PSF / Apache-2.0 / MIT / BSD | https://pypi.org/ |
+
+**Qwen** (não vem no instalador; o painel baixa dos sites oficiais quando você clica): **Ollama** (MIT, https://github.com/ollama/ollama) e os modelos **qwen3:8b** e **qwen3-vl:8b** (Apache-2.0, https://ollama.com/library/qwen3).
 
 Modelos baixados do Hugging Face na primeira vez que o índice é atualizado (não vêm no instalador):
 

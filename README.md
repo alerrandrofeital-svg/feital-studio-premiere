@@ -8,20 +8,46 @@ Tudo roda **no seu computador**. A transcrição é local (whisper.cpp), as lege
 
 ---
 
-## Instalação rápida
+## Instalação completa (recomendada)
 
-1. Abra a página **[Releases](../../releases)** e baixe o `Setup.Feital.Studio.x.y.z.exe` mais recente. Para a busca de b-roll e de música por IA, baixe também o `Setup.Feital.Studio.IA.x.y.z.exe` (opcional).
-2. **Feche o Premiere** e rode o instalador. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**: o instalador não tem assinatura digital.
-3. Abra o Premiere e vá em **Janela → Extensões → Feital Studio**.
-4. Em **Ajustes** (ícone no topo, à direita), clique em **Testar conexão**.
-5. *(Com o pacote de IA)* Em **Ajustes → 📁 Pastas do b-roll**, adicione as suas pastas de vídeos, imagens, músicas e efeitos. Depois clique em **🔄 atualizar índice de assets** na ferramenta B-roll. Na primeira vez o painel baixa os modelos de IA (cerca de 3 GB); depois funciona sem internet.
+> ### ⚠️ São 3 passos, e os 3 importam
+> O painel abre só com o passo 1, mas **só funciona do jeito certo com os três**. Sem a IA não há busca de b-roll nem câmera no rosto. Sem o **Qwen**, o painel casa os vídeos com a fala só pela imagem e erra mais.
+>
+> 🤖 **Vai pedir para o Claude, o Antigravity ou outra IA instalar?** Mande ela ler o **[AGENTS.md](AGENTS.md)**: tem os comandos e como conferir.
 
-O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com o navegador e as fontes, e um pacote de sons próprios. **Não precisa de internet nem de administrador.** Ele instala só para o usuário atual e libera painéis sem assinatura (`PlayerDebugMode`) no registro.
+| Passo | O que é | O que você ganha | Download |
+|---|---|---|---|
+| **1. Painel** | [`Setup.Feital.Studio.x.y.z.exe`](../../releases/latest) | corte, transcrição, legendas, sons, animações (Feital Pop), exportação e, a partir da 1.6.0, 40 músicas | ~0,9 GB |
+| **2. Feital Studio IA** | `Setup.Feital.Studio.IA.x.y.z.exe`, nas [Releases](../../releases) | busca de b-roll e música por significado e, a partir da 1.1.0, câmera no rosto | ~0,3 GB + ~3 GB no primeiro índice |
+| **3. Qwen** | [Ollama](https://ollama.com/download) + `qwen3:8b` + `qwen3-vl:8b` | lê o roteiro, escreve a cena de cada trecho e casa o seu material com as frases | ~13 GB |
+
+**Passo a passo**
+1. **Feche o Premiere** e rode o instalador do painel. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**: o instalador não tem assinatura digital.
+2. Rode o instalador do **Feital Studio IA**.
+3. Abra o Premiere, vá em **Janela → Extensões → Feital Studio** e entre em **Ajustes → Atualizações → 🩺 Verificar os 3 apps**. A partir da 1.6.0, o botão **🧠 Instalar o Qwen** baixa tudo sozinho. Se preferir fazer à mão:
+
+```powershell
+winget install -e --id Ollama.Ollama
+```
+
+```powershell
+ollama pull qwen3:8b
+```
+
+```powershell
+ollama pull qwen3-vl:8b
+```
+
+4. Em **Ajustes → 📁 Pastas do b-roll**, adicione as **suas** pastas de vídeos e imagens (o painel não traz vídeos). Depois clique em **🔄 atualizar índice de assets** na ferramenta B-roll.
+5. Opcional: instale o **[Feital Voz](https://github.com/alerrandrofeital-svg/feital-voz/releases/latest)**. Ele prepara a narração e manda o texto do roteiro para a legenda.
+
+O instalador do painel não precisa de internet nem de administrador. Ele instala só para o usuário atual e libera painéis sem assinatura (`PlayerDebugMode`) no registro. A internet é usada para baixar a IA e o Qwen; depois, tudo roda no seu computador.
 
 **Requisitos:**
 - Windows 10 ou 11, 64 bits;
 - Premiere Pro 2025 (CEP 12). Versões de 2022 em diante devem funcionar, mas não foram testadas;
-- cerca de 1,5 GB livres (mais ~1 GB do pacote de IA e ~3 GB dos modelos, se instalar a busca por IA).
+- cerca de 25 GB livres para a instalação completa (só o painel: 2 GB);
+- para o Qwen, o recomendado é uma placa NVIDIA com 8 GB ou mais. Sem ela funciona, mas bem mais devagar.
 
 ---
 
@@ -59,7 +85,7 @@ O instalador já traz FFmpeg, whisper.cpp com o modelo *small*, HyperFrames com 
 ### 🎬 Vídeos
 - **🤖 B-roll automático pela fala:** divide a narração em trechos e sugere um b-roll para cada um. Você revisa as opções em miniatura e coloca todos de uma vez.
   - Um dicionário de ideias (`ideias-broll.txt`) traduz falas em buscas visuais ("levanta de madrugada" → "homem levantando à noite") e pode dar preferência a uma pasta.
-- **🎬 Busca de b-roll por significado:** vem no pacote opcional **Feital Studio IA**. Usa SigLIP 2 e CLIP multilíngue sobre um índice das pastas que você escolher, e roda na placa de vídeo ou só no processador.
+- **🎬 Busca de b-roll por significado:** vem no pacote **Feital Studio IA**. Usa SigLIP 2 e CLIP multilíngue sobre um índice das pastas que você escolher, e roda na placa de vídeo ou só no processador.
   - A galeria tem miniaturas grandes e prévia arrastando o mouse.
   - **A busca aprende com as suas escolhas:** os vídeos que você escolheu para buscas parecidas sobem, com o selo ✨.
   - Também tem etiquetas 🏷, ⭐ favorito, 🚫 não mostrar, o selo "já usado neste bloco" e o histórico de uso dos seus projetos antigos.
@@ -155,4 +181,4 @@ O instalador inclui programas de outros projetos, cada um com a sua licença. Ve
 ---
 
 ### English summary
-**Feital Studio** is a free CEP panel for **Adobe Premiere Pro 2025 (Windows)** that automates short-form editing. It cuts silences, transcribes locally with whisper.cpp, and renders animated word-by-word captions (HyperFrames). It also places SFX from the spoken words, suggests b-roll with a local SigLIP/CLIP search over your own folders (optional AI pack), adds punch-in zooms and context transitions, and batch-exports hook + body versions through Media Encoder. The installer in **Releases** bundles everything and works offline. UI in Brazilian Portuguese.
+**Feital Studio** is a free CEP panel for **Adobe Premiere Pro 2025 (Windows)** that automates short-form editing. It cuts silences, transcribes locally with whisper.cpp, and renders animated word-by-word captions (HyperFrames). It also places SFX from the spoken words, suggests b-roll with a local SigLIP/CLIP search over your own folders (AI pack), adds punch-in zooms and context transitions, and batch-exports hook + body versions through Media Encoder. **Full setup takes 3 steps:** the panel installer, the Feital Studio IA installer, and Ollama with `qwen3:8b` and `qwen3-vl:8b`. AI assistants should follow [AGENTS.md](AGENTS.md). UI in Brazilian Portuguese.
