@@ -29,6 +29,16 @@ test("chamada pra ação no fim vira seta; no começo do vídeo não", () => {
   assert.equal(n.sugerirPops([...corpo, ...fala("Então clique no botão abaixo e assista agora.", fim + 0.5)], { ocupado: [[cta.t + 1, cta.t + 3]] }).filter((x) => x.tipo === "cta").length, 0, "não põe seta onde já tem animação");
   assert.equal(n.sugerirPops([...fala("clique no botão abaixo pra ver"), ...corpo.map((p) => ({ ...p, t: p.t + 5, f: p.f + 5 }))]).filter((x) => x.tipo === "cta").length, 0);
 });
+test("números por extenso viram número que conta", () => {
+  const ws = (s) => s.split(" ");
+  assert.equal(n.lerNumero(ws("trezentos e cinquenta reais"), 0).n, 350);
+  assert.equal(n.lerNumero(ws("dois mil e quinhentos"), 0).n, 2500);
+  assert.equal(n.lerNumero(ws("noventa e sete por cento"), 0).fim, 3);
+  const s = n.sugerirPops([...fala("Custa de trezentos e cinquenta reais por noventa e sete hoje.", 0), ...fala("Noventa por cento dos homens sentem isso.", 20), ...fala("Em sete dias você sente a diferença.", 40), ...fala("Um dia eu descobri.", 60)]);
+  assert.deepEqual(s.filter((x) => x.tipo === "numero").map((x) => x.rotulo), ["🔢 R$ 350 → R$ 97", "🔢 90%", "🔢 7 dias"]);
+  const p = s.find((x) => x.rotulo === "🔢 R$ 350 → R$ 97");
+  assert.equal(p.dados.de, 350); assert.equal(p.dados.ate, 97); assert.equal(p.modelo, "numero-conta");
+});
 test("palavras comuns não viram ícone", () => {
   assert.equal(n.temaDe("cara"), null);
   assert.equal(n.temaDe("dois"), null);

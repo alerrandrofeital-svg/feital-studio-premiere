@@ -37,10 +37,11 @@ function desenhaPop() {
   for (const x of pop.itens) {
     const d = document.createElement("div"); d.className = "linha"; d.style.cssText = "margin:4px 0;align-items:center";
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.marcada; cb.addEventListener("change", () => { x.marcada = cb.checked; desenhaPop(); });
-    const sp = document.createElement("span"); sp.className = "fraco"; sp.style.cssText = "cursor:pointer;white-space:nowrap;flex:none"; sp.textContent = fmtPop(x.t) + (x.tipo === "cta" ? " 👉" : " 🃏");
+    const sp = document.createElement("span"); sp.className = "fraco"; sp.style.cssText = "cursor:pointer;white-space:nowrap;flex:none"; sp.textContent = fmtPop(x.t) + (x.tipo === "cta" ? " 👉" : x.tipo === "numero" ? " 🔢" : " 🃏");
     sp.title = "Ir até lá"; sp.addEventListener("click", () => jsx("mp_irPara(" + x.t + ")"));
     const nm = document.createElement("input"); nm.style.cssText = "flex:1;min-width:0" + (x.marcada ? "" : ";opacity:.45");
-    nm.value = x.tipo === "cta" ? x.dados.texto : x.dados.cartoes.map((c) => c.texto).join(" + ");
+    nm.value = x.tipo === "cta" ? x.dados.texto : x.tipo === "numero" ? x.rotulo.replace(/^🔢 /, "") + "  (de " + x.dados.de + " até " + x.dados.ate + ")" : x.dados.cartoes.map((c) => c.texto).join(" + ");
+    if (x.tipo === "numero") { nm.disabled = true; nm.title = "Número que conta (o valor vem da fala)"; }
     nm.title = x.tipo === "cta" ? "Texto da seta" : "Texto dos cartões (" + x.dados.cartoes.map((c) => c.icone).join(", ") + ")";
     nm.addEventListener("change", () => {
       if (x.tipo === "cta") { x.dados.texto = nm.value.trim() || "Clique no botão abaixo"; if (!x.dados.texto.includes(x.dados.destaque)) x.dados.destaque = ""; return; }

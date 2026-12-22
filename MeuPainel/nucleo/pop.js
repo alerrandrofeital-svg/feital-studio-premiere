@@ -44,6 +44,49 @@ function temaDe(palavra) {
 // texto do cartão: a palavra falada, em maiúscula, sem pontuação nas pontas
 const textoCartao = (p) => String(p.bruto || p.palavra || "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").toUpperCase();
 
+// Números falados (o roteiro do TTS vem por extenso): "trezentos e cinquenta", "noventa e sete", "dois mil", "14"
+const NUM = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15,
+  dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100,
+  duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300, quatrocentos: 400, quatrocentas: 400, quinhentos: 500, quinhentas: 500, seiscentos: 600, seiscentas: 600,
+  setecentos: 700, setecentas: 700, oitocentos: 800, oitocentas: 800, novecentos: 900, novecentas: 900 };
+// lê um número a partir de ws[i] (palavras já sem acento). Devolve { n, fim } (fim = primeira palavra depois do número) ou null
+function lerNumero(ws, i) {
+  let total = 0, atual = 0, j = i, achou = false;
+  if (/^\d+([.,]\d+)?$/.test(ws[j] || "")) return { n: parseFloat(ws[j].replace(",", ".")), fim: j + 1 };
+  if (/^\d+%$/.test(ws[j] || "")) return { n: parseFloat(ws[j]), fim: j + 1, pct: true };
+  while (j < ws.length) {
+    const w = ws[j];
+    if (w in NUM) { atual += NUM[w]; achou = true; j++; continue; }
+    if (w === "mil") { total += (atual || 1) * 1000; atual = 0; achou = true; j++; continue; }
+    if (w === "e" && achou && (ws[j + 1] in NUM)) { j++; continue; }
+    break;
+  }
+  return achou ? { n: total + atual, fim: j } : null;
+}
+const UNIDADE = { dias: " dias", semanas: " semanas", meses: " meses", minutos: " minutos", horas: " horas", anos: " anos", vezes: " vezes" };
+// "noventa por cento", "trezentos reais", "de trezentos e cinquenta reais por noventa e sete", "sete dias"
+function numerosDaFala(P, lead) {
+  const ws = P.map((p) => sem(p.palavra || p.bruto)), out = [];
+  for (let i = 0; i < ws.length; i++) {
+    if (i > 0 && lerNumero(ws, i - 1) && lerNumero(ws, i - 1).fim > i) continue;   // meio de um número que já foi lido
+    const a = lerNumero(ws, i); if (!a || a.n < 2) continue;
+    let d = null, rot = "";
+    const depois = ws[a.fim], depois2 = ws[a.fim + 1];
+    if (a.pct || (depois === "por" && depois2 === "cento")) { d = { antes: "", depois: "%", de: 0, ate: a.n }; rot = a.n + "%"; }
+    else if (depois === "reais" || depois === "real") {
+      const b = ws[a.fim + 1] === "por" ? lerNumero(ws, a.fim + 2) : null;
+      if (b && b.n < a.n) { d = { cima: "De R$ " + a.n + " por", antes: "R$ ", depois: "", de: a.n, ate: b.n, fundo: "caixa", corCaixa: "#ffffff", corTexto: "#111111", corNumero: "#0e8a44", escuro: 0 }; rot = "R$ " + a.n + " → R$ " + b.n; }
+      else { d = { antes: "R$ ", depois: "", de: 0, ate: a.n }; rot = "R$ " + a.n; }
+    } else if (UNIDADE[depois]) { d = { antes: "", depois: UNIDADE[depois], de: 1, ate: a.n }; rot = a.n + UNIDADE[depois]; }
+    if (!d) continue;
+    const t = Math.max(0, P[i].t - lead);
+    out.push({ id: "num-" + i, tipo: "numero", t: +t.toFixed(3), dur: 3.5, modelo: "numero-conta", palavras: [i],
+      dados: { cima: "", baixo: "", casas: 0, entra: lead, para: lead + 1.2, duracao: 3.5, ...d }, rotulo: "🔢 " + rot });
+    i = a.fim;
+  }
+  return out;
+}
+
 // Chamada pra ação: "clique no botão abaixo", "toque no link", "assista agora", "garanta o seu"
 const CTA = /\b(clique|clica|toque|toca|aperte|aperta)\b.{0,30}\b(botao|link|abaixo|aqui|tela)\b|\b(botao|link) (abaixo|aqui embaixo)\b|\bassist[ae] (agora|o video)\b|\bgaranta\b/;
 
@@ -66,7 +109,9 @@ function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 
       rotulo: "👉 Clique no botão abaixo" });
     break;
   }
-  // 2) ícones: palavras do tema; as que caem juntas (até "janela" s) viram um quadro com até maxCartoes cartões
+  // 2) números (porcentagem, preço, dias): vêm antes dos ícones
+  for (const x of numerosDaFala(P, lead)) if (livre(x.t, x.t + x.dur)) out.push(x);
+  // 3) ícones: palavras do tema; as que caem juntas (até "janela" s) viram um quadro com até maxCartoes cartões
   const hits = [];
   P.forEach((p, i) => {
     const tm = temaDe(p.palavra || p.bruto); if (!tm) return;
@@ -96,4 +141,4 @@ function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 
   return out.sort((a, b) => a.t - b.t);
 }
 
-module.exports = { sugerirPops, temaDe, TEMAS_POP: TEMAS };
+module.exports = { sugerirPops, temaDe, lerNumero, TEMAS_POP: TEMAS };
