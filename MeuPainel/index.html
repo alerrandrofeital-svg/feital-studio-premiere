@@ -570,6 +570,16 @@
       </div>
     </details>
   </section>
+  <section class="aba" id="aba-pop">
+    <details open id="caixaPop">
+      <summary>✨ Animações do Feital Pop</summary>
+      <small class="desc">Lê a fala e sugere cartões com ícone (remédio, dinheiro, próstata, chá…) e a seta do "clique no botão abaixo" no fim de cada criativo. Você confere a lista; só depois o Feital Pop renderiza e o painel põe na timeline: o vídeo numa trilha nova no topo e os sons na trilha de SFX. Onde já tem selo, ele não põe.</small>
+      <div class="linha" style="margin-top:6px"><select id="pop_dens" title="Quantas animações"><option value="14">poucas (uma a cada ~15 s)</option><option value="8" selected>normal (espaço de ~8 s)</option><option value="4">muitas (espaço de ~4 s)</option></select></div>
+      <button id="bPopSugerir" style="margin-top:8px">🔍 Sugerir animações<small>Só lê a fala: não mexe na timeline</small></button>
+      <div id="pop_lista" class="auto"></div>
+      <div id="pop_acoes" style="display:none"><button id="bPopColocar" style="margin-top:8px">🎬 Renderizar e colocar<small>O Feital Pop renderiza uma por uma (deixa o PC pesado) e o painel põe tudo no lugar</small></button></div>
+    </details>
+  </section>
   <section class="aba" id="aba-rev">
     <button id="bRevJanela">🪟 Abrir o Revisor numa janela só dele<small>Deixe do lado da timeline: ele confere enquanto você edita</small></button>
     <details open>
@@ -726,6 +736,7 @@
   <script src="partes/revisor-ponte.js"></script>
   <script src="partes/viradas.js"></script>
 <script src="partes/avatar.js"></script>
+  <script src="partes/pop.js"></script>
   <script src="partes/trilha.js"></script>
   <script src="partes/gaveta.js"></script>
   <script src="partes/atualizar.js"></script>

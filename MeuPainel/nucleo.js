@@ -18,6 +18,7 @@ module.exports = Object.assign({},
   require("./nucleo/transicoes.js"),  // vídeos das transições (flash e luz)
   require("./nucleo/revisor.js"),     // Revisor: sugestões sobre a timeline
   require("./nucleo/selos.js"),       // selos animados
+  require("./nucleo/pop.js"),         // acabamento: animações do Feital Pop (ícones e CTA) escolhidas pela fala
   require("./nucleo/etapas.js"),
   require("./nucleo/atualizar.js"),   // verificar atualização no GitHub e baixar o instalador      // ordem das etapas do Montar
 );

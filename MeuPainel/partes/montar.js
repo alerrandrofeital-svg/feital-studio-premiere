@@ -141,6 +141,7 @@ async function etAcabamento(st) {
     const selos = st.selosPostos ? [] : await selosDaVez(st);
     await passo(st, "Revisor (transições, telas pretas, enquadramento" + (selos.length ? ", selos" : "") + ")", () => aplicaRevisor((x) => (x.tipo === "selo" ? temSelo(selos, x) : true)));
   }
+  log("  ✨ Quer cartões com ícone e a seta do CTA? Abra a ferramenta Animações (Feital Pop): ela sugere pela fala e você confere antes de renderizar.");
 }
 
 // ---------- o andamento: rodar, parar, voltar, continuar ----------

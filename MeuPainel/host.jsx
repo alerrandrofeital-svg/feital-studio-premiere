@@ -123,7 +123,7 @@ function mp_inserir(listaJson, trilha, nomeBin, protege) {
     if (faltam.length) app.project.importFiles(faltam, true, bin, false);
     // protege = true (SFX): nunca corta um clipe que já está ali. Se a trilha pedida estiver ocupada
     // naquele momento, tenta as outras (menos a A1); se não tiver lugar, pula.
-    var ocup = [], ok = 0, erros = [], movidos = 0, pulados = 0;
+    var ocup = [], ok = 0, erros = [], movidos = 0, pulados = 0, semLugar = [];
     for (var t = 0; t < s.audioTracks.numTracks; t++) { var o = []; for (var k = 0; k < s.audioTracks[t].clips.numItems; k++) o.push([s.audioTracks[t].clips[k].start.seconds, s.audioTracks[t].clips[k].end.seconds]); ocup.push(o); }
     var ordem = [trilha]; for (var t2 = 1; t2 < s.audioTracks.numTracks; t2++) if (t2 !== trilha) ordem.push(t2);
     for (var j = 0; j < lista.length; j++) {
@@ -138,7 +138,7 @@ function mp_inserir(listaJson, trilha, nomeBin, protege) {
           for (var m = 0; m < oc.length; m++) if (t0 < oc[m][1] - 0.01 && t1 > oc[m][0] + 0.01) { livre = false; break; }
           if (livre) alvo = ordem[q];
         }
-        if (alvo < 0) { pulados++; continue; }
+        if (alvo < 0) { pulados++; semLugar.push(j); continue; }
         if (alvo !== trilha) movidos++;
         ocup[alvo].push([t0, t1]);
       }
@@ -148,7 +148,7 @@ function mp_inserir(listaJson, trilha, nomeBin, protege) {
         try { tr.overwriteClip(item, lista[j].t); ok++; } catch (e3) { erros.push(lista[j].t.toFixed(2) + "s: " + e3); }
       }
     }
-    return mp_ok({ inseridos: ok, importados: faltam.length, erros: erros, movidos: movidos, pulados: pulados });
+    return mp_ok({ inseridos: ok, importados: faltam.length, erros: erros, movidos: movidos, pulados: pulados, semLugar: semLugar });
   } catch (e) { return mp_erro(e); }
 }
 
@@ -611,6 +611,19 @@ function mp_inserirAudio(caminho, trilha, nomeBin) {
     var agulha = s.getPlayerPosition();
     s.audioTracks[trilha].overwriteClip(item, agulha);
     return mp_ok({ trilha: trilha + 1, t: agulha.seconds });
+  } catch (e) { return mp_erro(e); }
+}
+
+// trechos que já têm selo ou animação do Feital Pop por cima (pra não empilhar outra animação ali)
+function mp_sobreposicoes() {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var out = [];
+    for (var t = 1; t < s.videoTracks.numTracks; t++) for (var k = 0; k < s.videoTracks[t].clips.numItems; k++) {
+      var c = s.videoTracks[t].clips[k], m = ""; try { m = c.projectItem.getMediaPath(); } catch (e1) {}
+      if (/[\\\/](selos|animacoes)[\\\/]/i.test(m)) out.push([c.start.seconds, c.end.seconds]);
+    }
+    return mp_ok({ trechos: out });
   } catch (e) { return mp_erro(e); }
 }
 

@@ -1,7 +1,7 @@
 // partes/gaveta.js — troca de telas: o Montar é a casa; as ferramentas avulsas moram na gaveta, no fim dela, e cada uma abre numa tela só sua
 const FERRAMENTAS = [
   ["cor", "tesoura", "Corte", "silêncio e takes"], ["leg", "texto", "Legenda", "estilos e cores"], ["vid", "filme", "B-roll", "busca e galeria"], ["av", "pessoa", "Avatar", "trechos e cores"],
-  ["cam", "camera", "Câmera", "rosto e punch-in"], ["tra", "troca", "Transições", "flash, luz e cliques"], ["som", "som", "Sons", "SFX e música"], ["pin", "pincel", "Pintar seleção", "cor dos clipes"],
+  ["cam", "camera", "Câmera", "rosto e punch-in"], ["tra", "troca", "Transições", "flash, luz e cliques"], ["som", "som", "Sons", "SFX e música"], ["pop", "texto", "Animações", "ícones e CTA (Feital Pop)"], ["pin", "pincel", "Pintar seleção", "cor dos clipes"],
   ["rev", "olho", "Revisor", "confere a timeline"], ["exp", "export", "Exportar", "versões e áudios"],
 ];
 const svgG = (n) => '<svg class="i" aria-hidden="true"><use href="#g-' + n + '"/></svg>';
