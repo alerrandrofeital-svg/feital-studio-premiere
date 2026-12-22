@@ -134,6 +134,7 @@ async function montarVersoesSel() {
   log("Montando " + sel.length + " sequência(s)…");
   const r = await jsxJson("mp_montarVersoes(" + str(JSON.stringify(sel.map((v) => ({ nome: v.nome, partes: v.partes })))) + ")");
   log(r.feitas.length + " sequência(s) na bin \"Versões (Feital Studio)\": " + r.feitas.map((f) => f.nome + " (" + f.duracao.toFixed(1) + " s)").join(", "), "ok");
+  if ((r.guardadas || []).length) log("Já existia sequência com esse nome: guardei a antiga como " + r.guardadas.map((g) => "\"" + g + "\"").join(", ") + " (nada foi apagado).", "aviso");
   for (const e of r.erros || []) log("  " + e, "aviso");
   if ($("e_musica").checked && $("e_juntar").checked && r.feitas.length) {
     try { await musicaNasVersoes(src, sel, r.feitas); } catch (e) { log("Música nas versões: " + e.message, "aviso"); }

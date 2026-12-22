@@ -716,12 +716,12 @@ function mp_montarVersoes(versoesJson) {
     var src = mp_seq(); if (!src) return mp_erro("Nenhuma sequência aberta.");
     var srcId = src.sequenceID, srcItem = src.projectItem;
     if (!srcItem) return mp_erro("Não achei a sequência no painel Projeto.");
-    var vs = eval("(" + versoesJson + ")"), bin = mp_bin("Versões (Feital Studio)"), feitas = [], erros = [];
+    var vs = eval("(" + versoesJson + ")"), bin = mp_bin("Versões (Feital Studio)"), feitas = [], erros = [], guardadas = [];
     for (var v = 0; v < vs.length; v++) {
       var V = vs[v];
       try {
         var velha = mp_seqPorNome(V.nome);
-        if (velha && velha.sequenceID !== srcId) { try { app.project.deleteSequence(velha); } catch (e1) {} }
+        if (velha && velha.sequenceID !== srcId) { var g = mp_nomeLivre(V.nome, "anterior"); velha.name = g; guardadas.push(g); }   // nunca apaga: pode ter edição sua nela
         var antes = {}; for (var a = 0; a < app.project.sequences.numSequences; a++) antes[app.project.sequences[a].sequenceID] = true;
         var ns = app.project.createNewSequenceFromClips(V.nome, [srcItem], bin);
         if (!ns || !ns.videoTracks) { ns = null; for (var b = 0; b < app.project.sequences.numSequences; b++) if (!antes[app.project.sequences[b].sequenceID]) ns = app.project.sequences[b]; }
@@ -743,7 +743,7 @@ function mp_montarVersoes(versoesJson) {
       } catch (e4) { erros.push(V.nome + ": " + e4); try { srcItem.clearInPoint(); srcItem.clearOutPoint(); } catch (e5) {} }
     }
     try { app.project.openSequence(srcId); } catch (e6) {}
-    return mp_ok({ feitas: feitas, erros: erros });
+    return mp_ok({ feitas: feitas, erros: erros, guardadas: guardadas });
   } catch (e) { return mp_erro(e); }
 }
 
