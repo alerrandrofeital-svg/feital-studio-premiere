@@ -87,6 +87,44 @@ function numerosDaFala(P, lead) {
   return out;
 }
 
+// Enumerações: "a vontade de urinar, o gotejamento, as noites mal dormidas" ou "ferva a água, coloque o gengibre, espere".
+// Pedaços curtos separados por vírgula (3 a 7, cada um com até 6 palavras, em até 14 s) viram a lista que marca;
+// cada item entra quando começa a ser falado.
+const SINTOMA = /^(dor|dores|ardencia|ardor|queimacao|inchaco|inchada|inchado|gotejamento|urinar|urina|xixi|jato|insonia|cansaco|fadiga|formigamento|vontade|noites|madrugada|febre|incha\w*|travad\w*|fraco|fraca)$/;
+const PREPARO = /^(ferva|coloque|misture|adicione|espere|deixe|coe|bata|corte|amasse|tome|beba|aqueca|desligue|junte|pique|rale)$/;
+function listasDaFala(P, lead) {
+  const pedacos = []; let atual = [];
+  P.forEach((p, i) => {
+    atual.push(i);
+    const b = String(p.bruto || p.palavra || "");
+    if (/[,.;:!?]$/.test(b)) { pedacos.push({ idx: atual, fecha: b.slice(-1) }); atual = []; }
+  });
+  if (atual.length) pedacos.push({ idx: atual, fecha: "." });
+  const limpa = (idx) => idx.map((i) => String(P[i].bruto || P[i].palavra)).join(" ").replace(/[,.;:!?]+$/, "").replace(/^(e|ou)\s+/i, "").replace(/^(a|o|as|os|um|uma|do|da|dos|das|de)\s+/i, "").trim().replace(/^./, (c) => c.toUpperCase());
+  const out = [];
+  for (let k = 0; k < pedacos.length; k++) {
+    const run = [];
+    for (let j = k; j < pedacos.length && run.length < 7; j++) {
+      const pc = pedacos[j];
+      if (pc.idx.length > 8 || (pc.idx.length > 6 && pc.fecha === ",")) break;   // o último pedaço pode ser um pouco maior
+      run.push(pc);
+      if (pc.fecha !== ",") break;
+    }
+    if (run.length < 3 || P[run[run.length - 1].idx[0]].t - P[run[0].idx[0]].t > 14) continue;
+    const palavras = run.flatMap((r) => r.idx.map((i) => sem(P[i].palavra || P[i].bruto)));
+    const preparo = run.filter((r) => PREPARO.test(sem(P[r.idx[0]].palavra || P[r.idx[0]].bruto))).length >= 2;
+    const sintomas = palavras.filter((w) => SINTOMA.test(w)).length >= 2;
+    if (!preparo && !sintomas) continue;   // enumeração qualquer ("ontem, hoje, amanhã") não vira lista
+    const t = Math.max(0, P[run[0].idx[0]].t - lead), ult = P[run[run.length - 1].idx[0]].t - t;
+    const dur = +Math.min(9, Math.max(3.5, ult + 2.2)).toFixed(2);
+    const itens = run.map((r) => ({ texto: limpa(r.idx).slice(0, 60), marca: preparo ? "numero" : "certo", entra: +(P[r.idx[0]].t - t).toFixed(3) }));
+    out.push({ id: "lista-" + run[0].idx[0], tipo: "lista", t: +t.toFixed(3), dur, modelo: "lista-marcando", palavras: run.map((r) => r.idx[0]),
+      dados: { titulo: preparo ? "MODO DE PREPARO" : "SINTOMAS", itens, duracao: dur }, rotulo: "📋 " + itens.map((x) => x.texto).join(" · ") });
+    k += run.length - 1;
+  }
+  return out;
+}
+
 // Chamada pra ação: "clique no botão abaixo", "toque no link", "assista agora", "garanta o seu"
 const CTA = /\b(clique|clica|toque|toca|aperte|aperta)\b.{0,30}\b(botao|link|abaixo|aqui|tela)\b|\b(botao|link) (abaixo|aqui embaixo)\b|\bassist[ae] (agora|o video)\b|\bgaranta\b/;
 
@@ -109,7 +147,8 @@ function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 
       rotulo: "👉 Clique no botão abaixo" });
     break;
   }
-  // 2) números (porcentagem, preço, dias): vêm antes dos ícones
+  // 2) listas (sintomas, modo de preparo) e números (porcentagem, preço, dias): vêm antes dos ícones
+  for (const x of listasDaFala(P, lead)) if (livre(x.t, x.t + x.dur)) out.push(x);
   for (const x of numerosDaFala(P, lead)) if (livre(x.t, x.t + x.dur)) out.push(x);
   // 3) ícones: palavras do tema; as que caem juntas (até "janela" s) viram um quadro com até maxCartoes cartões
   const hits = [];

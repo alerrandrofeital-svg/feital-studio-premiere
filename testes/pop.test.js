@@ -39,6 +39,16 @@ test("números por extenso viram número que conta", () => {
   const p = s.find((x) => x.rotulo === "🔢 R$ 350 → R$ 97");
   assert.equal(p.dados.de, 350); assert.equal(p.dados.ate, 97); assert.equal(p.modelo, "numero-conta");
 });
+test("enumeração de sintomas e de preparo vira lista que marca", () => {
+  const s = n.sugerirPops([...fala("Você sente a vontade de urinar, o gotejamento, as noites mal dormidas e a ardência?", 0), ...fala("Ferva a água, coloque o gengibre, espere dez minutos.", 30), ...fala("Ontem, hoje, amanhã, sempre.", 60)]);
+  const l = s.filter((x) => x.tipo === "lista");
+  assert.equal(l.length, 2);
+  assert.equal(l[0].dados.titulo, "SINTOMAS");
+  assert.deepEqual(l[0].dados.itens.map((x) => x.texto), ["Você sente a vontade de urinar", "Gotejamento", "Noites mal dormidas e a ardência"]);
+  assert.equal(l[1].dados.titulo, "MODO DE PREPARO");
+  assert.deepEqual(l[1].dados.itens.map((x) => x.marca), ["numero", "numero", "numero"]);
+  assert.ok(l[1].dados.itens[0].entra > 0 && l[1].dados.itens[1].entra > l[1].dados.itens[0].entra);
+});
 test("palavras comuns não viram ícone", () => {
   assert.equal(n.temaDe("cara"), null);
   assert.equal(n.temaDe("dois"), null);
