@@ -36,6 +36,28 @@ cp "$PREMIERE/correcoes.txt" "$PREMIERE/ideias-broll.txt" "$PAC/painel/dados/"
 # clique de mouse próprio (no lugar do clique do banco pessoal)
 ffmpeg -v error -y -f lavfi -i "anoisesrc=d=0.03:c=white:a=0.9:r=48000" -af "highpass=f=1800,lowpass=f=9000,afade=t=out:st=0.003:d=0.027,volume=3" "$PAC/painel/dados/sfx-padrao/clique.wav"
 
+# Feital Pop (ferramenta Animações): vai dentro do painel, em bin/feital-pop. Fica de fora o que é pessoal:
+# dados (áudios, versões salvas), atalhos deste PC, a foto de origem incerta e os sons "b-" (copiados do banco pessoal).
+# No lugar dos "b-" entram sons livres do sfx-padrao (síntese + Kenney CC0), com o mesmo nome; picos.json diz onde cada um bate.
+POP="$PREMIERE/../feital-pop"; DPOP="$PAC/painel/bin/feital-pop"; SP="$PREMIERE/sfx-padrao"
+mkdir -p "$DPOP"
+( cd "$POP" && tar --exclude=./dados --exclude='./comum/sons/b-*' --exclude=./comum/assets/gengibre.png --exclude='*.bat' --exclude='*.vbs' -cf - . ) | ( cd "$DPOP" && tar -xf - )
+cp "$PREMIERE/../sfx.mjs" "$DPOP/"
+DS="$DPOP/comum/sons"
+cp "$SP/pop-drop-1-kenney.wav" "$DS/b-pop.wav";            cp "$SP/ding-confirma-1-kenney.wav" "$DS/b-ding.wav"
+cp "$SP/clique-mouse-kenney.wav" "$DS/b-clique.wav";       cp "$SP/dinheiro-fichas-2-kenney.wav" "$DS/b-caixa.wav"
+cp "$SP/dinheiro-moedas-kenney.wav" "$DS/b-moedas.wav";    cp "$SP/whoosh-suave.wav" "$DS/b-whoosh.wav"
+cp "$SP/whoosh-rapido.wav" "$DS/b-whoosh-curto.wav";       cp "$SP/whoosh-grave.wav" "$DS/b-whoosh-forte.wav"
+cp "$SP/zoom-in.wav" "$DS/b-zoom.wav";                     cp "$SP/impacto-grave.wav" "$DS/b-impacto.wav"
+cp "$SP/impacto-curto.wav" "$DS/b-impacto-seco.wav";       cp "$SP/impacto-explosao-kenney.wav" "$DS/b-boom.wav"
+cp "$SP/impacto-crunch-kenney.wav" "$DS/b-bigorna.wav";    cp "$SP/flash-camera-shutter.wav" "$DS/b-camera.wav"
+ffmpeg -v error -y -f lavfi -i "sine=f=1250:d=0.12:r=48000" -af "afade=t=in:d=0.004,afade=t=out:st=0.09:d=0.03,volume=0.5,aformat=channel_layouts=stereo" "$DS/b-bipe.wav"
+# digitando: o tique do teclado repetido em ritmo irregular (1 s)
+T="$SP/tick-click-kenney.wav"; ffmpeg -v error -y -i "$T" -i "$T" -i "$T" -i "$T" -i "$T" -i "$T" -i "$T" -filter_complex \
+  "[0]adelay=0|0[a];[1]adelay=130|130[b];[2]adelay=240|240,volume=0.8[c];[3]adelay=400|400[d];[4]adelay=520|520,volume=0.7[e];[5]adelay=690|690[f];[6]adelay=820|820,volume=0.9[g];[a][b][c][d][e][f][g]amix=inputs=7:normalize=0,apad=whole_dur=1,atrim=0:1,aformat=channel_layouts=stereo" -ar 48000 "$DS/b-digitando.wav"
+# onde cada som novo bate (s): os whooshes e o zoom de síntese têm o pico no meio
+printf '{ "b-whoosh": 0.375, "b-whoosh-curto": 0.168, "b-whoosh-forte": 0.405, "b-zoom": 0.47 }\n' > "$DS/picos.json"
+
 # cache do HyperFrames: navegador que renderiza as legendas e as fontes (assim funciona sem internet)
 cp -r "$CACHE/chrome/chrome-headless-shell/win64-$CHROME_VER" "$PAC/cache/chrome/chrome-headless-shell/"
 cp -r "$CACHE/fonts" "$PAC/cache/"

@@ -12,6 +12,8 @@ O código deste repositório (painel, scripts e os sons de síntese em `sfx-padr
 | **Chrome Headless Shell** | navegador usado pelo HyperFrames para renderizar | BSD-3-Clause (Chromium) + licenças de terceiros do Chromium | https://www.chromium.org/ |
 | Fontes do Google Fonts (cache do HyperFrames) | fontes das legendas | SIL Open Font License / Apache-2.0 | https://fonts.google.com/ |
 | Fonte **Nunito** (Vernon Adams, Cyreal, Jacques Le Bailly e colaboradores) | letra do Feital Revisor | SIL Open Font License 1.1 | https://github.com/googlefonts/nunito |
+| **GSAP** 3.15 (GreenSock) | animações do Feital Pop (ferramenta Animações) | GSAP Standard License (uso gratuito) | https://gsap.com/standard-license |
+| Fontes **Inter**, **Montserrat**, **Nunito** e **Poppins** (no Feital Pop) | letras dos cartões animados | SIL Open Font License 1.1 | https://fonts.google.com/ |
 
 **Pacote opcional `Setup Feital Studio IA`** (busca de b-roll e música):
 

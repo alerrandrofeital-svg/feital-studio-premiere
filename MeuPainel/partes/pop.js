@@ -1,8 +1,12 @@
 // partes/pop.js — ✨ Animações do Feital Pop: a fala sugere cartões com ícone e a seta do CTA; você confere;
 // o Feital Pop (localhost:3950) renderiza cada uma e o painel põe na timeline (MOV no topo + sons na trilha de SFX).
 const POP_URL = { host: "127.0.0.1", port: 3950 };
-const POP_DIR = path.join(require("os").homedir(), "Documents", "Editor de Video", "projetos", "ferramentas", "feital-pop");
-const POP_SAIDA = path.join(require("os").homedir(), "Documents", "Editor de Video", "saida", "animacoes");
+// instalado pelo Setup: o Feital Pop vem dentro do painel (bin/feital-pop) e os arquivos saem em Documentos\Feital Studio
+const POP_JUNTO = DIR ? path.join(DIR, "bin", "feital-pop") : "";
+const POP_INSTALADO = !!(POP_JUNTO && fs.existsSync(path.join(POP_JUNTO, "server.mjs")));
+const POP_DIR = POP_INSTALADO ? POP_JUNTO : path.join(require("os").homedir(), "Documents", "Editor de Video", "projetos", "ferramentas", "feital-pop");
+const POP_SAIDA = POP_INSTALADO ? path.join(require("os").homedir(), "Documents", "Feital Studio", "animacoes") : path.join(require("os").homedir(), "Documents", "Editor de Video", "saida", "animacoes");
+let popContrato = null;   // o que o Feital Pop disse que tem (/api/contrato), já conferido
 let pop = null;   // { itens:[...sugestão + marcada], info }
 let popCaixa = $("pop_lista");   // onde a lista aparece: na ferramenta ou na pausa do Montar
 
@@ -17,14 +21,31 @@ function popPedido(metodo, rota, corpo) {
     if (dados) req.write(dados); req.end();
   });
 }
-// liga o servidor do Feital Pop escondido, se ainda não estiver no ar (o mesmo que o atalho faz)
-async function popLigado() {
-  try { if ((await popPedido("GET", "/api/ok")).app === "feital-pop") return; } catch (e) {}
+// liga o servidor do Feital Pop escondido, se ainda não estiver no ar (o mesmo que o atalho faz), e confere o contrato
+async function popNoAr() {
+  try { const r = await popPedido("GET", "/api/ok"); if (r.app === "feital-pop") return r; } catch (e) {}
   if (!fs.existsSync(path.join(POP_DIR, "server.mjs"))) throw new Error("Não achei o Feital Pop em " + POP_DIR + ".");
   log("Ligando o Feital Pop…");
-  require("child_process").spawn("node", ["server.mjs"], { cwd: POP_DIR, detached: true, stdio: "ignore", windowsHide: true }).unref();
-  for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); try { if ((await popPedido("GET", "/api/ok")).app === "feital-pop") return; } catch (e) {} }
+  const c = cfg(), env = { ...process.env, FEITAL_POP_SAIDA: POP_SAIDA };
+  if (POP_INSTALADO && c.hyperframes) env.HYPERFRAMES_CLI = c.hyperframes;
+  require("child_process").spawn(POP_INSTALADO && c.node ? c.node : "node", ["server.mjs"], { cwd: POP_DIR, env, detached: true, stdio: "ignore", windowsHide: true }).unref();
+  for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); try { const r = await popPedido("GET", "/api/ok"); if (r.app === "feital-pop") return r; } catch (e) {} }
   throw new Error("O Feital Pop não abriu. Abra pelo atalho do Desktop e tente de novo.");
+}
+const POP_ASS = "meupainel_pop_assinatura";
+// confere o que o painel manda contra o que o Pop aceita. Pop mudou (assinatura nova) = confere de novo e conta no log.
+async function popLigado({ forcar = false } = {}) {
+  const ok = await popNoAr();
+  if (popContrato && !forcar && popContrato.assinatura === ok.assinatura) return popContrato;
+  if (!ok.assinatura) throw new Error("Este Feital Pop é antigo (não diz o que tem). Atualize o Feital Pop junto com o painel.");
+  const c = await popPedido("GET", "/api/contrato"), r = nucleo.conferirContratoPop(c, { icones: [...new Set(nucleo.TEMAS_POP.map((t) => t[0]))] });
+  let antes = null; try { antes = localStorage.getItem(POP_ASS); } catch (e) {}
+  if (antes && antes !== c.assinatura) log("🔄 O Feital Pop mudou (versão " + c.versao + "). Conferi os presets que o painel usa: " + (r.ok ? "tudo compatível ✅" : r.erros.length + " problema(s)") + ".", r.ok ? "ok" : "aviso");
+  for (const a of r.avisos) log("  ⚠️ " + a, "aviso");
+  if (!r.ok) { popContrato = null; throw new Error("O Feital Pop " + c.versao + " não combina com este painel:\n  • " + r.erros.join("\n  • ") + "\nAtualize os dois juntos (ou me chame para ajustar o painel)."); }
+  try { localStorage.setItem(POP_ASS, c.assinatura); } catch (e) {}
+  popContrato = { ...c, conferido: r };
+  return popContrato;
 }
 const popFormato = (w, h) => ({ "1080x1440": "3:4", "1080x1920": "9:16", "1920x1080": "16:9", "1080x1080": "1:1" }[w + "x" + h] || (Math.abs(w / h - 0.75) < 0.02 ? "3:4" : Math.abs(w / h - 0.5625) < 0.02 ? "9:16" : Math.abs(w / h - 1.7778) < 0.02 ? "16:9" : Math.abs(w / h - 1) < 0.02 ? "1:1" : ""));
 const fmtPop = (x) => Math.floor(x / 60) + ":" + (x % 60).toFixed(1).padStart(4, "0");
@@ -68,7 +89,9 @@ async function popSugerir({ so } = {}) {
   let blocos = [[0, Infinity]];
   try { const b = nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes); if (b.length) blocos = b.map((x) => [x.ini, x.fim]); } catch (e) {}
   const gap = parseFloat($("pop_dens").value) || 8, itens = [];
-  for (const [a, b] of blocos) itens.push(...nucleo.sugerirPops(palavras.filter((p) => p.t >= a - 0.05 && p.t < b + 0.05), { gap, ocupado }));
+  let icones = null;   // só sugere ícone que o Feital Pop tem
+  try { icones = (await popLigado()).icones; } catch (e) { log("  (" + e.message.split("\n")[0] + " Sugiro sem conferir os ícones.)", "aviso"); }
+  for (const [a, b] of blocos) itens.push(...nucleo.sugerirPops(palavras.filter((p) => p.t >= a - 0.05 && p.t < b + 0.05), { gap, ocupado, icones }));
   if (so) { const dentro = itens.filter((x) => so.some(([a, b]) => x.t >= a - 0.3 && x.t < b)); itens.length = 0; itens.push(...dentro); }
   pop = { itens: itens.map((x) => ({ ...x, marcada: true })), info };
   popCaixa = $("pop_lista"); desenhaPop();
@@ -76,6 +99,12 @@ async function popSugerir({ so } = {}) {
   return itens.length;
 }
 $("bPopSugerir").addEventListener("click", () => tarefa("Sugerir animações", () => popSugerir()));
+// 🔌 confere o Feital Pop: liga, lê o contrato e mostra se combina com o painel
+$("bPopVerificar").addEventListener("click", () => tarefa("Verificar o Feital Pop", async () => {
+  const c = await popLigado({ forcar: true }), r = c.conferido;
+  log("🔌 Feital Pop " + c.versao + " (assinatura " + c.assinatura + "), em " + POP_DIR, "ok");
+  log("  " + Object.keys(nucleo.PRECISA_POP).length + " preset(s) que o painel usa: compatíveis ✅ · " + Object.keys(c.modelos).length + " preset(s), " + c.icones.length + " ícone(s) e " + c.sons.length + " som(ns) no Pop." + (r.avisos.length ? "" : " Nada faltando."), "ok");
+}));
 
 // renderiza as marcadas no Feital Pop e põe na timeline
 async function popColocar() {

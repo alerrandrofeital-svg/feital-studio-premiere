@@ -130,7 +130,7 @@ const CTA = /\b(clique|clica|toque|toca|aperte|aperta)\b.{0,30}\b(botao|link|aba
 
 // palavras = [{palavra, t, f}] no tempo da sequência. Devolve [{id, tipo, t, dur, modelo, dados, rotulo, palavras}]
 // t = quando o MOV começa na timeline; "lead" = quanto antes da palavra a animação começa a entrar.
-function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 3, ocupado = [], repete = 45 } = {}) {
+function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 3, ocupado = [], repete = 45, icones = null } = {}) {   // icones = os que o Feital Pop tem (null = todos)
   const P = (palavras || []).filter((p) => p && isFinite(p.t)), out = [];
   if (!P.length) return out;
   const livre = (a, b) => !ocupado.some(([x, y]) => a < y && b > x) && !out.some((o) => a < o.t + o.dur + gap && b + gap > o.t);
@@ -153,7 +153,7 @@ function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 
   // 3) ícones: palavras do tema; as que caem juntas (até "janela" s) viram um quadro com até maxCartoes cartões
   const hits = [];
   P.forEach((p, i) => {
-    const tm = temaDe(p.palavra || p.bruto); if (!tm) return;
+    const tm = temaDe(p.palavra || p.bruto); if (!tm || (icones && !icones.includes(tm.icone))) return;
     const h = { i, t: p.t, ...tm, texto: textoCartao(p) }, u = hits[hits.length - 1];
     if (u && u.icone === h.icone && h.t - u.t < 1.2) hits[hits.length - 1] = h;   // "gastou dinheiro": fica a segunda (quase sempre o substantivo)
     else hits.push(h);

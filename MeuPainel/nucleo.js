@@ -20,6 +20,7 @@ module.exports = Object.assign({},
   require("./nucleo/medidor.js"),     // Revisor: medidor da meta ⅓ avatar / ⅓ b-roll / ⅓ cartões
   require("./nucleo/selos.js"),       // selos animados
   require("./nucleo/pop.js"),         // acabamento: animações do Feital Pop (ícones e CTA) escolhidas pela fala
+  require("./nucleo/popcontrato.js"), // o que o painel precisa do Feital Pop (confere quando o Pop muda)
   require("./nucleo/etapas.js"),
   require("./nucleo/atualizar.js"),   // verificar atualização no GitHub e baixar o instalador      // ordem das etapas do Montar
 );
