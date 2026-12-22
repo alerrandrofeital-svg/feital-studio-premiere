@@ -92,6 +92,13 @@ async function popSugerir({ so } = {}) {
   let icones = null;   // só sugere ícone que o Feital Pop tem
   try { icones = (await popLigado()).icones; } catch (e) { log("  (" + e.message.split("\n")[0] + " Sugiro sem conferir os ícones.)", "aviso"); }
   for (const [a, b] of blocos) itens.push(...nucleo.sugerirPops(palavras.filter((p) => p.t >= a - 0.05 && p.t < b + 0.05), { gap, ocupado, icones }));
+  // 🙂 com o rosto do avatar à vista, a animação desce pra baixo da legenda (antes caía nos olhos / no queixo)
+  try {
+    const r = await jsxJson("mp_avatarAVista(" + str(JSON.stringify(itens.map((x) => [x.t, x.t + x.dur]))) + ")");
+    let desceu = 0;
+    itens.forEach((x, k) => { if (!r.aVista[k]) return; x.dados = { ...x.dados, posY: x.modelo === "cta-seta" ? 76 : 84 }; x.rotulo += " · embaixo (rosto)"; desceu++; });
+    if (desceu) log("  " + desceu + " animação(ões) em cima do avatar foram pra baixo, longe do rosto.");
+  } catch (e) {}
   if (so) { const dentro = itens.filter((x) => so.some(([a, b]) => x.t >= a - 0.3 && x.t < b)); itens.length = 0; itens.push(...dentro); }
   pop = { itens: itens.map((x) => ({ ...x, marcada: true })), info };
   popCaixa = $("pop_lista"); desenhaPop();

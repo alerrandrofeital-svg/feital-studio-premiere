@@ -73,7 +73,8 @@ const fazCortar = async () => {
     const arq = arqTransc(info, clipes), wav = arq.replace(/\.json$/, ".wav");
     const durTotal = await nucleo.audioDosPedacos(p.manter, corte.clipes, wav, c);
     log("Transcrevendo o áudio cortado (" + fmt(durTotal) + ")…");
-    const novas = await nucleo.transcreverClipe({ midia: wav, entrada: 0, saida: durTotal, inicio: 0, fim: durTotal }, c, log);
+    // o texto continua vindo do roteiro (Feital Voz): sem isso a sequência cortada voltava pro texto do whisper
+    const novas = aplicaRoteiro(await nucleo.transcreverClipe({ midia: wav, entrada: 0, saida: durTotal, inicio: 0, fim: durTotal }, c, log), clipes);
     fs.writeFileSync(arq, JSON.stringify(novas));
     log("Sequência nova transcrita (" + novas.length + " palavras).", "ok");
     if (marcasCorte.length) {

@@ -15,14 +15,17 @@ function nomeLimpo(arq) {
     .replace(/\b(video|img|image|imagem|veo|flow|final|copia|copy|cena|clip|take|uhd|hd|\d+fps|\d{3,4}x?\d*|\(\d+\))\b/gi, " ").replace(/\(\s*\d*\s*\)/g, " ").replace(/\s+/g, " ").trim();
   return /[a-zà-ú]{3}/i.test(n) ? n : "";
 }
-const chaveMat = (i) => [String(i.caminho).toLowerCase(), i.tamanho, i.mtime].join("|");
+const chaveMat = (i) => ["v2", String(i.caminho).toLowerCase(), i.tamanho, i.mtime].join("|");   // v2 = descrição com o nome do arquivo de pista
 // descrição de cada arquivo pelo modelo de visão local (guardada: só o arquivo novo é descrito)
 async function descreveMaterial(itens, { cache, url = URL_IA, modelo = "qwen3-vl:8b", chat = ollamaChat } = {}, aviso) {
   let g = {}; try { g = JSON.parse(fs.readFileSync(cache, "utf8")); } catch (e) {}
   const faltam = itens.filter((i) => !g[chaveMat(i)]); let feitos = 0;
   for (const i of faltam) {
     const m = i.miniaturas || [], fotos = (m.length > 3 ? [m[0], m[Math.floor(m.length / 2)], m[m.length - 1]] : m).map((x) => fs.readFileSync(x).toString("base64"));
-    const p = "Descreva em português, em UMA frase curta (até 20 palavras), o que se vê: quem, fazendo o quê, com qual objeto, onde e com que emoção." + (fotos.length > 1 ? " São " + fotos.length + " momentos do mesmo vídeo, em ordem." : "");
+    // o nome do arquivo de pista: sem ele, "próstata inchada" virava "intestino" e "chá de cravo" virava "ovos cozidos"
+    const nm = nomeLimpo(i.caminho);
+    const p = "Descreva em português, em UMA frase curta (até 20 palavras), o que se vê: quem, fazendo o quê, com qual objeto, onde e com que emoção." + (fotos.length > 1 ? " São " + fotos.length + " momentos do mesmo vídeo, em ordem." : "") +
+      (nm ? " O arquivo se chama \"" + nm + "\": use o nome pra reconhecer o órgão, o ingrediente ou a receita (ex.: próstata, e não rim), mas descreva só o que aparece." : "");
     // a resposta já começa escrita: sem isso o modelo gasta tudo "pensando" e devolve vazio
     const t = await chat(url, { model: modelo, stream: false, keep_alive: "1m", options: { temperature: 0, num_predict: 90 }, messages: [{ role: "user", content: p, images: fotos }, { role: "assistant", content: "<think>\n\n</think>\n\nA cena mostra" }] });
     const d = String(t).replace(/\s+/g, " ").trim(); if (d) g[chaveMat(i)] = d;
@@ -30,6 +33,32 @@ async function descreveMaterial(itens, { cache, url = URL_IA, modelo = "qwen3-vl
   }
   if (feitos && cache) { const ks = Object.keys(g); for (const k of ks.slice(0, Math.max(0, ks.length - 3000))) delete g[k]; fs.mkdirSync(path.dirname(cache), { recursive: true }); fs.writeFileSync(cache, JSON.stringify(g)); }
   return itens.map((i) => g[chaveMat(i)] || "");
+}
+// 🦴 parte do corpo: b-roll de joelho num roteiro de próstata (e vice-versa) não entra, a não ser que a frase cite essa parte
+const PARTES_CORPO = [
+  ["prostata", /prostat|bexiga|urin|xixi|regiao intima|prostate|bladder|urinat/],
+  ["joelho", /joelh|articula|cartilag|menisco|knee|joint/],
+  ["coluna", /coluna|lombar|vertebr|hernia de disco|ciatic|spine|back pain/],
+  ["rim", /\brins?\b|renal|kidney/],
+  ["figado", /figado|hepat|liver/],
+  ["intestino", /intestin|prisao de ventre|digest|\bgut\b|bowel|colon/],
+  ["cerebro", /cerebr|memoria|neuron|demencia|alzheimer|brain/],
+  ["coracao", /coraca|cardiac|infarto|heart/],
+  ["pulmao", /pulmao|pulmoes|respira|lung/],
+  ["pele", /\bpele\b|ruga|acne|skin|wrinkle/],
+];
+const partesDe = (t) => { const s = normalizar(String(t || "")).replace(/[_\-.]+/g, " "); return new Set(PARTES_CORPO.filter(([, re]) => re.test(s)).map(([p]) => p)); };
+// o tema do roteiro: as partes do corpo citadas em pelo menos 2 frases (ou a única citada)
+function temaCorpo(frases) {
+  const n = new Map(); for (const f of frases || []) for (const p of partesDe(f)) n.set(p, (n.get(p) || 0) + 1);
+  const fortes = [...n].filter(([, c]) => c >= 2).map(([p]) => p);
+  return new Set(fortes.length ? fortes : n.size === 1 ? [...n.keys()] : []);
+}
+function foraDoTema(itemTexto, frase, tema) {
+  const ip = partesDe(itemTexto); if (!ip.size || !tema || !tema.size) return false;
+  const fp = partesDe(frase);
+  for (const p of ip) if (fp.has(p) || tema.has(p)) return false;
+  return true;
 }
 const pares = (t) => { const p = normalizar(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean); return new Set(p.slice(1).map((w, k) => p[k] + " " + w)); };
 // qual frase do roteiro o modelo copiou? (-1 = nenhuma parecida o bastante)
@@ -115,4 +144,4 @@ function marcaFrequencia(n, freq, doBloco, pode = () => true) {
   }
   return on;
 }
-module.exports = { notaDoNome, CORTE_AVATAR, CORTE_GARANTE, CORTE_REPETE, LONGE, CORTE_AUTO, CORTE_TALVEZ, nomeLimpo, descreveMaterial, achaFrase, notasDoQwen, semCoringa, juntaNotas, casaMaterial, marcaFrequencia };
+module.exports = { PARTES_CORPO, partesDe, temaCorpo, foraDoTema, notaDoNome, CORTE_AVATAR, CORTE_GARANTE, CORTE_REPETE, LONGE, CORTE_AUTO, CORTE_TALVEZ, nomeLimpo, descreveMaterial, achaFrase, notasDoQwen, semCoringa, juntaNotas, casaMaterial, marcaFrequencia };

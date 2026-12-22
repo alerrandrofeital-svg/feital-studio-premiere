@@ -82,11 +82,18 @@ def main():
         ok = np.maximum((S.F @ tx(("a photo of an elderly man", "an old man with gray hair", "a senior man in his sixties", "a grandfather", "a middle aged man")).T).max(axis=1),
                         (S.F @ tx(("a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something", "an empty room")).T).max(axis=1))
         mul = S.max((S.F @ tx(("a photo of a woman", "an elderly woman with gray hair", "a young woman", "a girl", "a grandmother")).T).max(axis=1) - ok)
-        jov = S.max((S.F @ tx(("a young man in his twenties", "a teenage boy", "a child", "a baby")).T).max(axis=1) - ok)
+        jov = S.max((S.F @ tx(("a young man in his twenties", "a young adult man in his thirties", "a teenage boy", "a child", "a baby")).T).max(axis=1) - ok)
         # casal / mulher ao fundo: o homem em primeiro plano esconde a mulher nas notas acima; compara com "homem sozinho"
         so = (S.F @ tx(("a man alone", "a single man by himself", "an elderly man alone", "a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something")).T).max(axis=1)
         cas = S.max((S.F @ tx(("a man and a woman together", "a couple sitting on a bed", "a man with his wife", "a woman in the background behind a man")).T).max(axis=1) - so)
-        P = np.maximum(np.maximum(mul, jov), cas - (CASAL_FORTE - PESSOA_FORTE)); P[~c["S_tem"]] = -1.0
+        P = np.maximum(np.maximum(mul, jov), cas - (CASAL_FORTE - PESSOA_FORTE))
+        # idade: "homem de 30/40 anos" contra "senhor ou cena sem gente", na mediana dos quadros. Senhores ficam >= +0,01,
+        # o rapaz com dor de barriga (teste do cravo, 22/12/2026) ficou em -0,02: abaixo de -0,008 sai.
+        V = tx(("a photo of an elderly man", "an old man with gray hair", "a senior man in his sixties", "a grandfather"))
+        N = tx(("a photo of food on a table", "an object close up", "a landscape with no people", "a 3d render of human anatomy", "a hand holding something", "an empty room"))
+        Y = tx(("a young man in his twenties", "a young adult man in his thirties", "a man in his thirties", "a middle aged man in his forties"))
+        idade = S.mediana((S.F @ Y.T).max(axis=1) - np.maximum((S.F @ V.T).max(axis=1), (S.F @ N.T).max(axis=1)))
+        P = np.where(idade > 0.008, 1.0, P); P[~c["S_tem"]] = -1.0
         # o nome do arquivo também conta: "old-woman-taking-a-pill" passou pela imagem (senhora de cabelo curto)
         import re as _re
         if "nrel" not in c: c["nrel"] = [indexar._norm(i["rel"]) for i in c["itens"]]
@@ -296,6 +303,10 @@ def main():
                 if Tt is not None and p.get("semTexto"):
                     nota = nota - 1.2 * np.clip((Tt - TXT_FRACO) / (TXT_FORTE - TXT_FRACO), 0, 1) * (1 if S is not None else 0.05)
                 Pp = pessoas(c) if p.get("soHomensIdosos") else None
+                if Pp is not None:   # o nome diz que é senhor: sobe um pouco (o "homem de 30 e poucos" com dor de barriga ganhava do "old man")
+                    import re as _re2
+                    if "velho" not in c: c["velho"] = np.array([bool(_re2.search(r"(^|[^a-z])(old|elderly|senior|grandfather|grandpa|idoso|idosos|senhor|avo|aposentado)([^a-z]|$)", r.replace("\\", " ").replace("/", " "))) for r in c["nrel"]]) if "nrel" in c else None
+                    if c.get("velho") is not None: nota = nota + 0.15 * float(np.std(nota)) * c["velho"]
                 Fp = produto(c) if p.get("semProduto") else None
                 maxdur = float(p.get("maxdur") or 0)
                 res, vistos = [], set()

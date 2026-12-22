@@ -48,6 +48,8 @@ const fazNivelarVoz = async () => {
       // áudio (MiniMax, ElevenLabs...): cópia com ganho fixo e troca a mídia no projeto; os cortes continuam iguais
       const novo = path.join(raiz, path.parse(m).name.replace(/-nivelado-\d+LUFS$/, "") + "-nivelado-" + Math.abs(alvo) + "LUFS.wav");
       await nucleo.nivelarPara(m, novo, alvo, c);
+      // o roteiro do Feital Voz vai junto com a cópia nivelada (a legenda e o b-roll continuam lendo o texto dele)
+      try { const rot = roteiroDoArquivo(m), dest = novo.replace(/\.wav$/i, ".roteiro.json"); if (rot && rot !== dest) fs.copyFileSync(rot, dest); } catch (e) {}
       const r = await jsxJson("mp_trocarMidia(" + str(m) + ", " + str(novo) + ")");
       log("  " + path.basename(m) + ": " + I.toFixed(1) + " → " + alvo + " LUFS (" + (ganho > 0 ? "+" : "") + ganho.toFixed(1) + " dB, ganho fixo; " + r.trocados + " item(ns) do projeto trocados)", "ok");
       if (r.trocados) trocou = true;

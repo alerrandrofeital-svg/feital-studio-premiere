@@ -177,6 +177,12 @@ function sugerirPops(palavras, { gap = 8, lead = 0.25, janela = 4, maxCartoes = 
     k = hits.findIndex((h) => h.t > t + dur + gap) - 1;
     if (k < -1) break;
   }
+  // nenhuma animação passa do fim da fala (+0,5 s): o CTA de 4 s deixava 2,5 s de tela preta no fim do vídeo
+  const fimFala = (P[P.length - 1].f || P[P.length - 1].t) + 0.5;
+  for (const o of out) if (o.t + o.dur > fimFala) {
+    o.dur = +Math.max(1.5, fimFala - o.t).toFixed(2);
+    if (o.dados && "duracao" in o.dados) o.dados.duracao = o.dur;
+  }
   return out.sort((a, b) => a.t - b.t);
 }
 

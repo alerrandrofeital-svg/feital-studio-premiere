@@ -938,6 +938,31 @@ function mp_trEhExtra(cl) {
   var c = ""; try { c = cl.projectItem ? cl.projectItem.getMediaPath() : ""; } catch (e) {}
   return /meupainel-legendas|feital-luz|feital-flash|meupainel[\\\/]selos/i.test(c);
 }
+// o rosto do avatar está à vista em [a, b]? (a imagem de cima não é b-roll nem animação em algum momento do trecho)
+// trechosJson = [[a, b], ...] → [true/false, ...]. Serve pra animação não cair em cima do rosto.
+function mp_avatarAVista(trechosJson) {
+  try {
+    var s = mp_seq(); if (!s) return mp_erro("Nenhuma sequência aberta.");
+    var L = eval("(" + trechosJson + ")"), out = [];
+    var ehCobertura = function (cl) {
+      var tp = "", m = ""; try { tp = String(cl.projectItem.treePath || ""); } catch (e1) {} try { m = cl.projectItem.getMediaPath(); } catch (e2) {}
+      return /[\\\/]B-roll/i.test(tp) || /[\\\/](selos|animacoes)[\\\/]/i.test(m);
+    };
+    for (var k = 0; k < L.length; k++) {
+      var a = L[k][0], b = L[k][1], viu = false;
+      for (var q = 0; q < 6 && !viu; q++) {
+        var t = a + (b - a) * (q + 0.5) / 6, topo = null;
+        for (var v = s.videoTracks.numTracks - 1; v >= 0 && !topo; v--) {
+          var tr = s.videoTracks[v];
+          for (var i = 0; i < tr.clips.numItems; i++) { var cl = tr.clips[i]; if (cl.start.seconds <= t + 0.001 && cl.end.seconds > t + 0.001 && !mp_trEhExtra(cl) && !/[\\\/](selos|animacoes)[\\\/]/i.test((function () { try { return cl.projectItem.getMediaPath(); } catch (e) { return ""; } })())) { topo = cl; break; } }
+        }
+        if (topo && !ehCobertura(topo)) viu = true;
+      }
+      out.push(viu);
+    }
+    return mp_ok({ aVista: out });
+  } catch (e) { return mp_erro(e); }
+}
 // clipe visível em t: o de cima (sem contar legenda/luz). Devolve {tr, idx}
 function mp_trVisivel(s, t) {
   for (var v = s.videoTracks.numTracks - 1; v >= 0; v--) {

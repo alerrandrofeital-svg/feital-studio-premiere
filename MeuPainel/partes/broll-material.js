@@ -116,14 +116,16 @@ async function casaMaterialDoBloco(trechos, buscas, { podeNoComeco, preso = [] }
   const N = nucleo.juntaNotas(M.notas, mat, fra, nome);
   // guarda as notas da última vez (pra entender um encaixe estranho sem rodar a IA de novo)
   try { fs.writeFileSync(path.join(cfg().indice, "dados", "material", "ultimo-encaixe.json"), JSON.stringify({ quando: new Date().toISOString(), frases: trechos.map((t, k) => ({ ini: t.ini, texto: t.texto, q: buscas[k] || "", av: !!t.sobreAvatar })), nome, itens: M.itens.map((i, j) => ({ arq: path.basename(i.caminho), tipo: i.tipo, dur: i.duracao, desc: texto[j] })), img: M.notas, mat, fra, total: N })); } catch (e) {}
-  const cabe = (k, j) => M.itens[j].tipo === "imagem" || M.itens[j].duracao >= trechos[k].dur + 0.2;
+  const tema = nucleo.temaCorpo(trechos.map((t) => t.texto));
+  const cabe = (k, j) => (M.itens[j].tipo === "imagem" || M.itens[j].duracao >= trechos[k].dur + 0.2) && !nucleo.foraDoTema(texto[j] || M.itens[j].caminho, trechos[k].texto, tema);
   // vários criativos na mesma sequência (com espaço vazio entre eles): cada um conta como um vídeo
   let bl = []; try { bl = nucleo.blocosDeClipes((await jsxJson("mp_clipes()")).clipes); } catch (e) {}
   const criativo = trechos.map((t) => bl.findIndex((b) => t.ini >= b.ini - 0.05 && t.ini < b.fim + 0.05));
   const fixos = []; trechos.forEach((t, k) => { const j = preso[k] && t.marcado && t.escolha ? M.itens.findIndex((i) => norm(i.caminho) === norm(t.escolha.caminho)) : -1; if (j >= 0) fixos.push({ k, j }); });
-  const pares = nucleo.casaMaterial(N, { fixos, grupo: (k) => criativo[k], outros: matOpc.outros,
+  // o material foi escolhido pra este vídeo: quem ficou de fora ganha a frase livre em que combina razoavelmente (no lugar da biblioteca)
+  const pares = nucleo.casaMaterial(N, { fixos, grupo: (k) => criativo[k], outros: matOpc.outros, garante: nucleo.CORTE_TALVEZ,
     repete: matOpc.repete ? { corte: nucleo.CORTE_REPETE, longe: (a, b) => Math.abs(trechos[a].ini - trechos[b].ini) >= nucleo.LONGE } : null,
-    pode: (k, j) => !preso[k] && cabe(k, j) && (!trechos[k].sobreAvatar || N[k][j] >= nucleo.CORTE_AVATAR) && (matOpc.outros || !jaNoBloco(M.itens[j].caminho)) && (podeNoComeco || trechos[k].ini >= 1.5) });
+    pode: (k, j) => !preso[k] && cabe(k, j) && (!trechos[k].sobreAvatar || (N[k][j] >= nucleo.CORTE_AVATAR && (M.notas[k] || [])[j] >= 4 && mat[k][j] >= 8)) && (matOpc.outros || !jaNoBloco(M.itens[j].caminho)) && (podeNoComeco || trechos[k].ini >= 1.5) });
   const dono = new Map(), vezes = pares.length + fixos.length; for (const p of [...fixos, ...pares]) dono.set(p.j, (dono.get(p.j) || new Set()).add(p.k));
   trechos.forEach((t, k) => {
     const ord = M.itens.map((it, j) => ({ it, j, n: N[k][j] })).filter((x) => cabe(k, x.j)).sort((a, b) => b.n - a.n);

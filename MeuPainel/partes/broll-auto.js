@@ -39,8 +39,12 @@ function arqTransc(info, clipes) {
 // o avatar (HeyGen/Dream Face) volta com o nome do áudio: "01 - C25 - H1 - voz - v1.mp3.mp4". Acha o texto pelo nome nas pastas do Feital Voz
 let _rotIdx = null;
 function roteiroDoArquivo(midia) {
-  const base = (f) => path.basename(f).replace(/(\.(mp3|wav|m4a|mp4|mov|webm|roteiro\.json|json))+$/i, "").replace(/\s*\(\d+\)$/, "").toLowerCase();
+  const base = (f) => path.basename(f).replace(/(\.(mp3|wav|m4a|mp4|mov|webm|roteiro\.json|json))+$/i, "").replace(/-nivelado-\d+LUFS$/i, "").replace(/\s*\(\d+\)$/, "").toLowerCase();
   const junto = midia.replace(/\.[^.\\/]+$/, "") + ".roteiro.json"; if (fs.existsSync(junto)) return junto;
+  // voz nivelada (MeuPainel-audio-nivelado/x-nivelado-14LUFS.wav): o roteiro ficou na pasta do áudio original, um nível acima
+  for (const d of [path.dirname(midia), path.dirname(path.dirname(midia))]) {
+    try { const f = fs.readdirSync(d).find((x) => x.toLowerCase().endsWith(".roteiro.json") && base(x) === base(midia)); if (f) return path.join(d, f); } catch (e) {}
+  }
   if (!_rotIdx) {
     _rotIdx = {}; const home = require("os").homedir();
     const raizes = [path.join(home, "Documents", "Editor de Video", "entrada", "Feital Voz"), path.join(home, "Documents", "Feital Voz")];
@@ -80,7 +84,7 @@ async function falaDaSequencia(c) {
     const wavCortado = arq.replace(/\.json$/, ".wav");
     if (pal.length && fs.existsSync(wavCortado) && fs.existsSync(c.whisper)) {
       log("Refazendo a transcrição com o tempo por palavra mais preciso (DTW)…");
-      const novas = await nucleo.transcreverClipe({ midia: wavCortado, entrada: 0, saida: 1e5, inicio: 0, fim: 1e5, nome: "áudio cortado" }, c, log);
+      const novas = aplicaRoteiro(await nucleo.transcreverClipe({ midia: wavCortado, entrada: 0, saida: 1e5, inicio: 0, fim: 1e5, nome: "áudio cortado" }, c, log), clipes);
       if (novas.length) { fs.writeFileSync(arq, JSON.stringify(novas)); return { info, arq, palavras: novas }; }
     }
     try { fs.unlinkSync(arq); } catch (e) {}   // transcrição vazia ou do jeito antigo: transcreve de novo
@@ -127,6 +131,9 @@ async function opcoesPara(tr, usados, n = 40) {
   return juntaOps(tr, [...ord.filter(livre), ...ord.filter((x) => !livre(x))]);
 }
 function juntaOps(tr, bib) {
+  // 🦴 b-roll de outra parte do corpo (joelho num roteiro de próstata) vai pro fim da lista
+  const tema = nucleo.temaCorpo((auto || []).map((t) => t.texto)), fora = (x) => nucleo.foraDoTema(x.caminho, tr.texto, tema);
+  bib = [...bib.filter((x) => !fora(x)), ...bib.filter(fora)];
   const mat = tr.q === tr.q0 ? tr.mat || [] : [];   // mudou a busca à mão: vale só a biblioteca
   return tr.par && mat.length ? [...mat, ...bib] : [...bib.slice(0, 1), ...mat, ...bib.slice(1)];   // 📁 casou com a frase: primeiro; senão, fica de sugestão do lado
 }

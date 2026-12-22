@@ -332,16 +332,18 @@ const fazEncaixarAvatar = async () => {
   }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
   const pares = nucleo.escolherPares(trechos, achados);
-  const lista = [];
+  const lista = [], semPar = [];
   for (const p of pares) {
     const quando = fmt(p.ini) + " (" + (p.fim - p.ini).toFixed(1) + " s)";
-    if (p.video < 0) { log("  " + quando + ": não achei em nenhum vídeo (melhor nota " + Math.max(0, p.nota).toFixed(2) + ")", "aviso"); continue; }
+    if (p.video < 0) { log("  " + quando + ": não achei em nenhum vídeo (melhor nota " + Math.max(0, p.nota).toFixed(2) + "): tirei a cor, o b-roll cobre", "aviso"); semPar.push({ ini: p.ini, fim: p.fim }); continue; }
     const v = videos[p.video], durV = sons[p.video].length / nucleo.SR_ENCAIXE, ate = Math.min(p.off + (p.fim - p.ini), durV);
     const t = tam[p.video], escala = t.w && t.h ? +(Math.max(info.largura / t.w, info.altura / t.h) * 100).toFixed(1) : 0;
     lista.push({ arq: v.replace(/\\/g, "/"), de: p.off, ate, t: p.ini, nome: "avatar " + (p.i + 1) + " - " + path.basename(v), escala });
     log("  " + quando + " → " + path.basename(v) + " em " + fmt(p.off) + " (nota " + p.nota.toFixed(2) + ")" + (p.repete != null ? " ⚠ mesmo pedaço do trecho " + (p.repete + 1) : "") + (ate < p.off + (p.fim - p.ini) - 0.05 ? " ⚠ o vídeo acaba antes do trecho" : ""));
   }
   if (!lista.length) throw new Error("Nenhum trecho casou com os vídeos. Confira se são os vídeos feitos com os áudios exportados daqui.");
+  // trecho que não achou o vídeo: sai do rosa, senão fica tela preta (o b-roll não entra no rosa)
+  if (semPar.length) try { await jsxJson("mp_pintarTrechos(" + str(JSON.stringify(semPar)) + ", " + (corN === 5 ? 3 : 5) + ", -1)"); } catch (e) { log("  Não consegui tirar a cor dos trechos sem vídeo (" + e.message + ").", "aviso"); }
   const res = await jsxJson("mp_encaixarAvatar(" + str(JSON.stringify(lista)) + ", 0, false)");
   for (const e of res.erros || []) log("  " + e, "aviso");
   log("🧩 " + res.feitos + " de " + trechos.length + " trecho(s) do avatar na V1 (bin \"Avatar (encaixado)\"). Refaça a legenda pra ela ficar no estilo do avatar nesses trechos.", res.feitos === blocos.length ? "ok" : "aviso");
