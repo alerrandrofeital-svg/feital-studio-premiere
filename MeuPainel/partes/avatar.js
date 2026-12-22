@@ -311,18 +311,27 @@ const fazEncaixarAvatar = async () => {
   }
   // som de cada trecho da timeline, procurado em todos os vídeos
   const tmp = path.join(require("os").tmpdir(), "FeitalStudio-encaixe-" + carimbo()); fs.mkdirSync(tmp, { recursive: true });
-  const achados = [];
-  for (const [i, b] of blocos.entries()) {
+  let nWav = 0;
+  const acha = async (b) => {
     const pedacos = b.clipes.map((k) => ({ clipe: k, ini: r.clipes[k].entrada, fim: r.clipes[k].saida })).filter((p) => r.clipes[p.clipe].midia);
-    if (!pedacos.length) { achados.push(videos.map(() => null)); continue; }
-    const wav = path.join(tmp, "trecho-" + (i + 1) + ".wav");
+    if (!pedacos.length) return videos.map(() => null);
+    const wav = path.join(tmp, "trecho-" + ++nWav + ".wav");
     await nucleo.audioDosPedacos(pedacos, r.clipes, wav, c);
     const som = await nucleo.lerAudio(wav, c.ffmpeg || "ffmpeg");
-    achados.push(sons.map((v) => (v.length >= som.length ? nucleo.acharTrecho(som, v) : null)));
     await new Promise((ok) => setTimeout(ok, 0));
+    return sons.map((v) => (v.length >= som.length ? nucleo.acharTrecho(som, v) : null));
+  };
+  // trecho que não casa inteiro (o avatar foi gerado em partes, ou de outro corte): tenta pedaço por pedaço
+  const trechos = [], achados = [];
+  for (const b of blocos) {
+    const linha = await acha(b), melhor = Math.max(-1, ...linha.map((a) => (a ? a.nota : -1)));
+    if (melhor >= 0.6 || b.clipes.length < 2) { trechos.push(b); achados.push(linha); continue; }
+    const partes = b.clipes.map((k) => ({ ini: r.clipes[k].inicio, fim: r.clipes[k].fim, clipes: [k] })).filter((x) => x.fim - x.ini > 0.2);
+    log("  " + fmt(b.ini) + " (" + (b.fim - b.ini).toFixed(1) + " s) não casou inteiro (nota " + Math.max(0, melhor).toFixed(2) + "): procuro cada um dos " + partes.length + " pedaços.");
+    for (const x of partes) { trechos.push(x); achados.push(await acha(x)); }
   }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
-  const pares = nucleo.escolherPares(blocos, achados);
+  const pares = nucleo.escolherPares(trechos, achados);
   const lista = [];
   for (const p of pares) {
     const quando = fmt(p.ini) + " (" + (p.fim - p.ini).toFixed(1) + " s)";
@@ -335,6 +344,6 @@ const fazEncaixarAvatar = async () => {
   if (!lista.length) throw new Error("Nenhum trecho casou com os vídeos. Confira se são os vídeos feitos com os áudios exportados daqui.");
   const res = await jsxJson("mp_encaixarAvatar(" + str(JSON.stringify(lista)) + ", 0, false)");
   for (const e of res.erros || []) log("  " + e, "aviso");
-  log("🧩 " + res.feitos + " de " + blocos.length + " trecho(s) do avatar na V1 (bin \"Avatar (encaixado)\"). Refaça a legenda pra ela ficar no estilo do avatar nesses trechos.", res.feitos === blocos.length ? "ok" : "aviso");
+  log("🧩 " + res.feitos + " de " + trechos.length + " trecho(s) do avatar na V1 (bin \"Avatar (encaixado)\"). Refaça a legenda pra ela ficar no estilo do avatar nesses trechos.", res.feitos === blocos.length ? "ok" : "aviso");
 };
 $("bAvEncaixar").addEventListener("click", () => tarefa("Encaixar os vídeos do avatar", fazEncaixarAvatar));
