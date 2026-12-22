@@ -2,7 +2,7 @@
 ; Antes de compilar, rode montar.sh (monta a pasta "pacote").
 ; Compilar: ISCC.exe feital-studio.iss
 
-#define Versao "1.4.1"
+#define Versao "1.5.0"
 
 [Setup]
 AppId={{6C1D7F2A-4E7B-4B7C-9E2F-FE17A1500D10}
