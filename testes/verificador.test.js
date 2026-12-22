@@ -9,8 +9,8 @@ function painelBom(T) {
   return { ffmpeg: "ffmpeg", whisper: process.execPath, node: process.execPath, modelo: path.join(T, "m.bin"), hyperframes: path.join(T, "hf.mjs"), pastaSfx: path.join(T, "sfx"), python: "", indice: "" };
 }
 test("painel: tudo certo; o que falta da IA e do Qwen é aviso com botão, não erro", async () => {
-  const T = pasta(), l = await n.verificaPainel({ cfg: painelBom(T), versao: "2.0.0", nova: NOVA, portatil: true, musicas: 40, qwen: { ligado: true, instalado: true, faltam: ["qwen3:8b"] } });
-  assert.deepEqual(l.filter((i) => i.estado !== "ok").map((i) => [i.estado, i.acao]), [["aviso", "instalar-ia"], ["aviso", "instalar-ia"], ["aviso", "instalar-qwen"]]); assert.equal(n.piorEstado(l), "aviso"); assert.match(l.at(-1).texto, /40/); fs.rmSync(T, { recursive: true });
+  const T = pasta(), l = await n.verificaPainel({ cfg: painelBom(T), versao: "2.0.0", nova: NOVA, portatil: true, musicas: 40, qwen: { ligado: true, instalado: true, faltam: ["qwen3:8b"] }, transc: { placa: "RTX", gpu: false, turbo: true } });
+  assert.deepEqual(l.filter((i) => i.estado !== "ok").map((i) => [i.estado, i.acao]), [["aviso", "instalar-ia"], ["aviso", "instalar-ia"], ["aviso", "instalar-transc"], ["aviso", "instalar-qwen"]]); assert.equal(n.piorEstado(l), "aviso"); assert.match(l.at(-1).texto, /40/); fs.rmSync(T, { recursive: true });
 });
 test("painel: programa sumido, modelo cortado e sons vazios viram erro com conserto; versão velha pede atualizar", async () => {
   const T = pasta(), c = painelBom(T); grande(c.modelo, 1000); fs.rmSync(path.join(T, "sfx", "a.wav")); c.ffmpeg = path.join(T, "ffmpeg.exe"); fs.rmSync(c.hyperframes);
@@ -70,4 +70,12 @@ test("release: o painel e o pacote de IA não se confundem", () => {
 test("tela: IA e Qwen ganham um botão cada, além do de atualizar", () => {
   const p = abrir(), i = (estado, acao) => ({ app: "painel", nome: "n", texto: "t", estado, acao });
   assert.equal(p.roda("ver={itens:" + JSON.stringify([i("aviso", "atualizar-painel"), i("aviso", "instalar-ia"), i("aviso", "instalar-ia"), i("aviso", "instalar-qwen")]) + "};desenhaVer('x');$('ver_res').children.filter(e=>e.tagName==='BUTTON').length"), 3);
+});
+test("transcrição: acha o turbo inteiro nos dois lugares; sem NVIDIA só pede o modo Precisa; arquivo trocado é recusado", async () => {
+  const T = pasta(), raiz = path.join(T, "cuda"), small = path.join(T, "m", "ggml-small.bin"); fs.mkdirSync(raiz); fs.mkdirSync(path.dirname(small));
+  assert.deepEqual(await n.estadoTransc({ modelo: small, raiz, placa: "" }), { placa: "", gpu: false, turbo: false });
+  const t = path.join(raiz, n.MODELO_TURBO.nome); fs.writeFileSync(t, "cortado"); assert.equal(n.acheTurbo(small, raiz), ""); fs.truncateSync(t, n.MODELO_TURBO.tamanho); assert.equal(n.acheTurbo(small, raiz), t); fs.unlinkSync(t);
+  const c = painelBom(T), v = async (transc) => de(await n.verificaPainel({ cfg: c, versao: "2.0.0", nova: NOVA, transc }), "Transcrição rápida e Precisa");
+  assert.match((await v({ placa: "", gpu: false, turbo: true })).texto, /processador/); assert.equal((await v({ placa: "", gpu: false, turbo: true })).estado, "ok"); assert.doesNotMatch((await v({ placa: "", gpu: false, turbo: false })).texto, /placa/);
+  const f = path.join(T, "x.zip"); fs.writeFileSync(f, "outro"); await assert.rejects(n.confereArquivo(f, { nome: "x", sha: "0" }), /não confere/); assert.equal(fs.existsSync(f), false); fs.rmSync(T, { recursive: true });
 });

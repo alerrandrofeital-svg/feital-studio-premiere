@@ -6,6 +6,7 @@ const VER_ACOES = {
   "atualizar-painel": ["⬇️ Atualizar o painel e o Pop", () => instalaPainelVer()],
   "reinstalar-painel": ["🧰 Reinstalar o painel e o Pop", () => instalaPainelVer()],
   "instalar-ia": ["⬇️ Instalar a busca por IA e a câmera no rosto", () => instalaIA()],
+  "instalar-transc": ["⚡ Instalar a transcrição rápida e o modo Precisa (até 2,4 GB)", () => instalaTransc()],
   "instalar-qwen": ["🧠 Instalar ou ligar o Qwen (baixa até 13 GB)", () => instalaQwen()],
   "atualizar-voz": ["⬇️ Atualizar o Feital Voz", () => atualizaVozVer()],
   "instalar-voz": ["⬇️ Instalar o Feital Voz", () => instalaVozVer()],
@@ -36,18 +37,18 @@ function desenhaVer(msg) {
     el("div", (fora ? VER_ICONE.opcional : VER_ICONE[nucleo.piorEstado(l)]) + " " + nome, "font-weight:700;margin-top:10px");
     for (const i of l) el("small", VER_ICONE[i.estado] + " " + i.nome + ": " + i.texto, "display:block;margin:3px 0 0 8px;white-space:pre-wrap");
     // o que completa o painel: um botão pra cada, além do conserto
-    for (const a of ["instalar-ia", "instalar-qwen"]) if (l.some((i) => i.acao === a)) { const b = el("button", VER_ACOES[a][0], "margin-top:6px"); b.addEventListener("click", () => (a === "instalar-qwen" ? instalaQwen() : tarefa(VER_ACOES[a][0].replace(/^\S+ /, ""), VER_ACOES[a][1]))); }
+    for (const a of ["instalar-ia", "instalar-transc", "instalar-qwen"]) if (l.some((i) => i.acao === a)) { const b = el("button", VER_ACOES[a][0], "margin-top:6px"); b.addEventListener("click", () => (a === "instalar-ia" ? tarefa(VER_ACOES[a][0].replace(/^\S+ /, ""), VER_ACOES[a][1]) : VER_ACOES[a][1]())); }
     // um botão por app: consertar vale mais que atualizar (reinstalar já traz a versão nova)
-    const ac = l.filter((i) => i.acao && !/^instalar-(ia|qwen)$/.test(i.acao)).sort((a, b) => (a.estado === "erro" ? 0 : 1) - (b.estado === "erro" ? 0 : 1))[0];
+    const ac = l.filter((i) => i.acao && !/^instalar-(ia|transc|qwen)$/.test(i.acao)).sort((a, b) => (a.estado === "erro" ? 0 : 1) - (b.estado === "erro" ? 0 : 1))[0];
     if (ac && !(id === "pop" && ver.itens.some((i) => i.app === "painel" && /-painel$/.test(i.acao || "")))) { const b = el("button", VER_ACOES[ac.acao][0], "margin-top:6px"); b.addEventListener("click", () => tarefa(VER_ACOES[ac.acao][0].replace(/^\S+ /, ""), VER_ACOES[ac.acao][1])); }
   }
 }
 async function verificaApps() {
   ver = null; desenhaVer("Conferindo os três apps…");
   const [painel, voz] = await Promise.all([nucleo.ultimaVersao().catch(() => null), nucleo.ultimaVersao(nucleo.REPO_VOZ, nucleo.EXE_VOZ).catch(() => null)]);
-  const qwen = await nucleo.estadoQwen();
+  const [qwen, transc] = await Promise.all([nucleo.estadoQwen(), nucleo.estadoTransc({ modelo: $("c_modelo").value.trim() })]);
   const partes = await Promise.all([
-    nucleo.verificaPainel({ cfg: cfg(), versao: VERSAO, nova: painel, portatil: PORTATIL, qwen, musicas: musicasDoPainel().length }),
+    nucleo.verificaPainel({ cfg: cfg(), versao: VERSAO, nova: painel, portatil: PORTATIL, qwen, transc, musicas: musicasDoPainel().length }),
     nucleo.verificaPop({ dir: POP_DIR, ligar: () => popLigado({ forcar: true }), portatil: PORTATIL }),
     nucleo.verificaVoz({ nova: voz }),
   ]);

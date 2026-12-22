@@ -21,6 +21,8 @@ Tudo roda **no seu computador**. A transcrição é local (whisper.cpp), as lege
 | **2. Feital Studio IA** | `Setup.Feital.Studio.IA.x.y.z.exe`, nas [Releases](../../releases) | busca de b-roll e música por significado e, a partir da 1.1.0, câmera no rosto | ~0,3 GB + ~3 GB no primeiro índice |
 | **3. Qwen** | [Ollama](https://ollama.com/download) + `qwen3:8b` + `qwen3-vl:8b` | lê o roteiro, escreve a cena de cada trecho e casa o seu material com as frases | ~13 GB |
 
+**Também recomendado (a partir da 1.7.0): ⚡ transcrição rápida e modo Precisa.** No mesmo **🩺 Verificar os 3 apps**, um botão instala a transcrição na placa NVIDIA (0,7 GB) e o modelo `large-v3-turbo` (1,6 GB), que acerta mais em áudio sem roteiro. Sem NVIDIA, o modo Precisa roda no processador, bem mais devagar.
+
 **Passo a passo**
 1. **Feche o Premiere** e rode o instalador do painel. Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**: o instalador não tem assinatura digital.
 2. Rode o instalador do **Feital Studio IA**.
@@ -46,7 +48,7 @@ O instalador do painel não precisa de internet nem de administrador. Ele instal
 **Requisitos:**
 - Windows 10 ou 11, 64 bits;
 - Premiere Pro 2025 (CEP 12). Versões de 2022 em diante devem funcionar, mas não foram testadas;
-- cerca de 25 GB livres para a instalação completa (só o painel: 2 GB);
+- cerca de 30 GB livres para a instalação completa (só o painel: 2 GB);
 - para o Qwen, o recomendado é uma placa NVIDIA com 8 GB ou mais. Sem ela funciona, mas bem mais devagar.
 
 ---

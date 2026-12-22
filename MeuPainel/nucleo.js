@@ -25,6 +25,7 @@ module.exports = Object.assign({},
   require("./nucleo/popcontrato.js"), // o que o painel precisa do Feital Pop (confere quando o Pop muda)
   require("./nucleo/etapas.js"),
   require("./nucleo/ollama.js"),      // 🧠 Qwen local: instalado, ligado, modelos e download
+  require("./nucleo/whisper-gpu.js"), // ⚡ transcrição na placa de vídeo e modelo do modo Precisa
   require("./nucleo/verificador.js"), // 🩺 painel, Feital Pop e Feital Voz: arquivos, programas e versões
   require("./nucleo/atualizar.js"),   // verificar atualização no GitHub e baixar o instalador      // ordem das etapas do Montar
 );

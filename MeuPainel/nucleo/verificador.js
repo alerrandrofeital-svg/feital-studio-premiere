@@ -36,9 +36,9 @@ function itemVersao(app, tenho, nova, acao) {
 
 // ---------- painel ----------
 // portatil = instalado pelo Setup (os programas moram dentro do painel; reinstalar conserta)
-// qwen = resultado do estadoQwen(); musicas = quantas o painel acha
+// qwen = resultado do estadoQwen(); transc = resultado do estadoTransc(); musicas = quantas o painel acha
 const TEM_ROSTO = (c) => { try { return !!iaDoRosto(c); } catch (e) { return false; } };
-async function verificaPainel({ cfg, versao, nova, portatil = false, qwen = null, musicas = null }) {
+async function verificaPainel({ cfg, versao, nova, portatil = false, qwen = null, transc = null, musicas = null }) {
   const app = "painel", conserto = portatil ? "reinstalar-painel" : undefined, out = [itemVersao(app, versao, nova, "atualizar-painel")];
   const ruim = (nome, texto) => out.push({ app, nome, estado: "erro", texto, acao: conserto }), bom = (nome, texto) => out.push({ app, nome, estado: "ok", texto });
   const probe = path.isAbsolute(cfg.ffmpeg) ? path.join(path.dirname(cfg.ffmpeg), "ffprobe" + path.extname(cfg.ffmpeg)) : "ffprobe";
@@ -54,6 +54,11 @@ async function verificaPainel({ cfg, versao, nova, portatil = false, qwen = null
   else out.push({ app, nome: "Busca de b-roll por IA", estado: "aviso", texto: "falta o pacote Setup Feital Studio IA; sem ele não tem busca de b-roll", acao: portatil ? "instalar-ia" : undefined });
   if (TEM_ROSTO(cfg)) bom("Câmera no rosto", "instalada");
   else out.push({ app, nome: "Câmera no rosto", estado: "aviso", texto: "falta o pacote Setup Feital Studio IA 1.1.0 ou mais novo", acao: portatil ? "instalar-ia" : undefined });
+  if (transc) {
+    const falta = [transc.placa && !transc.gpu && "a transcrição na placa de vídeo (mais rápida)", !transc.turbo && "o modo Precisa"].filter(Boolean), nome = "Transcrição rápida e Precisa";
+    if (falta.length) out.push({ app, nome, estado: "aviso", texto: "falta " + falta.join(" e "), acao: "instalar-transc" });
+    else bom(nome, transc.gpu ? "na placa de vídeo, com o modo Precisa" : "modo Precisa pronto, no processador (sem placa NVIDIA)");
+  }
   if (qwen) {
     if (qwen.ligado && !qwen.faltam.length) bom("Qwen (lê o roteiro e casa o material)", "ligado, com os 2 modelos");
     else out.push({ app, nome: "Qwen (lê o roteiro e casa o material)", estado: "aviso", acao: "instalar-qwen", texto: qwen.ligado ? "falta baixar: " + qwen.faltam.join(" e ") : qwen.instalado ? "o Ollama está instalado, mas fechado" : "não instalado; sem ele o painel casa só pela imagem e erra mais" });

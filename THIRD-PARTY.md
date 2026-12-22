@@ -35,6 +35,8 @@ A partir da 1.1.0, para a câmera no rosto:
 
 **Qwen** (não vem no instalador; o painel baixa dos sites oficiais quando você clica): **Ollama** (MIT, https://github.com/ollama/ollama) e os modelos **qwen3:8b** e **qwen3-vl:8b** (Apache-2.0, https://ollama.com/library/qwen3).
 
+**Transcrição rápida e modo Precisa** (não vêm no instalador; o painel baixa quando você clica): **whisper.cpp** com CUDA (MIT; o pacote oficial traz bibliotecas da **NVIDIA CUDA**, sob o CUDA Toolkit EULA, https://docs.nvidia.com/cuda/eula/) e o modelo **ggml-large-v3-turbo** do Whisper (MIT, https://huggingface.co/ggerganov/whisper.cpp).
+
 Modelos baixados do Hugging Face na primeira vez que o índice é atualizado (não vêm no instalador):
 
 | Modelo | Licença |
